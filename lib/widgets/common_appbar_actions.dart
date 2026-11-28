@@ -74,9 +74,8 @@ class _NotificationBellButtonState extends State<NotificationBellButton> {
             borderRadius: BorderRadius.circular(14),
             onTap: open,
             child: Container(
-              height: 27,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              height: 28,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.45),
                 borderRadius: BorderRadius.circular(14),

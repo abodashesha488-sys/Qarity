@@ -173,21 +173,10 @@ class _GroupDealHomeCardState extends State<GroupDealHomeCard> {
   }
 
   Widget _buildBreakingBanner(BuildContext context, VillageAlert alert) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final bgColors = isDark
-        ? const [Color(0xFF451A03), Color(0xFF78350F)]
-        : const [Color(0xFFFFFBEB), Color(0xFFFEF3C7)];
-
-    final borderColor =
-        isDark ? const Color(0xFFF59E0B) : const Color(0xFFEAB308);
-    final headerTextColor =
-        isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E);
-    final messageTextColor =
-        isDark ? const Color(0xFFFEF9C3) : const Color(0xFF78350F);
-    final hintTextColor =
-        isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    const yellowBg = Color(0xFFFFEB3B);
+    const yellowBg2 = Color(0xFFFDE047);
+    const blueInk = Color(0xFF0D47A1);
+    const blueAccent = Color(0xFF1565C0);
 
     final now = DateTime.now();
     final timeStr =
@@ -198,111 +187,106 @@ class _GroupDealHomeCardState extends State<GroupDealHomeCard> {
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),
-        elevation: 2.5,
-        shadowColor: borderColor.withValues(alpha: 0.25),
+        elevation: 3,
+        shadowColor: blueInk.withValues(alpha: 0.22),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () => _showAlertDialog(context, alert),
           child: Container(
             constraints: const BoxConstraints(minHeight: 64, maxHeight: 68),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: bgColors,
+              gradient: const LinearGradient(
+                colors: [yellowBg, yellowBg2],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: borderColor,
+                color: blueAccent.withValues(alpha: 0.55),
                 width: 1.5,
               ),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFDC2626), Color(0xFFB91C1C)],
-                    ),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFDC2626).withValues(alpha: 0.35),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
+                // شريط علوي أنيق: شارة الخبر العاجل + الوقت + تلميح التفاصيل
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: blueInk,
+                        borderRadius: BorderRadius.circular(7),
                       ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.warning_amber_rounded,
-                    size: 18,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFDC2626),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: const Text(
-                              'تنبيه عاجل',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w900,
-                                fontFamily: 'Cairo',
-                              ),
-                            ),
+                          Icon(
+                            Icons.campaign_rounded,
+                            size: 12,
+                            color: yellowBg,
                           ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'إدارة القرية • $timeStr',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: headerTextColor,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                fontFamily: 'Cairo',
-                              ),
+                          SizedBox(width: 4),
+                          Text(
+                            'خبر عاجل للقرية',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                              fontFamily: 'Cairo',
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        alert.message,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: messageTextColor,
-                          height: 1.25,
-                          fontFamily: 'Cairo',
-                        ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      timeStr,
+                      style: TextStyle(
+                        color: blueInk.withValues(alpha: 0.8),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: 'Cairo',
                       ),
-                    ],
-                  ),
+                    ),
+                    const Spacer(),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'التفاصيل',
+                          style: TextStyle(
+                            color: blueAccent,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            fontFamily: 'Cairo',
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(
+                          Icons.touch_app_rounded,
+                          size: 13,
+                          color: blueAccent,
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.chevron_left_rounded,
-                  size: 20,
-                  color: hintTextColor,
+                const SizedBox(height: 4),
+                // شريط الأخبار المتحرك باستمرار من اليسار لليمين باللون الأزرق
+                Expanded(
+                  child: _LeftToRightNewsTicker(
+                    text: alert.message,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      color: blueInk,
+                      height: 1.25,
+                      fontFamily: 'Cairo',
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -427,6 +411,103 @@ class _CompactServiceButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// شريط أخبار أفقي متحرك باستمرار من اليسار لليمين لعرض الخبر العاجل.
+class _LeftToRightNewsTicker extends StatefulWidget {
+  const _LeftToRightNewsTicker({
+    required this.text,
+    required this.style,
+  });
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  State<_LeftToRightNewsTicker> createState() => _LeftToRightNewsTickerState();
+}
+
+class _LeftToRightNewsTickerState extends State<_LeftToRightNewsTicker>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  Duration _durationFor(String text) {
+    final ms = (text.length * 130 + 4800).clamp(6000, 22000);
+    return Duration(milliseconds: ms);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: _durationFor(widget.text),
+    )..repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LeftToRightNewsTicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _controller.duration = _durationFor(widget.text);
+      _controller
+        ..reset()
+        ..repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final boxWidth = constraints.maxWidth;
+        final painter = TextPainter(
+          text: TextSpan(text: widget.text, style: widget.style),
+          maxLines: 1,
+          textDirection: TextDirection.rtl,
+        )..layout();
+        final textWidth = painter.width;
+
+        return ClipRect(
+          child: Directionality(
+            // تثبيت نظام الإحداثيات من اليسار لليمين لضمان حركة الشريط يسار -> يمين
+            textDirection: TextDirection.ltr,
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final t = _controller.value;
+                final dx = -textWidth + t * (boxWidth + textWidth);
+                return Stack(
+                  alignment: Alignment.centerLeft,
+                  children: [
+                    Positioned(
+                      left: dx,
+                      child: child!,
+                    ),
+                  ],
+                );
+              },
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Text(
+                  widget.text,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: widget.style,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

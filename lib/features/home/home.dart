@@ -895,22 +895,19 @@ class _HeroHeader extends StatelessWidget {
           const SafeArea(
             bottom: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(26, 4, 26, 48),
+              padding: EdgeInsets.fromLTRB(20, 6, 20, 48),
               child: SizedBox(
                 height: kHeroBodyHeight,
-                child: Stack(
-                  children: [
-                    // زر البحث في أقصى اليسار لموازنة الهيدر بصرياً
-                    Align(
-                      alignment: Alignment.topLeft,
-                      child: _HeaderSearchButton(),
-                    ),
-                    // زر الإشعارات في أقصى اليمين
-                    Align(
-                      alignment: Alignment.topRight,
-                      child: NotificationBellButton(compact: true),
-                    ),
-                  ],
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      NotificationBellButton(compact: true),
+                      _HeaderSearchButton(),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -972,9 +969,8 @@ class _HeaderSearchButton extends StatelessWidget {
           Navigator.pushNamed(context, AppRoutes.globalSearch);
         },
         child: Container(
-          height: 27,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(14),
