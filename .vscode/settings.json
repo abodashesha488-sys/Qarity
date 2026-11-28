@@ -2,5 +2,7 @@
     "CodeGPT.apiKey": "CodeGPT Plus Beta",
     "java.configuration.updateBuildConfiguration": "disabled",
     "java.import.gradle.enabled": false,
+    "java.import.gradle.wrapper.enabled": true,
+    "java.import.gradle.kotlin.enabled": false,
     "java.autobuild.enabled": false
 }
