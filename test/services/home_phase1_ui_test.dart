@@ -5,6 +5,7 @@ import 'package:qurity/core/theme/app_design_tokens.dart';
 import 'package:qurity/core/theme/app_theme.dart';
 import 'package:qurity/routes/app_routes.dart';
 import 'package:qurity/widgets/global_nav_shell.dart';
+import 'package:qurity/widgets/group_deal_home_card.dart';
 import 'package:qurity/widgets/home_floating_nav_bar.dart';
 import 'package:qurity/widgets/qarity_shimmer.dart';
 
@@ -125,5 +126,32 @@ void main() {
       tester.widget<HomeFloatingNavBar>(find.byType(HomeFloatingNavBar)).selectedIndex,
       0,
     );
+  });
+
+  testWidgets('GroupDealHomeCard renders compact 4 service buttons only',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar', 'EG'),
+        supportedLocales: const [Locale('ar', 'EG')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        theme: AppTheme.lightTheme,
+        home: const Scaffold(
+          body: GroupDealHomeCard(),
+        ),
+      ),
+    );
+
+    expect(find.text('صفقة اليوم'), findsOneWidget);
+    expect(find.text('إشتريلي'), findsOneWidget);
+    expect(find.text('إتسوقلي'), findsOneWidget);
+    expect(find.text('وصّلني'), findsOneWidget);
+
+    final size = tester.getSize(find.byType(GroupDealHomeCard));
+    expect(size.height, lessThanOrEqualTo(90));
   });
 }
