@@ -251,7 +251,7 @@ class _AlertWisdomBarState extends State<AlertWisdomBar> {
     final wisdom = WisdomCalendar.of(DateTime.now());
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 3),
       child: Material(
         color: Colors.transparent,
         child: InkWell(

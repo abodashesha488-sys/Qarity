@@ -516,7 +516,7 @@ class _HomeContentState extends State<HomeContent> {
           const SliverToBoxAdapter(child: _VillagePrayerAlertSection()),
           const SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(12, 8, 12, 2),
+              padding: EdgeInsets.fromLTRB(14, 8, 14, 2),
               child: HomeIdentityBar(),
             ),
           ),
@@ -567,7 +567,7 @@ class _HomeContentState extends State<HomeContent> {
         height: 152,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           itemCount: items.length,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
           itemBuilder: (context, index) => _ProductCard(product: items[index]),
@@ -618,7 +618,7 @@ class _HomeContentState extends State<HomeContent> {
         height: 128,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           itemCount: latest.length,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
           itemBuilder: (context, index) => GestureDetector(
@@ -628,7 +628,7 @@ class _HomeContentState extends State<HomeContent> {
               width: 150,
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                     color: theme.colorScheme.outlineVariant
                         .withValues(alpha: 0.35)),
@@ -716,7 +716,7 @@ class _HomeContentState extends State<HomeContent> {
         height: 128,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           itemCount: latest.length,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
           itemBuilder: (context, index) {
@@ -729,7 +729,7 @@ class _HomeContentState extends State<HomeContent> {
                 width: 152,
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                       color: theme.colorScheme.outlineVariant
                           .withValues(alpha: 0.35)),
@@ -900,27 +900,15 @@ class _HeroHeader extends StatelessWidget {
                 height: kHeroBodyHeight,
                 child: Stack(
                   children: [
-                    // زرّا الإشعارات والبحث في أقصى اليمين
+                    // زر البحث في أقصى اليسار لموازنة الهيدر بصرياً
+                    Align(
+                      alignment: Alignment.topLeft,
+                      child: _HeaderSearchButton(),
+                    ),
+                    // زر الإشعارات في أقصى اليمين
                     Align(
                       alignment: Alignment.topRight,
-                      child: OverflowBox(
-                        minHeight: 0,
-                        maxHeight: 120,
-                        minWidth: 0,
-                        maxWidth: 160,
-                        alignment: Alignment.topRight,
-                        child: IntrinsicWidth(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              NotificationBellButton(compact: true),
-                              SizedBox(height: 4),
-                              _HeaderSearchButton(),
-                            ],
-                          ),
-                        ),
-                      ),
+                      child: NotificationBellButton(compact: true),
                     ),
                   ],
                 ),
@@ -1703,7 +1691,7 @@ class _ProductCard extends StatelessWidget {
         width: 136,
         decoration: BoxDecoration(
           color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
               color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35)),
         ),

@@ -106,9 +106,9 @@ class _GroupDealHomeCardState extends State<GroupDealHomeCard> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+      padding: const EdgeInsets.fromLTRB(14, 3, 14, 6),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 58),
+        constraints: const BoxConstraints(minHeight: 64, maxHeight: 68),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -194,7 +194,7 @@ class _GroupDealHomeCardState extends State<GroupDealHomeCard> {
         '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'م' : 'ص'}';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+      padding: const EdgeInsets.fromLTRB(14, 3, 14, 6),
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),
@@ -204,7 +204,7 @@ class _GroupDealHomeCardState extends State<GroupDealHomeCard> {
           borderRadius: BorderRadius.circular(16),
           onTap: () => _showAlertDialog(context, alert),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 58),
+            constraints: const BoxConstraints(minHeight: 64, maxHeight: 68),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: bgColors,
@@ -218,91 +218,91 @@ class _GroupDealHomeCardState extends State<GroupDealHomeCard> {
               ),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'أبودشيشة • $timeStr',
-                      style: TextStyle(
-                        color: headerTextColor,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Cairo',
-                      ),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFDC2626), Color(0xFFB91C1C)],
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFDC2626), Color(0xFFB91C1C)],
-                        ),
-                        borderRadius: BorderRadius.circular(6),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFDC2626).withValues(alpha: 0.35),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 18,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Icon(Icons.warning_amber_rounded,
-                              size: 12, color: Colors.white),
-                          SizedBox(width: 3),
-                          Text(
-                            'تنبيه عاجل ⚠️',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              fontFamily: 'Cairo',
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDC2626),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: const Text(
+                              'تنبيه عاجل',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                fontFamily: 'Cairo',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'إدارة القرية • $timeStr',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: headerTextColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                fontFamily: 'Cairo',
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    Text(
-                      'إدارة القرية 📢',
-                      style: TextStyle(
-                        color: headerTextColor,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Cairo',
+                      const SizedBox(height: 3),
+                      Text(
+                        alert.message,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: messageTextColor,
+                          height: 1.25,
+                          fontFamily: 'Cairo',
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '« ${alert.message} »',
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: messageTextColor,
-                    height: 1.35,
-                    fontFamily: 'Cairo',
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.touch_app_outlined,
-                        size: 13, color: hintTextColor),
-                    const SizedBox(width: 3),
-                    Text(
-                      'اضغط لعرض كامل التنبيه',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: hintTextColor,
-                        fontFamily: 'Cairo',
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.chevron_left_rounded,
+                  size: 20,
+                  color: hintTextColor,
                 ),
               ],
             ),
