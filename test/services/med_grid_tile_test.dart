@@ -421,9 +421,9 @@ void main() {
       final wisdom = src('lib/widgets/alert_wisdom_bar.dart');
       // صندوق الهيدر بحجمه الأنيق ومواضع الحواف المنحنية
       expect(home, contains('bottomRight: Radius.circular(63)'));
-      expect(home, contains('EdgeInsets.fromLTRB(26, 4, 26, 48)'));
+      expect(home, contains('EdgeInsets.fromLTRB(20, 6, 20, 48)'));
       expect(home, contains('bottomLeft: Radius.circular(63)'));
-      // الجرس فوق زر البحث في الهيدر
+      // الجرس وزر البحث في الهيدر
       expect(home, contains('NotificationBellButton(compact: true)'));
       expect(home, contains('_HeaderSearchButton()'));
       expect(home, contains('const _VillageNextPrayerPill()'));
