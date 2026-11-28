@@ -902,7 +902,6 @@ class _HeroHeader extends StatelessWidget {
                   alignment: Alignment.topCenter,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       NotificationBellButton(compact: true),
                       _HeaderSearchButton(),

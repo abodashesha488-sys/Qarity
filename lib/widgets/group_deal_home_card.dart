@@ -252,7 +252,7 @@ class _GroupDealHomeCardState extends State<GroupDealHomeCard> {
                       ),
                     ),
                     const Spacer(),
-                    Row(
+                    const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
@@ -264,8 +264,8 @@ class _GroupDealHomeCardState extends State<GroupDealHomeCard> {
                             fontFamily: 'Cairo',
                           ),
                         ),
-                        const SizedBox(width: 2),
-                        const Icon(
+                        SizedBox(width: 2),
+                        Icon(
                           Icons.touch_app_rounded,
                           size: 13,
                           color: blueAccent,
