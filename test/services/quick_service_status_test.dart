@@ -62,7 +62,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('الخدمة ستعمل قريباً'), findsOneWidget);
-      expect(find.text('اطلب رحلة جديدة الآن'), findsNothing);
+      // واجهة الخدمة تظل ظاهرة في الخلفية لكنها معطلة عن التفاعل
+      expect(find.text('اطلب رحلة جديدة الآن'), findsOneWidget);
+
+      await tester.tap(find.text('اطلب رحلة جديدة الآن'), warnIfMissed: false);
+      await tester.pump();
+      expect(find.text('حجز رحلة «وصّلني» 🚖'), findsNothing);
 
       await statusService.setStatus(
         serviceKey: QuickServiceKeys.wassalni,
@@ -72,6 +77,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
+      expect(find.text('الخدمة ستعمل قريباً'), findsNothing);
       expect(find.text('اطلب رحلة جديدة الآن'), findsOneWidget);
     });
 

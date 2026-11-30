@@ -30,13 +30,32 @@ class ServiceMaintenanceGate extends StatelessWidget {
       stream: service.watchStatus(serviceKey),
       builder: (context, snap) {
         final status = snap.data;
-        if (status == null || status.isEnabled) {
+        final isEnabled = status == null || status.isEnabled;
+        if (isEnabled) {
           return child;
         }
-        return _MaintenanceNotice(
-          serviceTitle: serviceTitle,
-          message: status.statusMessage,
-          accentColor: accentColor,
+        final cs = Theme.of(context).colorScheme;
+        return Stack(
+          children: [
+            IgnorePointer(
+              child: Opacity(
+                opacity: 0.30,
+                child: child,
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: cs.surface.withValues(alpha: 0.42),
+                ),
+                child: _MaintenanceNotice(
+                  serviceTitle: serviceTitle,
+                  message: status.statusMessage,
+                  accentColor: accentColor,
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
