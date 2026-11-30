@@ -205,7 +205,7 @@ class _AdvancedSearchPill extends StatelessWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  'ابحث عن أي شيء داخل القرية',
+                  'ابحث داخل القرية',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

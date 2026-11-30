@@ -425,7 +425,7 @@ void main() {
       expect(home, contains('EdgeInsets.fromLTRB(20, 4, 20, 44)'));
       expect(home, contains('bottomLeft: Radius.circular(63)'));
       // البحث والإشعارات في الشريط السفلي الدائم
-      expect(navBar, contains('ابحث عن أي شيء داخل القرية'));
+      expect(navBar, contains('ابحث داخل القرية'));
       expect(navBar, contains('notifications_none_rounded'));
       expect(home, contains('const _VillageNextPrayerPill()'));
       // الساعة والتاريخ في كرت حكمة اليوم في نفس السطر (الساعة - حكمة اليوم - التاريخ)

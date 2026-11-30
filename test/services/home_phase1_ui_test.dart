@@ -46,7 +46,7 @@ void main() {
     );
 
     expect(find.text('الرئيسية'), findsOneWidget);
-    expect(find.text('ابحث عن أي شيء داخل القرية'), findsOneWidget);
+    expect(find.text('ابحث داخل القرية'), findsOneWidget);
     expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
     expect(find.text('إشعارات'), findsNothing);
     expect(find.text('السوق'), findsNothing);
@@ -58,7 +58,7 @@ void main() {
     await tester.pump();
     expect(homeTapped, isTrue);
 
-    await tester.tap(find.text('ابحث عن أي شيء داخل القرية'));
+    await tester.tap(find.text('ابحث داخل القرية'));
     await tester.pump();
     expect(searchTapped, isTrue);
 
