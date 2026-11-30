@@ -124,7 +124,6 @@ class _HomeNavItem extends StatelessWidget {
             border: selected
                 ? Border.all(
                     color: Colors.white.withValues(alpha: 0.35),
-                    width: 1,
                   )
                 : null,
           ),
