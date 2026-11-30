@@ -292,6 +292,11 @@ class _AllUsersDirectoryScreenState extends State<AllUsersDirectoryScreen> {
           final q = _searchController.text.trim().toLowerCase();
           final filtered = all.where((u) {
             final role = (u['role'] ?? 'user').toString();
+            final roles = (u['roles'] as List<dynamic>?)
+                    ?.map((e) => e.toString())
+                    .toSet() ??
+                <String>{role};
+            if (role.isNotEmpty) roles.add(role);
             final off = u['isActive'] == false;
 
             // فلتر الدور
@@ -308,10 +313,11 @@ class _AllUsersDirectoryScreenState extends State<AllUsersDirectoryScreen> {
                 'heritage_admin',
                 'moderator',
               ];
-              if (!adminRoles.contains(role)) return false;
-            } else if (_roleFilter == 'seller' && role != 'seller') {
+              if (!roles.any(adminRoles.contains)) return false;
+            } else if (_roleFilter == 'seller' && !roles.contains('seller')) {
               return false;
-            } else if (_roleFilter == 'user' && role != 'user') {
+            } else if (_roleFilter == 'user' &&
+                !(roles.length == 1 && roles.contains('user'))) {
               return false;
             }
 

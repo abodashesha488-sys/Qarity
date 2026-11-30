@@ -235,7 +235,7 @@ class _UsersPageState extends State<_UsersPage> {
         return Column(
           children: [
             // ── عنوان الصفحة الموحّد ─────────────────────────────
-                        _PageHeader(
+            _PageHeader(
               icon: Icons.people_rounded,
               title: 'إدارة المستخدمين',
               subtitle: '${all.length} مستخدم مسجل',
@@ -456,11 +456,16 @@ class _UsersPageState extends State<_UsersPage> {
                         _miniStat(
                             theme, 'النساء', '$women', const Color(0xFFAD1457)),
                         const SizedBox(width: 8),
-                        _miniStat(theme, 'بلا نوع', '$noGender',
-                            noGender > 0 ? Colors.orange : Colors.grey.shade400),
-                        const SizedBox(width: 8),
                         _miniStat(
-                            theme, 'الظاهر', '${filtered.length}', Colors.brown),
+                            theme,
+                            'بلا نوع',
+                            '$noGender',
+                            noGender > 0
+                                ? Colors.orange
+                                : Colors.grey.shade400),
+                        const SizedBox(width: 8),
+                        _miniStat(theme, 'الظاهر', '${filtered.length}',
+                            Colors.brown),
                       ],
                     ),
                   ],
@@ -712,8 +717,8 @@ class _UsersPageState extends State<_UsersPage> {
                       Tooltip(
                         message: 'تصفية النوع (رجال/نساء)',
                         child: InkWell(
-                          onTap: () => setState(() =>
-                              _showGenderFilter = !_showGenderFilter),
+                          onTap: () => setState(
+                              () => _showGenderFilter = !_showGenderFilter),
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -791,8 +796,7 @@ class _UsersPageState extends State<_UsersPage> {
                               decoration: BoxDecoration(
                                 color: AppColors.error.withValues(alpha: 0.1),
                                 border: Border.all(
-                                  color:
-                                      AppColors.error.withValues(alpha: 0.4),
+                                  color: AppColors.error.withValues(alpha: 0.4),
                                 ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -979,7 +983,8 @@ class _UsersPageState extends State<_UsersPage> {
     for (final u in _visible) {
       final role = (u['role'] ?? 'user').toString();
       final opt = _roleOptions[role] ?? _roleOptions['user']!;
-      final photo = (u['photoUrl'] ?? u['profileImage'] ?? u['avatarUrl'] ?? '').toString();
+      final photo = (u['photoUrl'] ?? u['profileImage'] ?? u['avatarUrl'] ?? '')
+          .toString();
       rows.add({
         'الرقم': u['_serial'] ?? '',
         'الاسم': u['name'] ?? '',
@@ -1165,8 +1170,7 @@ class _UsersPageState extends State<_UsersPage> {
                     : null,
                 child: photoUrl.isEmpty
                     ? Icon(opt.$3,
-                        color: AppColors.readableInk(
-                            opt.$2, theme.brightness,
+                        color: AppColors.readableInk(opt.$2, theme.brightness,
                             minRatio: 3.0),
                         size: 20)
                     : null,
@@ -1227,8 +1231,7 @@ class _UsersPageState extends State<_UsersPage> {
   Widget _badge(String text, Color color) {
     // الشارة حبرٌ بمقاس 9.5 فوق تظليل الدرجة نفسها، فالدرجة وحدها لا تكفي
     // على البطاقة البضاء (البرتقالي 2.15) فتُنزح سطوعًا لا لونًا.
-    final ink =
-        AppColors.readableInk(color, Theme.of(context).brightness);
+    final ink = AppColors.readableInk(color, Theme.of(context).brightness);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -1440,8 +1443,8 @@ class _UsersPageState extends State<_UsersPage> {
         children: [
           Icon(icon,
               size: 20,
-              color: AppColors.readableInk(color ?? theme.colorScheme.primary,
-                  theme.brightness,
+              color: AppColors.readableInk(
+                  color ?? theme.colorScheme.primary, theme.brightness,
                   minRatio: 3.0)),
           const SizedBox(width: 12),
           Expanded(
@@ -1465,8 +1468,7 @@ class _UsersPageState extends State<_UsersPage> {
 
   Widget _detailBadge(String text, Color color) {
     // مثل `_badge`: التظليل والحدّ بدرجة القسم، والكتابة بمقاس 11 حبرٌ يُنزح.
-    final ink =
-        AppColors.readableInk(color, Theme.of(context).brightness);
+    final ink = AppColors.readableInk(color, Theme.of(context).brightness);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -1474,8 +1476,8 @@ class _UsersPageState extends State<_UsersPage> {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: color.withValues(alpha: 0.3))),
       child: Text(text,
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.w800, color: ink)),
+          style:
+              TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: ink)),
     );
   }
 
@@ -1557,7 +1559,8 @@ class _UsersPageState extends State<_UsersPage> {
                         borderRadius: BorderRadius.circular(10)),
                     child: const Row(
                       children: [
-                        Icon(Icons.lock_rounded, size: 16, color: Colors.blueGrey),
+                        Icon(Icons.lock_rounded,
+                            size: 16, color: Colors.blueGrey),
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -1584,39 +1587,41 @@ class _UsersPageState extends State<_UsersPage> {
                   ),
                 ),
               const Divider(height: 1),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-                child: Text('الدور والصلاحيات',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: Theme.of(ctx).colorScheme.primary)),
-              ),
-              RadioGroup<String>(
-                groupValue: role,
-                onChanged: (v) async {
-                  if (v == null || isSelf || protected || !isGeneralAdmin) return;
-                  await service.setUserRole(uid, v);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  _snack('تم تعيين الدور: ${_roleOptions[v]!.$1}');
-                  widget.onUpdated();
+              Builder(
+                builder: (sheetCtx) {
+                  final rawRoles = (u['roles'] as List<dynamic>?)
+                          ?.map((e) => e.toString())
+                          .toSet() ??
+                      <String>{};
+                  return _MultiRoleSelector(
+                    initialRoles: <String>{
+                      if (role.isNotEmpty) role,
+                      ...rawRoles,
+                    },
+                    enabled: !isSelf && !protected && isGeneralAdmin,
+                    roleOptions: _roleOptions,
+                    roleHintBuilder: _roleHint,
+                    onQuickToggleDelivery:
+                        (!isSelf && !protected && isGeneralAdmin)
+                            ? (enable) async {
+                                await service.toggleDeliveryAgent(uid,
+                                    enable: enable);
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                _snack(enable
+                                    ? 'تم تحويل المستخدم إلى مندوب توصيل 🛵'
+                                    : 'تم إزالة صلاحية مندوب التوصيل');
+                                widget.onUpdated();
+                              }
+                            : null,
+                    onSaveRoles: (rolesList) async {
+                      await service.setUserRoles(uid, rolesList);
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      _snack(
+                          'تم حفظ الأدوار والصلاحيات (${rolesList.length}) ✅');
+                      widget.onUpdated();
+                    },
+                  );
                 },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final e in _roleOptions.entries)
-                      RadioListTile<String>(
-                        value: e.key,
-                        dense: true,
-                        title: Text(e.value.$1,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text(_roleHint(e.key),
-                            style: const TextStyle(fontSize: 11)),
-                        secondary:
-                            Icon(e.value.$3, size: 18, color: e.value.$2),
-                      ),
-                  ],
-                ),
               ),
               const Divider(),
               Padding(
@@ -1799,4 +1804,135 @@ class _UserRow {
   final int cardIndex;
 
   bool get isHeader => user == null;
+}
+
+class _MultiRoleSelector extends StatefulWidget {
+  const _MultiRoleSelector({
+    required this.initialRoles,
+    required this.enabled,
+    required this.roleOptions,
+    required this.roleHintBuilder,
+    required this.onSaveRoles,
+    this.onQuickToggleDelivery,
+  });
+
+  final Set<String> initialRoles;
+  final bool enabled;
+  final Map<String, (String, Color, IconData)> roleOptions;
+  final String Function(String key) roleHintBuilder;
+  final Future<void> Function(List<String> roles) onSaveRoles;
+  final Future<void> Function(bool enable)? onQuickToggleDelivery;
+
+  @override
+  State<_MultiRoleSelector> createState() => _MultiRoleSelectorState();
+}
+
+class _MultiRoleSelectorState extends State<_MultiRoleSelector> {
+  late final Set<String> _selected = Set<String>.from(widget.initialRoles);
+  bool _saving = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDelivery = _selected.contains('delivery_agent');
+    final theme = Theme.of(context);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.onQuickToggleDelivery != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFFEA580C).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFFEA580C).withValues(alpha: 0.3),
+                ),
+              ),
+              child: SwitchListTile(
+                dense: true,
+                secondary: const Icon(
+                  Icons.two_wheeler_rounded,
+                  color: Color(0xFFEA580C),
+                ),
+                title: const Text(
+                  'تحويل سريع كمندوب توصيل 🛵',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+                subtitle: const Text(
+                  'تفعيل أو إيقاف صلاحية المندوب فوراً مع الاحتفاظ بباقي الأدوار',
+                  style: TextStyle(fontSize: 11),
+                ),
+                value: isDelivery,
+                onChanged: _saving
+                    ? null
+                    : (v) async {
+                        setState(() => _saving = true);
+                        await widget.onQuickToggleDelivery!(v);
+                      },
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+          child: Text(
+            'الأدوار والصلاحيات (يمكن اختيار أكثر من دور)',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
+        for (final e in widget.roleOptions.entries)
+          CheckboxListTile(
+            value: _selected.contains(e.key),
+            dense: true,
+            enabled: widget.enabled && !_saving,
+            onChanged: (checked) {
+              setState(() {
+                if (checked == true) {
+                  _selected.add(e.key);
+                  if (e.key != 'user') _selected.remove('user');
+                } else {
+                  _selected.remove(e.key);
+                  if (_selected.isEmpty) _selected.add('user');
+                }
+              });
+            },
+            title: Text(
+              e.value.$1,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              widget.roleHintBuilder(e.key),
+              style: const TextStyle(fontSize: 11),
+            ),
+            secondary: Icon(e.value.$3, size: 18, color: e.value.$2),
+          ),
+        if (widget.enabled)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+            child: FilledButton.icon(
+              onPressed: _saving
+                  ? null
+                  : () async {
+                      setState(() => _saving = true);
+                      await widget.onSaveRoles(_selected.toList());
+                    },
+              icon: _saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.check_circle_rounded),
+              label: const Text('حفظ الأدوار المختارة'),
+            ),
+          ),
+      ],
+    );
+  }
 }

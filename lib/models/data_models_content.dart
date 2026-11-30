@@ -11,6 +11,7 @@ class UserModel implements BaseModel {
   final String? phone;
   final String gender; // '' | 'ذكر' | 'أنثى'
   final String role;
+  final List<String> roles;
   final String? photoUrl;
   final SellerType? sellerType;
   final DateTime joinDate;
@@ -24,6 +25,7 @@ class UserModel implements BaseModel {
     this.phone,
     this.gender = '',
     this.role = 'user',
+    this.roles = const [],
     this.photoUrl,
     this.sellerType,
     required this.joinDate,
@@ -32,13 +34,25 @@ class UserModel implements BaseModel {
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json, String docId) {
+    final primaryRole = json['role'] as String? ?? 'user';
+    final rawRoles = (json['roles'] as List<dynamic>?)
+            ?.map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        const <String>[];
+    final mergedRoles = <String>{
+      if (primaryRole.isNotEmpty) primaryRole,
+      ...rawRoles,
+    }.toList();
+
     return UserModel(
       id: docId,
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
       phone: json['phone'] as String?,
       gender: (json['gender'] as String? ?? '').trim(),
-      role: json['role'] as String? ?? 'user',
+      role: primaryRole,
+      roles: mergedRoles,
       photoUrl: json['photoUrl'] as String?,
       sellerType: json['sellerType'] != null
           ? SellerType.values.firstWhere(
@@ -61,6 +75,7 @@ class UserModel implements BaseModel {
       'phone': phone,
       'gender': gender,
       'role': role,
+      'roles': allRoles,
       'photoUrl': photoUrl,
       'sellerType': sellerType?.name,
       'joinDate': Timestamp.fromDate(joinDate),
@@ -72,27 +87,30 @@ class UserModel implements BaseModel {
   @override
   DateTime? get createdAt => joinDate;
 
+  List<String> get allRoles => <String>{
+        if (role.isNotEmpty) role,
+        ...roles,
+      }.toList();
+
+  bool hasRole(String targetRole) =>
+      role == targetRole || roles.contains(targetRole);
+
   /// أي مدير: المدير العام أو الأدمن المساعد (assistant_admin) — نفس
   /// صلاحيات إدارة المحتوى، ويتطابق مع isAdmin() في firestore.rules.
-  bool get isAdmin => role == 'admin' || role == 'assistant_admin';
+  bool get isAdmin => hasRole('admin') || hasRole('assistant_admin');
 
   /// المدير العام فقط — صلاحياته الحصرية كحماية حسابه من الحذف/التنحية.
-  bool get isGeneralAdmin => role == 'admin';
+  bool get isGeneralAdmin => hasRole('admin');
 
-  bool get isAgriculturalAdmin =>
-      role == 'agricultural_admin' || role == 'admin' || role == 'assistant_admin';
+  bool get isAgriculturalAdmin => hasRole('agricultural_admin') || isAdmin;
 
-  bool get isLegalAdmin =>
-      role == 'legal_admin' || role == 'admin' || role == 'assistant_admin';
+  bool get isLegalAdmin => hasRole('legal_admin') || isAdmin;
 
-  bool get isHeritageAdmin =>
-      role == 'heritage_admin' || role == 'admin' || role == 'assistant_admin';
+  bool get isHeritageAdmin => hasRole('heritage_admin') || isAdmin;
 
-  bool get isCommercialAdmin =>
-      role == 'commercial_admin' || role == 'admin' || role == 'assistant_admin';
+  bool get isCommercialAdmin => hasRole('commercial_admin') || isAdmin;
 
-  bool get isDeliveryAgent =>
-      role == 'delivery_agent' || isCommercialAdmin;
+  bool get isDeliveryAgent => hasRole('delivery_agent') || isCommercialAdmin;
 
   static const Map<String, String> _roleLabels = {
     'user': 'مستخدم',
@@ -109,7 +127,11 @@ class UserModel implements BaseModel {
   };
 
   /// الاسم العربي الموحّد للدور — يُستخدم في الملف الشخصي ولوحة التحكم.
-  String get roleLabel => _roleLabels[role] ?? role;
+  String get roleLabel {
+    final effective = allRoles.where((r) => r != 'user').toList();
+    if (effective.isEmpty) return _roleLabels[role] ?? role;
+    return effective.map((r) => _roleLabels[r] ?? r).join(' · ');
+  }
 
   UserModel copyWith({
     String? name,
@@ -117,6 +139,7 @@ class UserModel implements BaseModel {
     String? phone,
     String? gender,
     String? role,
+    List<String>? roles,
     String? photoUrl,
     SellerType? sellerType,
     DateTime? lastLogin,
@@ -129,6 +152,7 @@ class UserModel implements BaseModel {
       phone: phone ?? this.phone,
       gender: gender ?? this.gender,
       role: role ?? this.role,
+      roles: roles ?? this.roles,
       photoUrl: photoUrl ?? this.photoUrl,
       sellerType: sellerType ?? this.sellerType,
       joinDate: joinDate,

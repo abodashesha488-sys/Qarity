@@ -33,8 +33,13 @@ service cloud.firestore {
     // أي مدير: المدير العام أو «الأدمن المساعد» (assistant_admin).
     // للأدمن المساعد نفس صلاحيات المدير العام في إدارة المحتوى كله،
     // ما عدا حذف/تنحية المدير العام (انظر مجموعة users أدناه).
+    function hasAnyRole(allowed) {
+      return me().data.role in allowed
+        || (me().data.get('roles', []) is list && me().data.get('roles', []).hasAny(allowed));
+    }
+
     function isAdmin() {
-      return accountActive() && me().data.role in ['admin', 'assistant_admin'];
+      return accountActive() && hasAnyRole(['admin', 'assistant_admin']);
     }
 
     // مدير المركز الطبي الخيري: دوره medical_admin (أو أي مدير). صلاحيته محصورة
@@ -43,32 +48,32 @@ service cloud.firestore {
     // فتلك للمدير العام وأدمنه المساعد عبر لوحة التحكم وحدها.
     function isCenterAdmin() {
       return accountActive() &&
-        me().data.role in ['admin', 'assistant_admin', 'medical_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'medical_admin']);
     }
 
     function isAgriculturalAdmin() {
       return accountActive() &&
-        me().data.role in ['admin', 'assistant_admin', 'agricultural_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'agricultural_admin']);
     }
 
     function isLegalAdmin() {
       return accountActive() &&
-        me().data.role in ['admin', 'assistant_admin', 'legal_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'legal_admin']);
     }
 
     function isHeritageAdmin() {
       return accountActive() &&
-        me().data.role in ['admin', 'assistant_admin', 'heritage_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'heritage_admin']);
     }
 
     function isCommercialAdmin() {
       return accountActive() &&
-        me().data.role in ['admin', 'assistant_admin', 'commercial_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'commercial_admin']);
     }
 
     function isDeliveryAgent() {
       return accountActive() &&
-        me().data.role in ['admin', 'assistant_admin', 'commercial_admin', 'delivery_agent'];
+        hasAnyRole(['admin', 'assistant_admin', 'commercial_admin', 'delivery_agent']);
     }
 
     function isOwner(userId) {

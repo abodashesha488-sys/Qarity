@@ -3359,6 +3359,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                 final totalOrders = (stats['totalOrders'] as num?)?.toInt() ?? 0;
 
                 final dealSales = (stats['dealSales'] as num?)?.toDouble() ?? 0.0;
+                final dealDeliveryFees = (stats['dealDeliveryFees'] as num?)?.toDouble() ?? 0.0;
                 final dealOrdersCount = (stats['dealOrdersCount'] as num?)?.toInt() ?? 0;
                 final eshteriliItemsCost = (stats['eshteriliItemsCost'] as num?)?.toDouble() ?? 0.0;
                 final eshteriliFees = (stats['eshteriliFees'] as num?)?.toDouble() ?? 0.0;
@@ -3366,6 +3367,9 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                 final etsawaqliGoods = (stats['etsawaqliGoods'] as num?)?.toDouble() ?? 0.0;
                 final etsawaqliFees = (stats['etsawaqliFees'] as num?)?.toDouble() ?? 0.0;
                 final etsawaqliCount = (stats['etsawaqliCount'] as num?)?.toInt() ?? 0;
+                final wassalniCount = (stats['wassalniCount'] as num?)?.toInt() ?? 0;
+                final wassalniFareTotal = (stats['wassalniFareTotal'] as num?)?.toDouble() ?? 0.0;
+                final wassalniCancelFees = (stats['wassalniCancelFees'] as num?)?.toDouble() ?? 0.0;
 
                 return Column(
                   children: [
@@ -3455,6 +3459,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                               metrics: [
                                 'العمليات المكتملة: $dealOrdersCount حصة',
                                 'إجمالي قيمة الصفقات: ${dealSales.toStringAsFixed(0)} ج.م',
+                                'رسوم التوصيل المنزلي: ${dealDeliveryFees.toStringAsFixed(0)} ج.م',
                                 'إجمالي وفورات الأهالي: ${totalSavings.toStringAsFixed(0)} ج.م',
                               ],
                             ),
@@ -3478,6 +3483,17 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                                 'فواتير الأسواق: $etsawaqliCount فاتورة',
                                 'مشتريات الخضار واللحوم: ${etsawaqliGoods.toStringAsFixed(0)} ج.م',
                                 'رسوم التسوق والتوصيل: ${etsawaqliFees.toStringAsFixed(0)} ج.م',
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            _buildServiceFinancialCard(
+                              title: 'خدمة وصّلني (توك توك وسيارة خاصة) 🚖',
+                              color: const Color(0xFF7C3AED),
+                              icon: Icons.local_taxi_rounded,
+                              metrics: [
+                                'الرحلات المكتملة: $wassalniCount رحلة',
+                                'إجمالي أجرة الرحلات: ${wassalniFareTotal.toStringAsFixed(0)} ج.م',
+                                'تعويضات الإلغاء عند الوصول: ${wassalniCancelFees.toStringAsFixed(0)} ج.م',
                               ],
                             ),
                           ],
@@ -3517,6 +3533,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                                   ..writeln('1️⃣ صفقات الجملة:')
                                   ..writeln('   • الحصص: $dealOrdersCount حصة')
                                   ..writeln('   • المبيعات: ${dealSales.toStringAsFixed(0)} ج')
+                                  ..writeln('   • رسوم التوصيل المنزلي: ${dealDeliveryFees.toStringAsFixed(0)} ج')
                                   ..writeln('   • الوفر: ${totalSavings.toStringAsFixed(0)} ج')
                                   ..writeln('2️⃣ خدمة إشتريلي:')
                                   ..writeln('   • الطلبات: $eshteriliCount طلب')
@@ -3526,6 +3543,10 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                                   ..writeln('   • الفواتير: $etsawaqliCount فاتورة')
                                   ..writeln('   • مشتريات السوق: ${etsawaqliGoods.toStringAsFixed(0)} ج')
                                   ..writeln('   • الرسوم والتوصيل: ${etsawaqliFees.toStringAsFixed(0)} ج')
+                                  ..writeln('4️⃣ خدمة وصّلني:')
+                                  ..writeln('   • الرحلات المكتملة: $wassalniCount رحلة')
+                                  ..writeln('   • إجمالي الأجرة: ${wassalniFareTotal.toStringAsFixed(0)} ج')
+                                  ..writeln('   • تعويضات الوصول: ${wassalniCancelFees.toStringAsFixed(0)} ج')
                                   ..writeln('═════════════════════════════════');
                                 ShareService.shareText(
                                   title: 'تقرير الإيرادات والحصيلة المالية',
@@ -3559,6 +3580,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
     }
 
     double dealSales = 0.0;
+    double dealDeliveryFees = 0.0;
     double dealSavings = 0.0;
     int dealOrdersCount = 0;
 
@@ -3567,9 +3589,19 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
       final deal = dealsMap[p.dealId];
       if (deal != null) {
         dealSales += p.totalAmount(deal.dealPrice);
+        dealDeliveryFees += p.deliveryFee;
         dealSavings += p.quantity * deal.savingsPerUnit;
         dealOrdersCount += p.quantity;
       }
+    }
+
+    final dealCancelledSnap = await firestore
+        .collection('deal_participants')
+        .where('status', isEqualTo: 'cancelled_on_arrival')
+        .get();
+    for (final pDoc in dealCancelledSnap.docs) {
+      final p = DealParticipantModel.fromJson(pDoc.data(), pDoc.id);
+      dealDeliveryFees += p.deliveryFee;
     }
 
     final eshteriliSnap = await firestore.collection('eshterili_orders').where('status', isEqualTo: 'completed').get();
@@ -3594,10 +3626,26 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
       etsawaqliFees += (order.serviceFee + order.deliveryFee);
     }
 
-    final totalRevenue = eshteriliFees + etsawaqliFees;
+    final wassalniSnap = await firestore.collection('wassalni_rides').get();
+    int wassalniCount = 0;
+    double wassalniFareTotal = 0.0;
+    double wassalniCancelFees = 0.0;
+    for (final doc in wassalniSnap.docs) {
+      final ride = WassalniRide.fromJson(doc.data(), doc.id);
+      if (ride.status == WassalniStatus.completed) {
+        wassalniCount++;
+        wassalniFareTotal += ride.effectiveFare;
+      } else if (ride.status == WassalniStatus.cancelledOnArrival) {
+        wassalniCancelFees += ride.effectiveFare;
+      }
+    }
+
+    final totalRevenue =
+        dealDeliveryFees + eshteriliFees + etsawaqliFees + wassalniFareTotal + wassalniCancelFees;
     final totalGoods = dealSales + eshteriliItemsCost + etsawaqliGoods;
     final totalSavings = dealSavings;
-    final totalOrders = dealOrdersCount + eshteriliCount + etsawaqliCount;
+    final totalOrders =
+        dealOrdersCount + eshteriliCount + etsawaqliCount + wassalniCount;
 
     return {
       'totalRevenue': totalRevenue,
@@ -3605,6 +3653,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
       'totalSavings': totalSavings,
       'totalOrders': totalOrders,
       'dealSales': dealSales,
+      'dealDeliveryFees': dealDeliveryFees,
       'dealOrdersCount': dealOrdersCount,
       'eshteriliItemsCost': eshteriliItemsCost,
       'eshteriliFees': eshteriliFees,
@@ -3612,6 +3661,9 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
       'etsawaqliGoods': etsawaqliGoods,
       'etsawaqliFees': etsawaqliFees,
       'etsawaqliCount': etsawaqliCount,
+      'wassalniCount': wassalniCount,
+      'wassalniFareTotal': wassalniFareTotal,
+      'wassalniCancelFees': wassalniCancelFees,
     };
   }
 

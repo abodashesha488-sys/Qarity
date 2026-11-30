@@ -68,10 +68,12 @@ class GroupDealModel {
   }
 
   /// الحصص قيد انتظار تأكيد العربون
-  int get pendingCount => (currentCount - confirmedCount).clamp(0, currentCount);
+  int get pendingCount =>
+      (currentCount - confirmedCount).clamp(0, currentCount);
 
   /// الوفر للوحدة الواحدة (جنيه)
-  double get savingsPerUnit => (marketPrice - dealPrice).clamp(0, double.infinity);
+  double get savingsPerUnit =>
+      (marketPrice - dealPrice).clamp(0, double.infinity);
   double get savingPerUnit => savingsPerUnit;
 
   /// نسبة الخصم المئوية
@@ -100,7 +102,8 @@ class GroupDealModel {
   double get pendingDeposits => pendingCount * depositAmount;
 
   /// إجمالي المتبقي للتحصيل عند التسليم
-  double get totalRemainingToCollect => currentCount * (dealPrice - depositAmount);
+  double get totalRemainingToCollect =>
+      currentCount * (dealPrice - depositAmount);
 
   /// نسبة اكتمال الصفقة (من 0.0 إلى 1.0)
   double get progressRatio {
@@ -115,7 +118,8 @@ class GroupDealModel {
   bool get isExpired => DateTime.now().isAfter(endTime);
 
   /// هل الصفقة متاحة للحجز حالياً
-  bool get isAvailableForBooking => isActive && !isCompleted && !isExpired && remainingCount > 0;
+  bool get isAvailableForBooking =>
+      isActive && !isCompleted && !isExpired && remainingCount > 0;
 
   static const List<String> supportedCategories = [
     'تموين ومواد غذائية',
@@ -157,7 +161,9 @@ class GroupDealModel {
       id: docId,
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
-      imageUrl: singleImg.isNotEmpty ? singleImg : (resolvedList.isNotEmpty ? resolvedList.first : ''),
+      imageUrl: singleImg.isNotEmpty
+          ? singleImg
+          : (resolvedList.isNotEmpty ? resolvedList.first : ''),
       imageUrls: resolvedList,
       marketPrice: (json['marketPrice'] as num?)?.toDouble() ?? 0.0,
       dealPrice: (json['dealPrice'] as num?)?.toDouble() ?? 0.0,
@@ -166,7 +172,8 @@ class GroupDealModel {
       currentCount: (json['currentCount'] as num?)?.toInt() ?? 0,
       confirmedCount: (json['confirmedCount'] as num?)?.toInt() ?? 0,
       maxPerUser: (json['maxPerUser'] as num?)?.toInt() ?? 0,
-      endTime: tsToDateTime(json['endTime']) ?? DateTime.now().add(const Duration(days: 3)),
+      endTime: tsToDateTime(json['endTime']) ??
+          DateTime.now().add(const Duration(days: 3)),
       isActive: json['isActive'] as bool? ?? true,
       isCompleted: json['isCompleted'] as bool? ?? false,
       category: json['category'] as String? ?? 'تموين ومواد غذائية',
@@ -197,7 +204,9 @@ class GroupDealModel {
       'unitName': unitName,
       'reopenRequestsCount': reopenRequestsCount,
       'createdBy': createdBy,
-      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
+      'createdAt': createdAt != null
+          ? Timestamp.fromDate(createdAt!)
+          : FieldValue.serverTimestamp(),
     };
   }
 
@@ -261,10 +270,12 @@ class DealParticipantModel {
   final bool isDelivered; // هل استلم العميل بضاعته
   final DateTime? deliveredAt;
   final String deliveredBy; // معرف عامل التوصيل أو الأدمن المسلم
-  final String deliveryOption; // 'hub' (مقر التوزيع - مجاناً) أو 'home' (توصيل للبيت)
+  final String
+      deliveryOption; // 'hub' (مقر التوزيع - مجاناً) أو 'home' (توصيل للبيت)
   final String deliveryAddress; // عنوان التوصيل إذا كان توصيل منزلي
   final double deliveryFee; // رسوم التوصيل المنزلي إن وجدت
-  final String status; // reserved, confirmed, assigned, delivered, cancel_requested, cancelled_on_arrival, cancelled
+  final String
+      status; // reserved, confirmed, assigned, delivered, cancel_requested, cancelled_on_arrival, cancelled
   final String agentId; // معرف المندوب المخصص للتوصيل المنزلي
   final String agentName;
   final String agentPhone;
@@ -340,7 +351,8 @@ class DealParticipantModel {
   double remainingOnDelivery(double dealPrice, double unitDeposit) =>
       (quantity * (dealPrice - unitDeposit)) + deliveryFee;
 
-  factory DealParticipantModel.fromJson(Map<String, dynamic> json, String docId) {
+  factory DealParticipantModel.fromJson(
+      Map<String, dynamic> json, String docId) {
     return DealParticipantModel(
       id: docId,
       dealId: json['dealId'] as String? ?? '',
@@ -386,10 +398,12 @@ class DealParticipantModel {
       'paymentMethod': paymentMethod,
       'claimCode': claimCode,
       'isConfirmedByAdmin': isConfirmedByAdmin,
-      'confirmedAt': confirmedAt != null ? Timestamp.fromDate(confirmedAt!) : null,
+      'confirmedAt':
+          confirmedAt != null ? Timestamp.fromDate(confirmedAt!) : null,
       'confirmedBy': confirmedBy,
       'isDelivered': isDelivered,
-      'deliveredAt': deliveredAt != null ? Timestamp.fromDate(deliveredAt!) : null,
+      'deliveredAt':
+          deliveredAt != null ? Timestamp.fromDate(deliveredAt!) : null,
       'deliveredBy': deliveredBy,
       'deliveryOption': deliveryOption,
       'deliveryAddress': deliveryAddress,
@@ -402,7 +416,9 @@ class DealParticipantModel {
       'failedCodeAttempts': failedCodeAttempts,
       'financialLocked': financialLocked,
       'notes': notes,
-      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
+      'createdAt': createdAt != null
+          ? Timestamp.fromDate(createdAt!)
+          : FieldValue.serverTimestamp(),
     };
   }
 
@@ -462,7 +478,8 @@ class GroupDealReopenRequest {
     this.isHandled = false,
   });
 
-  factory GroupDealReopenRequest.fromJson(Map<String, dynamic> json, String docId) {
+  factory GroupDealReopenRequest.fromJson(
+      Map<String, dynamic> json, String docId) {
     return GroupDealReopenRequest(
       id: docId,
       dealId: json['dealId'] as String? ?? '',

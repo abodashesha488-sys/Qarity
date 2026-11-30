@@ -34,7 +34,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
   int? _editingQuantity;
   int _currentImageIndex = 0;
   final String _paymentMethod = 'الدفع عند الاستلام';
-  String _deliveryOption = 'hub'; // 'hub' (مقر التوزيع - مجاناً) أو 'home' (توصيل للبيت)
+  String _deliveryOption =
+      'hub'; // 'hub' (مقر التوزيع - مجاناً) أو 'home' (توصيل للبيت)
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _deliveryAddressCtrl;
@@ -80,23 +81,31 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     final buffer = StringBuffer()
       ..writeln('📢 فرصة شراء جماعي بسعر الجملة لأهل قرية أبودشيشة الكرام!')
       ..writeln('🔥 صفقة: ${deal.title}')
-      ..writeln('💰 سعر الجملة: ${deal.dealPrice.toStringAsFixed(0)} جنيه (بدل ${deal.marketPrice.toStringAsFixed(0)} ج بالسوق)')
-      ..writeln('🎉 وفر في الحصة: ${deal.savingsPerUnit.toStringAsFixed(0)} جنيه (خصم ${deal.discountPercentage}%)')
-      ..writeln('⏳ باقي ${deal.remainingCount} ${deal.unitName} فقط وتكتمل الشحنة وتصل للقرية.')
-      ..writeln('📲 احجز حصتك الآن مجاناً وبدون أي عربون من تطبيق قرية أبودشيشة!');
+      ..writeln(
+          '💰 سعر الجملة: ${deal.dealPrice.toStringAsFixed(0)} جنيه (بدل ${deal.marketPrice.toStringAsFixed(0)} ج بالسوق)')
+      ..writeln(
+          '🎉 وفر في الحصة: ${deal.savingsPerUnit.toStringAsFixed(0)} جنيه (خصم ${deal.discountPercentage}%)')
+      ..writeln(
+          '⏳ باقي ${deal.remainingCount} ${deal.unitName} فقط وتكتمل الشحنة وتصل للقرية.')
+      ..writeln(
+          '📲 احجز حصتك الآن مجاناً وبدون أي عربون من تطبيق قرية أبودشيشة!');
 
     ShareService.shareText(
       title: 'صفقة جملة بالقرية: ${deal.title}',
       body: buffer.toString(),
-      imageUrls: deal.imageUrl.trim().isNotEmpty ? [deal.imageUrl.trim()] : const [],
+      imageUrls:
+          deal.imageUrl.trim().isNotEmpty ? [deal.imageUrl.trim()] : const [],
     );
   }
 
-  Future<void> _requestReopenDeal(BuildContext context, GroupDealModel deal) async {
+  Future<void> _requestReopenDeal(
+      BuildContext context, GroupDealModel deal) async {
     final uid = _auth.currentUser?.uid;
     if (uid == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى تسجيل الدخول أولاً لطلب فتح الصفقة', style: TextStyle(fontFamily: 'Cairo'))),
+        const SnackBar(
+            content: Text('يرجى تسجيل الدخول أولاً لطلب فتح الصفقة',
+                style: TextStyle(fontFamily: 'Cairo'))),
       );
       return;
     }
@@ -105,7 +114,9 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
       dealId: deal.id,
       dealTitle: deal.title,
       userId: uid,
-      userName: _nameCtrl.text.trim().isNotEmpty ? _nameCtrl.text.trim() : 'أحد أهالي القرية',
+      userName: _nameCtrl.text.trim().isNotEmpty
+          ? _nameCtrl.text.trim()
+          : 'أحد أهالي القرية',
       userPhone: _phoneCtrl.text.trim(),
     );
 
@@ -114,13 +125,17 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             backgroundColor: Color(0xFF16A34A),
-            content: Text('تم تسجيل طلبك لإعادة فتح الصفقة بنجاح! ستراجع الإدارة لإعادة طرحها قريباً ✅', style: TextStyle(fontFamily: 'Cairo')),
+            content: Text(
+                'تم تسجيل طلبك لإعادة فتح الصفقة بنجاح! ستراجع الإدارة لإعادة طرحها قريباً ✅',
+                style: TextStyle(fontFamily: 'Cairo')),
           ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('لقد قمت بطلب فتح هذه الصفقة مسبقاً، طلبك مسجل لدى الإدارة ⏳', style: TextStyle(fontFamily: 'Cairo')),
+            content: Text(
+                'لقد قمت بطلب فتح هذه الصفقة مسبقاً، طلبك مسجل لدى الإدارة ⏳',
+                style: TextStyle(fontFamily: 'Cairo')),
           ),
         );
       }
@@ -142,13 +157,15 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: const Center(child: CircularProgressIndicator()),
             );
           }
 
-          final fallbackId = _activeDealId ?? widget.dealId ?? widget.initialDealId;
+          final fallbackId =
+              _activeDealId ?? widget.dealId ?? widget.initialDealId;
           if (fallbackId != null && fallbackId.isNotEmpty) {
             return StreamBuilder<GroupDealModel?>(
               stream: _service.watchDeal(fallbackId),
@@ -163,7 +180,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
         }
 
         final selectedDeal = _activeDealId != null
-            ? deals.firstWhere((d) => d.id == _activeDealId, orElse: () => deals.first)
+            ? deals.firstWhere((d) => d.id == _activeDealId,
+                orElse: () => deals.first)
             : deals.first;
 
         return _buildSheetBody(context, theme, uid, selectedDeal, deals);
@@ -183,11 +201,18 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
         children: [
           const Icon(Icons.inventory_2_outlined, size: 54, color: Colors.grey),
           const SizedBox(height: 12),
-          const Text('لا توجد صفقات جماعية جارية حالياً', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          const Text('لا توجد صفقات جماعية جارية حالياً',
+              style:
+                  TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
-          const Text('ترقبوا انطلاق الصفقات والعروض القادمة قريباً بإذن الله.', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: Colors.grey)),
+          const Text('ترقبوا انطلاق الصفقات والعروض القادمة قريباً بإذن الله.',
+              style: TextStyle(
+                  fontFamily: 'Cairo', fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 16),
-          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(context),
+              child:
+                  const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo'))),
         ],
       ),
     );
@@ -203,317 +228,361 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     return StreamBuilder<DealParticipantModel?>(
       stream: _service.watchUserBooking(deal.id, uid),
       builder: (context, bookingSnap) {
-            final userBooking = bookingSnap.data;
-            return Container(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.9,
-              ),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  18,
-                  14,
-                  18,
-                  MediaQuery.of(context).viewInsets.bottom + 20,
+        final userBooking = bookingSnap.data;
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.9,
+          ),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              18,
+              14,
+              18,
+              MediaQuery.of(context).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // مقبض السحب
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outline.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                const SizedBox(height: 14),
+
+                // عنوان النافذة وزر الإغلاق
+                Row(
                   children: [
-                    // مقبض السحب
-                    Center(
-                      child: Container(
-                        width: 44,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color:
-                              theme.colorScheme.outline.withValues(alpha: 0.3),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD97706).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.groups_rounded,
+                          color: Color(0xFFD97706), size: 22),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'صفقات أبودشيشة الجماعية',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'Cairo',
+                            ),
+                          ),
+                          Text(
+                            'شراء جماعي بسعر الجملة للأهالي',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontFamily: 'Cairo',
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    if (_isAdminOrAgent)
+                      IconButton(
+                        tooltip: 'شاشة تسليم المشتركين',
+                        icon: const Icon(Icons.local_shipping_outlined,
+                            color: Color(0xFF16A34A)),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  GroupDealDeliveryScreen(dealId: deal.id),
+                            ),
+                          );
+                        },
+                      ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+                const Divider(height: 20),
 
-                    // عنوان النافذة وزر الإغلاق
-                    Row(
+                // منتقي واستعراض كافة الصفقات المفتوحة
+                if (deals.length > 1) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                          color:
+                              const Color(0xFFD97706).withValues(alpha: 0.2)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color:
-                                const Color(0xFFD97706).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(Icons.groups_rounded,
-                              color: Color(0xFFD97706), size: 22),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'صفقات أبودشيشة الجماعية',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  fontFamily: 'Cairo',
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.layers_rounded,
+                                    size: 16, color: Color(0xFFD97706)),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'الصفقات المتاحة حالياً (${deals.length}):',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      fontFamily: 'Cairo'),
                                 ),
-                              ),
-                              Text(
-                                'شراء جماعي بسعر الجملة للأهالي',
+                              ],
+                            ),
+                            const Text('اضغط لاختيار الصفقة 👈',
                                 style: TextStyle(
-                                  fontSize: 11,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontFamily: 'Cairo',
-                                ),
-                              ),
-                            ],
-                          ),
+                                    fontSize: 10,
+                                    color: Colors.grey,
+                                    fontFamily: 'Cairo')),
+                          ],
                         ),
-                        if (_isAdminOrAgent)
-                          IconButton(
-                            tooltip: 'شاشة تسليم المشتركين',
-                            icon: const Icon(Icons.local_shipping_outlined,
-                                color: Color(0xFF16A34A)),
-                            onPressed: () {
-                              Navigator.pop(context);
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      GroupDealDeliveryScreen(dealId: deal.id),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 64,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: deals.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(width: 8),
+                            itemBuilder: (ctx, idx) {
+                              final d = deals[idx];
+                              final isSelected = d.id == deal.id;
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () {
+                                  setState(() {
+                                    _activeDealId = d.id;
+                                    _currentImageIndex = 0;
+                                    _selectedQuantity = 1;
+                                    _isBookingOpen = false;
+                                  });
+                                },
+                                child: Container(
+                                  width: 175,
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? theme.colorScheme.primary
+                                            .withValues(alpha: 0.12)
+                                        : theme.colorScheme.surface,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? theme.colorScheme.primary
+                                          : theme.colorScheme.outlineVariant
+                                              .withValues(alpha: 0.5),
+                                      width: isSelected ? 1.8 : 1.0,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: SizedBox(
+                                          width: 48,
+                                          height: 48,
+                                          child: d.primaryImage.isNotEmpty
+                                              ? AppImageCache.image(
+                                                  url: d.primaryImage,
+                                                  width: 48,
+                                                  height: 48,
+                                                  fit: BoxFit.cover,
+                                                  errorWidget: (_, __, ___) =>
+                                                      const Icon(
+                                                          Icons
+                                                              .inventory_2_outlined,
+                                                          size: 20),
+                                                )
+                                              : const Icon(
+                                                  Icons.inventory_2_outlined,
+                                                  size: 20),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              d.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: isSelected
+                                                    ? FontWeight.bold
+                                                    : FontWeight.w600,
+                                                fontFamily: 'Cairo',
+                                                color: isSelected
+                                                    ? theme.colorScheme.primary
+                                                    : theme
+                                                        .colorScheme.onSurface,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  '${d.dealPrice.toStringAsFixed(0)} ج',
+                                                  style: const TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: Color(0xFF16A34A),
+                                                      fontFamily: 'Cairo'),
+                                                ),
+                                                const Spacer(),
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 1),
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        Colors.amber.shade100,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            4),
+                                                  ),
+                                                  child: Text(
+                                                    '${d.currentCount}/${d.targetCount}',
+                                                    style: TextStyle(
+                                                        fontSize: 9,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: Colors
+                                                            .amber.shade900,
+                                                        fontFamily: 'Cairo'),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               );
                             },
                           ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => Navigator.pop(context),
                         ),
                       ],
                     ),
-                    const Divider(height: 20),
+                  ),
+                ],
 
-                    // منتقي واستعراض كافة الصفقات المفتوحة
-                    if (deals.length > 1) ...[
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 14),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFD97706).withValues(alpha: 0.2)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.layers_rounded, size: 16, color: Color(0xFFD97706)),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      'الصفقات المتاحة حالياً (${deals.length}):',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, fontFamily: 'Cairo'),
-                                    ),
-                                  ],
-                                ),
-                                const Text('اضغط لاختيار الصفقة 👈', style: TextStyle(fontSize: 10, color: Colors.grey, fontFamily: 'Cairo')),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              height: 64,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: deals.length,
-                                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                                itemBuilder: (ctx, idx) {
-                                  final d = deals[idx];
-                                  final isSelected = d.id == deal.id;
-                                  return InkWell(
-                                    borderRadius: BorderRadius.circular(12),
-                                    onTap: () {
-                                      setState(() {
-                                        _activeDealId = d.id;
-                                        _currentImageIndex = 0;
-                                        _selectedQuantity = 1;
-                                        _isBookingOpen = false;
-                                      });
-                                    },
-                                    child: Container(
-                                      width: 175,
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? theme.colorScheme.primary.withValues(alpha: 0.12)
-                                            : theme.colorScheme.surface,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: isSelected
-                                              ? theme.colorScheme.primary
-                                              : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-                                          width: isSelected ? 1.8 : 1.0,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(8),
-                                            child: SizedBox(
-                                              width: 48,
-                                              height: 48,
-                                              child: d.primaryImage.isNotEmpty
-                                                  ? AppImageCache.image(
-                                                      url: d.primaryImage,
-                                                      width: 48,
-                                                      height: 48,
-                                                      fit: BoxFit.cover,
-                                                      errorWidget: (_, __, ___) => const Icon(Icons.inventory_2_outlined, size: 20),
-                                                    )
-                                                  : const Icon(Icons.inventory_2_outlined, size: 20),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisAlignment: MainAxisAlignment.center,
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  d.title,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                                    fontFamily: 'Cairo',
-                                                    color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 2),
-                                                Row(
-                                                  children: [
-                                                    Text(
-                                                      '${d.dealPrice.toStringAsFixed(0)} ج',
-                                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF16A34A), fontFamily: 'Cairo'),
-                                                    ),
-                                                    const Spacer(),
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.amber.shade100,
-                                                        borderRadius: BorderRadius.circular(4),
-                                                      ),
-                                                      child: Text(
-                                                        '${d.currentCount}/${d.targetCount}',
-                                                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.amber.shade900, fontFamily: 'Cairo'),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                // 1. تفاصيل الصفقة والمنتج
+                _buildDealHeader(theme, deal),
+                const SizedBox(height: 14),
 
-                    // 1. تفاصيل الصفقة والمنتج
-                    _buildDealHeader(theme, deal),
-                    const SizedBox(height: 14),
+                // 2. حالة حجز المستخدم إذا كان مشتركاً بالفعل
+                if (userBooking != null) ...[
+                  _buildUserClaimCodeCard(theme, deal, userBooking),
+                  const SizedBox(height: 14),
+                ] else if (_isBookingOpen) ...[
+                  _buildBookingForm(theme, deal, uid),
+                  const SizedBox(height: 14),
+                ],
 
-                    // 2. حالة حجز المستخدم إذا كان مشتركاً بالفعل
-                    if (userBooking != null) ...[
-                      _buildUserClaimCodeCard(theme, deal, userBooking),
-                      const SizedBox(height: 14),
-                    ] else if (_isBookingOpen) ...[
-                      _buildBookingForm(theme, deal, uid),
-                      const SizedBox(height: 14),
-                    ],
-
-                    // 3. أزرار الإجراءات
-                    if (userBooking == null && !_isBookingOpen) ...[
-                      if (deal.isAvailableForBooking)
-                        FilledButton.icon(
-                          icon: const Icon(Icons.how_to_reg_rounded),
-                          label: const Text(
-                            'احجز حصتك الآن بسعر الجملة',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
-                          ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: theme.colorScheme.primary,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
-                          ),
-                          onPressed: () => setState(() => _isBookingOpen = true),
-                        )
-                      else ...[
-                        FilledButton.tonalIcon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFD97706).withValues(alpha: 0.15),
-                            foregroundColor: const Color(0xFFD97706),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
-                          ),
-                          onPressed: () => _requestReopenDeal(context, deal),
-                          icon: const Icon(Icons.replay_rounded),
-                          label: Text(
-                            'طلب فتح الصفقة من جديد (${deal.reopenRequestsCount} طلبات) 🔄',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                    ],
-
-                    // زر المشاركة مع الجيران عبر واتساب
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.share_rounded,
-                          color: Color(0xFF25D366)),
+                // 3. أزرار الإجراءات
+                if (userBooking == null && !_isBookingOpen) ...[
+                  if (deal.isAvailableForBooking)
+                    FilledButton.icon(
+                      icon: const Icon(Icons.how_to_reg_rounded),
                       label: const Text(
-                        'شارك مع جيرانك لتكتمل الصفقة 🔥',
+                        'احجز حصتك الآن بسعر الجملة',
                         style: TextStyle(
-                          color: Color(0xFF1B4D3E),
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'Cairo',
-                        ),
+                            fontWeight: FontWeight.bold, fontFamily: 'Cairo'),
                       ),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        side: BorderSide(
-                            color:
-                                const Color(0xFF25D366).withValues(alpha: 0.6),
-                            width: 1.5),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: theme.colorScheme.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),
                       ),
-                      onPressed: () => _shareWithNeighbors(deal),
+                      onPressed: () => setState(() => _isBookingOpen = true),
+                    )
+                  else ...[
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor:
+                            const Color(0xFFD97706).withValues(alpha: 0.15),
+                        foregroundColor: const Color(0xFFD97706),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: () => _requestReopenDeal(context, deal),
+                      icon: const Icon(Icons.replay_rounded),
+                      label: Text(
+                        'طلب فتح الصفقة من جديد (${deal.reopenRequestsCount} طلبات) 🔄',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'Cairo',
+                            fontSize: 13),
+                      ),
                     ),
                   ],
+                  const SizedBox(height: 10),
+                ],
+
+                // زر المشاركة مع الجيران عبر واتساب
+                OutlinedButton.icon(
+                  icon:
+                      const Icon(Icons.share_rounded, color: Color(0xFF25D366)),
+                  label: const Text(
+                    'شارك مع جيرانك لتكتمل الصفقة 🔥',
+                    style: TextStyle(
+                      color: Color(0xFF1B4D3E),
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Cairo',
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    side: BorderSide(
+                        color: const Color(0xFF25D366).withValues(alpha: 0.6),
+                        width: 1.5),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () => _shareWithNeighbors(deal),
                 ),
-              ),
-            );
-          },
+              ],
+            ),
+          ),
         );
+      },
+    );
   }
 
   Widget _buildDealHeader(ThemeData theme, GroupDealModel deal) {
@@ -563,7 +632,9 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: isSel ? const Color(0xFFD97706) : Colors.transparent,
+                          color: isSel
+                              ? const Color(0xFFD97706)
+                              : Colors.transparent,
                           width: 2,
                         ),
                       ),
@@ -572,7 +643,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                         child: AppImageCache.image(
                           url: images[i],
                           fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) => const Icon(Icons.broken_image, size: 20),
+                          errorWidget: (_, __, ___) =>
+                              const Icon(Icons.broken_image, size: 20),
                         ),
                       ),
                     ),
@@ -612,8 +684,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                 ),
                 const Spacer(),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: const Color(0xFF16A34A).withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(6),
@@ -644,8 +716,9 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                             fit: BoxFit.cover,
                             width: 80,
                             height: 80,
-                            errorWidget: (_, __, ___) =>
-                                const Icon(Icons.inventory_2_outlined, size: 36),
+                            errorWidget: (_, __, ___) => const Icon(
+                                Icons.inventory_2_outlined,
+                                size: 36),
                           )
                         : const Icon(Icons.inventory_2_outlined, size: 36),
                   ),
@@ -691,7 +764,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                          color:
+                              const Color(0xFF16A34A).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -778,7 +852,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFEF3C7),
                   borderRadius: BorderRadius.circular(8),
@@ -786,7 +861,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.bolt_rounded, size: 16, color: Color(0xFFD97706)),
+                    const Icon(Icons.bolt_rounded,
+                        size: 16, color: Color(0xFFD97706)),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -815,13 +891,17 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                 side: const BorderSide(color: Color(0xFF16A34A), width: 1.2),
                 foregroundColor: const Color(0xFF16A34A),
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () => _shareWithNeighbors(deal),
               icon: const Icon(Icons.share_rounded, size: 17),
               label: const Text(
                 'شير الصفقة مع جيرانك على واتساب 📲',
-                style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold),
               ),
             ),
           ),
@@ -972,7 +1052,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                     color: Colors.white.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.savings_rounded, color: Colors.white, size: 22),
+                  child: const Icon(Icons.savings_rounded,
+                      color: Colors.white, size: 22),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -1030,7 +1111,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                        color:
+                            theme.colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
@@ -1097,24 +1179,30 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () => CommercialReceiptDialog.showDealReceipt(
               context,
               deal: deal,
               participant: booking,
             ),
-            icon: const Icon(Icons.print_rounded, size: 16, color: Color(0xFF16A34A)),
+            icon: const Icon(Icons.print_rounded,
+                size: 16, color: Color(0xFF16A34A)),
             label: const Text(
               'طباعة ومشاركة فاتورة الحجز 🖨️',
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold),
             ),
           ),
           const SizedBox(height: 6),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () {
               final wa = egyptianWhatsAppUrl('01032231330');
@@ -1126,10 +1214,14 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                 );
               }
             },
-            icon: const Icon(Icons.support_agent_rounded, size: 16, color: Color(0xFF128C7E)),
+            icon: const Icon(Icons.support_agent_rounded,
+                size: 16, color: Color(0xFF128C7E)),
             label: const Text(
               'تواصل مع الإدارة (شكوى / تعديل) 01032231330',
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold),
             ),
           ),
 
@@ -1179,9 +1271,11 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
               Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
+                    icon: const Icon(Icons.remove_circle_outline,
+                        color: Colors.red),
                     onPressed: currentQty > 1 && !_isSubmitting
-                        ? () => setState(() => _editingQuantity = currentQty - 1)
+                        ? () =>
+                            setState(() => _editingQuantity = currentQty - 1)
                         : null,
                   ),
                   Text(
@@ -1193,9 +1287,11 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.add_circle_outline, color: Color(0xFF16A34A)),
+                    icon: const Icon(Icons.add_circle_outline,
+                        color: Color(0xFF16A34A)),
                     onPressed: (currentQty < maxAllowed) && !_isSubmitting
-                        ? () => setState(() => _editingQuantity = currentQty + 1)
+                        ? () =>
+                            setState(() => _editingQuantity = currentQty + 1)
                         : null,
                   ),
                 ],
@@ -1217,42 +1313,52 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
             const SizedBox(height: 4),
             FilledButton.tonal(
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF16A34A).withValues(alpha: 0.15),
+                backgroundColor:
+                    const Color(0xFF16A34A).withValues(alpha: 0.15),
                 foregroundColor: const Color(0xFF16A34A),
               ),
-              onPressed: _isSubmitting ? null : () async {
-                setState(() => _isSubmitting = true);
-                try {
-                  await _service.updateBookingQuantity(
-                    dealId: deal.id,
-                    participantId: booking.id,
-                    oldQuantity: booking.quantity,
-                    newQuantity: currentQty,
-                    wasConfirmed: booking.isConfirmedByAdmin,
-                  );
-                  setState(() {
-                    _editingQuantity = null;
-                    _isSubmitting = false;
-                  });
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('تم تعديل كمية الحجز بنجاح ✅', style: TextStyle(fontFamily: 'Cairo')),
-                      ),
-                    );
-                  }
-                } catch (e) {
-                  setState(() => _isSubmitting = false);
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('تعذر تعديل الكمية: $e', style: const TextStyle(fontFamily: 'Cairo'))),
-                    );
-                  }
-                }
-              },
+              onPressed: _isSubmitting
+                  ? null
+                  : () async {
+                      setState(() => _isSubmitting = true);
+                      try {
+                        await _service.updateBookingQuantity(
+                          dealId: deal.id,
+                          participantId: booking.id,
+                          oldQuantity: booking.quantity,
+                          newQuantity: currentQty,
+                          wasConfirmed: booking.isConfirmedByAdmin,
+                        );
+                        setState(() {
+                          _editingQuantity = null;
+                          _isSubmitting = false;
+                        });
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('تم تعديل كمية الحجز بنجاح ✅',
+                                  style: TextStyle(fontFamily: 'Cairo')),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        setState(() => _isSubmitting = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                                content: Text('تعذر تعديل الكمية: $e',
+                                    style:
+                                        const TextStyle(fontFamily: 'Cairo'))),
+                          );
+                        }
+                      }
+                    },
               child: Text(
                 'حفظ تعديل الكمية ($currentQty ${deal.unitName})',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 12),
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Cairo',
+                    fontSize: 12),
               ),
             ),
           ],
@@ -1261,8 +1367,11 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
             child: TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: Colors.red),
               icon: const Icon(Icons.cancel_outlined, size: 16),
-              label: const Text('إلغاء الحجز بالكامل', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
-              onPressed: _isSubmitting ? null : () => _confirmUserCancellation(deal, booking),
+              label: const Text('إلغاء الحجز بالكامل',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+              onPressed: _isSubmitting
+                  ? null
+                  : () => _confirmUserCancellation(deal, booking),
             ),
           ),
         ],
@@ -1333,16 +1442,20 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('إلغاء حجز الحصة', style: TextStyle(fontFamily: 'Cairo')),
+        title: const Text('إلغاء حجز الحصة',
+            style: TextStyle(fontFamily: 'Cairo')),
         content: Text(
           'هل أنت متأكد من رغبتك في إلغاء حجز حصتك (${booking.quantity} ${deal.unitName})؟ سيتم إتاحة الحصة لأهالي القرية مجدداً وتعديل العدادات.',
           style: const TextStyle(fontFamily: 'Cairo'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('تراجع')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('تراجع')),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('تأكيد الإلغاء', style: TextStyle(color: Colors.red)),
+            child: const Text('تأكيد الإلغاء',
+                style: TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -1362,14 +1475,18 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('تم إلغاء حجزك بنجاح', style: TextStyle(fontFamily: 'Cairo'))),
+            const SnackBar(
+                content: Text('تم إلغاء حجزك بنجاح',
+                    style: TextStyle(fontFamily: 'Cairo'))),
           );
         }
       } catch (e) {
         setState(() => _isSubmitting = false);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('تعذر إلغاء الحجز: $e', style: const TextStyle(fontFamily: 'Cairo'))),
+            SnackBar(
+                content: Text('تعذر إلغاء الحجز: $e',
+                    style: const TextStyle(fontFamily: 'Cairo'))),
           );
         }
       }
@@ -1475,8 +1592,10 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
               decoration: InputDecoration(
                 labelText: 'عنوان المنزل / علامة مميزة بالقرية',
                 labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
             ),
           ],
@@ -1597,8 +1716,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                        'الإجمالي المطلوب عند الاستلام:',
+                    const Text('الإجمالي المطلوب عند الاستلام:',
                         style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
@@ -1654,8 +1772,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
 
     if (_deliveryOption == 'home' && _deliveryAddressCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('يرجى إدخال عنوان المنزل للتوصيل')),
+        const SnackBar(content: Text('يرجى إدخال عنوان المنزل للتوصيل')),
       );
       return;
     }
@@ -1671,7 +1788,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
         paymentMethod: _paymentMethod,
         notes: _notesCtrl.text.trim(),
         deliveryOption: _deliveryOption,
-        deliveryAddress: _deliveryOption == 'home' ? _deliveryAddressCtrl.text.trim() : '',
+        deliveryAddress:
+            _deliveryOption == 'home' ? _deliveryAddressCtrl.text.trim() : '',
         deliveryFee: _deliveryOption == 'home' ? 10.0 : 0.0,
       );
 

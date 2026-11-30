@@ -84,7 +84,8 @@ class GroupDealFinancialSummary {
     final totalSavings = confirmedUnits * savings;
     final totalSales = confirmedUnits * deal.dealPrice;
     final totalDeposits = confirmedUnits * deal.depositAmount;
-    final totalRemaining = confirmedUnits * (deal.dealPrice - deal.depositAmount);
+    final totalRemaining =
+        confirmedUnits * (deal.dealPrice - deal.depositAmount);
     final totalDeliveredVal = deliveredUnits * deal.dealPrice;
 
     return GroupDealFinancialSummary(
@@ -204,7 +205,8 @@ class GroupDealService {
         .snapshots()
         .map((snap) {
       if (snap.docs.isEmpty) return null;
-      return DealParticipantModel.fromJson(snap.docs.first.data(), snap.docs.first.id);
+      return DealParticipantModel.fromJson(
+          snap.docs.first.data(), snap.docs.first.id);
     });
   }
 
@@ -299,11 +301,13 @@ class GroupDealService {
       if (!dealSnap.exists) throw Exception('الصفقة غير موجودة');
 
       final current = (dealSnap.data()?['currentCount'] as num?)?.toInt() ?? 0;
-      final confirmed = (dealSnap.data()?['confirmedCount'] as num?)?.toInt() ?? 0;
+      final confirmed =
+          (dealSnap.data()?['confirmedCount'] as num?)?.toInt() ?? 0;
       final target = (dealSnap.data()?['targetCount'] as num?)?.toInt() ?? 1;
 
       final newCurrent = (current + diff).clamp(0, 999999);
-      final newConfirmed = wasConfirmed ? (confirmed + diff).clamp(0, newCurrent) : confirmed;
+      final newConfirmed =
+          wasConfirmed ? (confirmed + diff).clamp(0, newCurrent) : confirmed;
 
       tx.update(participantRef, {
         'quantity': newQuantity,
@@ -390,18 +394,25 @@ class GroupDealService {
   Stream<List<EshteriliAgentOption>> watchAvailableAgents() {
     return _firestore
         .collection('users')
-        .where('role', isEqualTo: 'delivery_agent')
         .snapshots()
         .map((snap) {
-      final list = snap.docs.map((d) {
+      final list = snap.docs.where((doc) {
+        final data = doc.data();
+        if (data['isActive'] == false) return false;
+        final role = (data['role'] as String?) ?? '';
+        final roles = (data['roles'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [];
+        return role == 'delivery_agent' || roles.contains('delivery_agent');
+      }).map((d) {
         final data = d.data();
         return EshteriliAgentOption(
           uid: d.id,
           name: (data['name'] as String?) ?? 'مندوب',
           phone: (data['phone'] as String?) ?? '',
           isAvailable: (data['isAvailable'] as bool?) ?? true,
-          activeOrdersCount:
-              (data['activeDealsCount'] as num?)?.toInt() ?? 0,
+          activeOrdersCount: (data['activeDealsCount'] as num?)?.toInt() ?? 0,
         );
       }).toList();
       list.sort((a, b) {
@@ -640,12 +651,16 @@ class GroupDealService {
     await _firestore.runTransaction((tx) async {
       final dealSnap = await tx.get(dealRef);
       if (dealSnap.exists) {
-        final current = (dealSnap.data()?['currentCount'] as num?)?.toInt() ?? 0;
-        final confirmed = (dealSnap.data()?['confirmedCount'] as num?)?.toInt() ?? 0;
+        final current =
+            (dealSnap.data()?['currentCount'] as num?)?.toInt() ?? 0;
+        final confirmed =
+            (dealSnap.data()?['confirmedCount'] as num?)?.toInt() ?? 0;
         final target = (dealSnap.data()?['targetCount'] as num?)?.toInt() ?? 1;
 
         final newCurrent = (current - quantity).clamp(0, 999999);
-        final newConfirmed = wasConfirmed ? (confirmed - quantity).clamp(0, newCurrent) : confirmed;
+        final newConfirmed = wasConfirmed
+            ? (confirmed - quantity).clamp(0, newCurrent)
+            : confirmed;
 
         tx.update(dealRef, {
           'currentCount': newCurrent,
@@ -856,7 +871,8 @@ class GroupDealService {
   /// حذف صفقة نهائياً
   Future<void> deleteDeal(String dealId) async {
     await _dealsCol.doc(dealId).delete();
-    final parts = await _participantsCol.where('dealId', isEqualTo: dealId).get();
+    final parts =
+        await _participantsCol.where('dealId', isEqualTo: dealId).get();
     for (final doc in parts.docs) {
       await doc.reference.delete();
     }

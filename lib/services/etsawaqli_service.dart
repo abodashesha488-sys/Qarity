@@ -357,10 +357,18 @@ class EtsawaqliService {
   Stream<List<EshteriliAgentOption>> watchAvailableAgents() {
     return _firestore
         .collection('users')
-        .where('role', isEqualTo: 'delivery_agent')
         .snapshots()
         .map((snap) {
-      final list = snap.docs.map((doc) {
+      final list = snap.docs.where((doc) {
+        final d = doc.data();
+        if (d['isActive'] == false) return false;
+        final role = (d['role'] as String?) ?? '';
+        final roles = (d['roles'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [];
+        return role == 'delivery_agent' || roles.contains('delivery_agent');
+      }).map((doc) {
         final d = doc.data();
         return EshteriliAgentOption(
           uid: doc.id,

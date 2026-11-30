@@ -418,22 +418,83 @@ class AdminService {
     return ref.id;
   }
 
+  static const List<String> _rolePriority = [
+    'admin',
+    'assistant_admin',
+    'commercial_admin',
+    'medical_admin',
+    'agricultural_admin',
+    'legal_admin',
+    'heritage_admin',
+    'delivery_agent',
+    'moderator',
+    'seller',
+    'user',
+  ];
+
+  static String _pickPrimaryRole(List<String> roles) {
+    for (final p in _rolePriority) {
+      if (roles.contains(p)) return p;
+    }
+    return roles.isNotEmpty ? roles.first : 'user';
+  }
+
   Future<void> setUserRole(String uid, String role) async {
-    await _firestore
-        .collection('users')
-        .doc(uid)
-        .set({'role': role}, SetOptions(merge: true));
+    await setUserRoles(uid, [role]);
+  }
+
+  /// تعيين أدوار متعددة للمستخدم (أكثر من دور إداري + بائع + مندوب)
+  Future<void> setUserRoles(String uid, List<String> roles) async {
+    final cleanRoles =
+        roles.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
+    if (cleanRoles.isEmpty) cleanRoles.add('user');
+    if (cleanRoles.length > 1) {
+      cleanRoles.remove('user');
+    }
+    final primaryRole = _pickPrimaryRole(cleanRoles);
+
+    await _firestore.collection('users').doc(uid).set(
+      {
+        'role': primaryRole,
+        'roles': cleanRoles,
+      },
+      SetOptions(merge: true),
+    );
     await CacheService.invalidateUser(uid);
     await _logActivity(
-        action: 'set_role',
-        targetCollection: 'users',
-        targetDocId: uid,
-        targetTitle: role);
-    if (role == 'seller') {
+      action: 'set_role',
+      targetCollection: 'users',
+      targetDocId: uid,
+      targetTitle: cleanRoles.join(' + '),
+    );
+    if (cleanRoles.contains('seller')) {
       final udoc = await _firestore.collection('users').doc(uid).get();
       final st = udoc.data()?['sellerType'] as String?;
       if (st != null) await _syncSellerTypeToContent(uid, st);
     }
+  }
+
+  /// تحويل ميسر وسريع لمستخدم إلى مندوب توصيل أو إلغائه دون مسح أدواره الأخرى
+  Future<void> toggleDeliveryAgent(String uid, {required bool enable}) async {
+    final doc = await _firestore.collection('users').doc(uid).get();
+    final data = doc.data() ?? {};
+    final primary = (data['role'] as String? ?? 'user').trim();
+    final existingRoles = (data['roles'] as List<dynamic>?)
+            ?.map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toSet() ??
+        <String>{if (primary.isNotEmpty) primary};
+
+    if (enable) {
+      existingRoles.add('delivery_agent');
+      await _firestore.collection('users').doc(uid).set(
+        {'isAvailable': data['isAvailable'] ?? true},
+        SetOptions(merge: true),
+      );
+    } else {
+      existingRoles.remove('delivery_agent');
+    }
+    await setUserRoles(uid, existingRoles.toList());
   }
 
   /// تعيين الدور + نوع البائع معاً من لوحة التحكم.
@@ -715,7 +776,8 @@ class AdminService {
 
   Stream<List<Map<String, dynamic>>> _pendingStream(String collection) {
     if (_clientFilteredPending.contains(collection)) {
-      return _allStream(collection).map((docs) => docs.where(_isPendingDoc).toList());
+      return _allStream(collection)
+          .map((docs) => docs.where(_isPendingDoc).toList());
     }
     return _firestore
         .collection(collection)
@@ -749,7 +811,8 @@ class AdminService {
         'resolvedAt': FieldValue.serverTimestamp(),
         'resolvedBy': _auth.currentUser?.uid,
       });
-    } else if (collection == 'phone_directory' && docData['isDispute'] == true) {
+    } else if (collection == 'phone_directory' &&
+        docData['isDispute'] == true) {
       final oldEntryId = docData['oldEntryId'] as String?;
       final newName = docData['name'] as String?;
       final job = docData['job'] as String?;
@@ -862,8 +925,7 @@ class AdminService {
 
   /// مسار القائمة/الصفحة الذي يفتح النقر عليه. `data` تُستعمل لاختيار صفحة
   /// الخدمة **المستقلة** الصحيحة (فنيون / زراعية / تعليمية) بدل بوّابة ملغاة.
-  static String _routeForCollection(
-      String c, [Map<String, dynamic>? data]) {
+  static String _routeForCollection(String c, [Map<String, dynamic>? data]) {
     switch (c) {
       case 'news':
         return '/news';
@@ -997,7 +1059,8 @@ class AdminService {
   }
 
   static (String title, String body, String route) _pushMessageFor(
-      String collection, String item, [Map<String, dynamic>? data]) {
+      String collection, String item,
+      [Map<String, dynamic>? data]) {
     final preview = item.length > 60 ? '${item.substring(0, 60)}…' : item;
     return switch (collection) {
       'news' => ('📰 خبر جديد', preview, '/news'),
@@ -1026,8 +1089,11 @@ class AdminService {
       'village_ads' => ('📢 إعلان جديد في القرية', preview, '/ads'),
       'lawyers' => ('⚖️ محامٍ جديد في السجل', preview, '/legal'),
       'legal_consultations' => ('⚖️ استشارة قانونية جديدة', preview, '/legal'),
-      'agriculture_consultations' =>
-        ('🌱 استشارة زراعية جديدة', preview, '/services/agricultural-advisor'),
+      'agriculture_consultations' => (
+          '🌱 استشارة زراعية جديدة',
+          preview,
+          '/services/agricultural-advisor'
+        ),
       'medical_center_clinics' => (
           '🏥 عيادة جديدة بالمركز الطبي الخيري',
           preview,
@@ -1247,8 +1313,7 @@ class AdminService {
     return out;
   }
 
-  Future<int> _pendingCountWhere(
-      String collection, String field, String value,
+  Future<int> _pendingCountWhere(String collection, String field, String value,
       {bool strict = false}) async {
     try {
       final snap = await _firestore
@@ -1437,11 +1502,8 @@ class AdminService {
   }
 
   Stream<List<Map<String, dynamic>>> getAllReportsStream() {
-    return _firestore
-        .collection('reports')
-        .snapshots()
-        .map((snapshot) =>
-            snapshot.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList());
+    return _firestore.collection('reports').snapshots().map((snapshot) =>
+        snapshot.docs.map((doc) => {'id': doc.id, ...doc.data()}).toList());
   }
 
   Future<void> approveUpgradeRequest(String docId, {String? notes}) async {
@@ -1533,7 +1595,8 @@ class AdminService {
       action: 'approve',
       targetCollection: 'upgrade_requests',
       targetDocId: docId,
-      targetTitle: 'ترقية: $targetTitle للمستخدم: ${data['userName'] ?? userId}',
+      targetTitle:
+          'ترقية: $targetTitle للمستخدم: ${data['userName'] ?? userId}',
     );
     _emitPendingCountEvent('upgrade_requests');
   }
@@ -1574,7 +1637,8 @@ class AdminService {
       action: 'reject',
       targetCollection: 'upgrade_requests',
       targetDocId: docId,
-      targetTitle: 'رفض ترقية: $targetTitle للمستخدم: ${data['userName'] ?? userId}',
+      targetTitle:
+          'رفض ترقية: $targetTitle للمستخدم: ${data['userName'] ?? userId}',
     );
     _emitPendingCountEvent('upgrade_requests');
   }
