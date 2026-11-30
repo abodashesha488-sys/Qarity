@@ -647,6 +647,12 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // حالة تشغيل/صيانة الخدمات السريعة الأربع
+    match /quick_services_status/{serviceKey} {
+      allow list, get: if true;
+      allow create, update, delete: if isCommercialAdmin();
+    }
+
     // ───────────────────────── صفقات الشراء الجماعي وخدمات التوصيل والتسوق ─────────────────────────
     match /group_deals/{docId} {
       allow list, get: if true;

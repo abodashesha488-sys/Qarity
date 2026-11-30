@@ -12,6 +12,7 @@ import '../../models/wassalni_model.dart';
 import '../../services/eshterili_service.dart';
 import '../../services/etsawaqli_service.dart';
 import '../../services/group_deal_service.dart';
+import '../../services/quick_service_status_service.dart';
 import '../../services/share_service.dart';
 import '../../services/wassalni_service.dart';
 import '../../widgets/commercial_receipt_dialog.dart';
@@ -38,6 +39,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
   final EshteriliService _eshteriliService = EshteriliService();
   final EtsawaqliService _etsawaqliService = EtsawaqliService();
   final WassalniService _wassalniService = WassalniService();
+  final QuickServiceStatusService _statusService = QuickServiceStatusService();
 
   // صفقات الجملة
   String? _selectedDealId;
@@ -116,6 +118,13 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                           color: const Color(0xFF2563EB),
                           onTap: () => _showRevenueReportDialog(context),
                         ),
+                        const SizedBox(width: 8),
+                        _buildTopQuickActionChip(
+                          icon: Icons.tune_rounded,
+                          label: 'تشغيل/إيقاف الخدمات',
+                          color: const Color(0xFF7C3AED),
+                          onTap: _openQuickServicesStatusDialog,
+                        ),
                       ],
                     ),
                   ),
@@ -167,6 +176,11 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'تشغيل/إيقاف الخدمات السريعة',
+              icon: const Icon(Icons.tune_rounded, size: 24, color: Color(0xFF7C3AED)),
+              onPressed: _openQuickServicesStatusDialog,
+            ),
             IconButton(
               tooltip: 'تقرير الإيرادات والحصيلة المالية 📊',
               icon: const Icon(Icons.analytics_rounded, size: 25, color: Color(0xFF2563EB)),
@@ -4480,5 +4494,159 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
         deliveryCompensationFee: double.tryParse(compCtrl.text.trim()) ?? 0.0,
       );
     }
+  }
+
+  Future<void> _openQuickServicesStatusDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.tune_rounded, color: Color(0xFF7C3AED)),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'تشغيل وإيقاف الخدمات السريعة',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StreamBuilder<Map<String, QuickServiceStatusModel>>(
+            stream: _statusService.watchAllStatuses(),
+            builder: (context, snap) {
+              final statuses = snap.data ??
+                  {
+                    for (final k in QuickServiceKeys.allKeys)
+                      k: QuickServiceStatusModel.enabled(serviceKey: k),
+                  };
+
+              return SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final key in QuickServiceKeys.allKeys)
+                      _QuickServiceControlCard(
+                        serviceKey: key,
+                        label: QuickServiceKeys.labels[key] ?? key,
+                        status: statuses[key] ??
+                            QuickServiceStatusModel.enabled(serviceKey: key),
+                        onChanged: (enabled, msg) => _statusService.setStatus(
+                          serviceKey: key,
+                          isEnabled: enabled,
+                          statusMessage: msg,
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickServiceControlCard extends StatelessWidget {
+  const _QuickServiceControlCard({
+    required this.serviceKey,
+    required this.label,
+    required this.status,
+    required this.onChanged,
+  });
+
+  final String serviceKey;
+  final String label;
+  final QuickServiceStatusModel status;
+  final Future<void> Function(bool enabled, String message) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isEnabled = status.isEnabled;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: (isEnabled ? const Color(0xFF16A34A) : Colors.red)
+              .withValues(alpha: 0.35),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(
+                label,
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                ),
+              ),
+              subtitle: Text(
+                isEnabled ? 'تعمل حالياً بشكل طبيعي ✅' : status.statusMessage,
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11,
+                  color: isEnabled ? const Color(0xFF16A34A) : Colors.red,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              value: isEnabled,
+              onChanged: (v) => onChanged(v, status.statusMessage),
+            ),
+            if (!isEnabled) ...[
+              const SizedBox(height: 6),
+              Text(
+                'اختر الرسالة الظاهرة للمستخدمين:',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 11,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final preset in QuickServiceStatusModel.presetMessages)
+                    ChoiceChip(
+                      selected: status.statusMessage == preset,
+                      label: Text(
+                        preset,
+                        style: const TextStyle(
+                            fontFamily: 'Cairo', fontSize: 10.5),
+                      ),
+                      onSelected: (_) => onChanged(false, preset),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }

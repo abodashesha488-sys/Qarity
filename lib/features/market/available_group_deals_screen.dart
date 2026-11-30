@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import '../../core/utils/app_image_cache.dart';
 import '../../models/group_deal_model.dart';
 import '../../services/group_deal_service.dart';
+import '../../services/quick_service_status_service.dart';
 import '../../services/share_service.dart';
 import '../../widgets/group_deal_detail_dialog.dart';
+import '../../widgets/service_maintenance_gate.dart';
 
 /// 🛒 شاشة صفقات الشراء الجماعي بسعر الجملة والتكلفة
 ///
@@ -18,6 +20,7 @@ class AvailableGroupDealsScreen extends StatefulWidget {
     super.key,
     this.initialHighlightDealId,
     this.service,
+    this.statusService,
     this.initialExpandIntro = false,
   });
 
@@ -26,6 +29,9 @@ class AvailableGroupDealsScreen extends StatefulWidget {
 
   /// خدمة الصفقات (تسمح بالحقن للاختبارات)
   final GroupDealService? service;
+
+  /// خدمة حالة التشغيل (تسمح بالحقن للاختبارات)
+  final QuickServiceStatusService? statusService;
 
   /// حالة فتح كارت النبذة التعريفية افتراضياً (افتراضياً مطوي لتوفير المساحة)
   final bool initialExpandIntro;
@@ -99,7 +105,11 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
           ),
         ],
       ),
-      body: StreamBuilder<List<GroupDealModel>>(
+      body: ServiceMaintenanceGate(
+        serviceKey: QuickServiceKeys.groupDeals,
+        serviceTitle: 'صفقات اليوم بسعر الجملة 🔥',
+        statusService: widget.statusService,
+        child: StreamBuilder<List<GroupDealModel>>(
         stream: _service.watchActiveDeals(),
         builder: (context, activeSnapshot) {
           final activeDeals = activeSnapshot.data ?? [];
@@ -134,6 +144,7 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
             },
           );
         },
+      ),
       ),
     );
   }

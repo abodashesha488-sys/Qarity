@@ -8,9 +8,11 @@ import '../core/utils/phone_validator.dart';
 import '../features/village/village_content_admin.dart';
 import '../models/eshterili_model.dart';
 import '../services/eshterili_service.dart';
+import '../services/quick_service_status_service.dart';
 import '../services/user_service.dart';
 import 'commercial_receipt_dialog.dart';
 import 'order_progress_stepper.dart';
+import 'service_maintenance_gate.dart';
 import 'service_step_header.dart';
 
 /// 🛵 نافذة خدمة «إشتريلي» للمستخدم
@@ -26,6 +28,7 @@ class EshteriliOrderSheet extends StatefulWidget {
     this.initialView = 0,
     this.service,
     this.userService,
+    this.statusService,
     this.currentUserId,
     this.initialExpandIntro = false,
   });
@@ -40,6 +43,9 @@ class EshteriliOrderSheet extends StatefulWidget {
 
   /// خدمة المستخدم (تسمح بالحقن للاختبارات)
   final UserService? userService;
+
+  /// خدمة حالة التشغيل (تسمح بالحقن للاختبارات)
+  final QuickServiceStatusService? statusService;
 
   /// معرّف المستخدم الحالي (تسمح بالحقن للاختبارات)
   final String? currentUserId;
@@ -349,9 +355,15 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
 
           // المحتوى التفاعلي حسب الشاشة الحالية
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              child: _buildCurrentViewContent(theme, uid),
+            child: ServiceMaintenanceGate(
+              serviceKey: QuickServiceKeys.eshterili,
+              serviceTitle: 'خدمة «إشتريلي» 🛒',
+              statusService: widget.statusService,
+              accentColor: const Color(0xFF2563EB),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: _buildCurrentViewContent(theme, uid),
+              ),
             ),
           ),
         ],
