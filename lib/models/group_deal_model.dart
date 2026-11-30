@@ -10,10 +10,11 @@ class GroupDealModel {
   final List<String> imageUrls; // دعم صور متعددة للمنتج
   final double marketPrice; // السعر في السوق
   final double dealPrice; // سعر الصفقة الجماعية (سعر الجملة)
-  final double depositAmount; // قيمة عربون جدية الحجز للوحدة
+  final double depositAmount; // مهمل بعد إلغاء العربون (0 افتراضياً للتوافق)
   final int targetCount; // العدد المطلوب لاكتمال الصفقة
   final int currentCount; // إجمالي الحصص المحجوزة حتى الآن
-  final int confirmedCount; // الحصص المؤكدة باستلام العربون
+  final int confirmedCount; // الحصص المؤكدة من الإدارة
+  final int maxPerUser; // الحد الأقصى للحصص لكل عميل (0 = بدون حد)
   final DateTime endTime; // وقت انتهاء العرض
   final bool isActive; // هل الصفقة معروضة ونشطة
   final bool isCompleted; // هل اكتمل العدد أو أغلقت
@@ -31,10 +32,11 @@ class GroupDealModel {
     this.imageUrls = const [],
     required this.marketPrice,
     required this.dealPrice,
-    required this.depositAmount,
+    this.depositAmount = 0.0,
     required this.targetCount,
     this.currentCount = 0,
     this.confirmedCount = 0,
+    this.maxPerUser = 0,
     required this.endTime,
     this.isActive = true,
     this.isCompleted = false,
@@ -163,6 +165,7 @@ class GroupDealModel {
       targetCount: (json['targetCount'] as num?)?.toInt() ?? 1,
       currentCount: (json['currentCount'] as num?)?.toInt() ?? 0,
       confirmedCount: (json['confirmedCount'] as num?)?.toInt() ?? 0,
+      maxPerUser: (json['maxPerUser'] as num?)?.toInt() ?? 0,
       endTime: tsToDateTime(json['endTime']) ?? DateTime.now().add(const Duration(days: 3)),
       isActive: json['isActive'] as bool? ?? true,
       isCompleted: json['isCompleted'] as bool? ?? false,
@@ -186,6 +189,7 @@ class GroupDealModel {
       'targetCount': targetCount,
       'currentCount': currentCount,
       'confirmedCount': confirmedCount,
+      'maxPerUser': maxPerUser,
       'endTime': Timestamp.fromDate(endTime),
       'isActive': isActive,
       'isCompleted': isCompleted,
@@ -208,6 +212,7 @@ class GroupDealModel {
     int? targetCount,
     int? currentCount,
     int? confirmedCount,
+    int? maxPerUser,
     DateTime? endTime,
     bool? isActive,
     bool? isCompleted,
@@ -227,6 +232,7 @@ class GroupDealModel {
       targetCount: targetCount ?? this.targetCount,
       currentCount: currentCount ?? this.currentCount,
       confirmedCount: confirmedCount ?? this.confirmedCount,
+      maxPerUser: maxPerUser ?? this.maxPerUser,
       endTime: endTime ?? this.endTime,
       isActive: isActive ?? this.isActive,
       isCompleted: isCompleted ?? this.isCompleted,
@@ -258,6 +264,13 @@ class DealParticipantModel {
   final String deliveryOption; // 'hub' (مقر التوزيع - مجاناً) أو 'home' (توصيل للبيت)
   final String deliveryAddress; // عنوان التوصيل إذا كان توصيل منزلي
   final double deliveryFee; // رسوم التوصيل المنزلي إن وجدت
+  final String status; // reserved, confirmed, assigned, delivered, cancel_requested, cancelled_on_arrival, cancelled
+  final String agentId; // معرف المندوب المخصص للتوصيل المنزلي
+  final String agentName;
+  final String agentPhone;
+  final String cancellationReason;
+  final int failedCodeAttempts;
+  final bool financialLocked;
   final String notes;
   final DateTime? createdAt;
 
@@ -268,7 +281,7 @@ class DealParticipantModel {
     required this.userName,
     required this.userPhone,
     this.quantity = 1,
-    this.paymentMethod = 'مندوب القرية',
+    this.paymentMethod = 'الدفع عند الاستلام',
     required this.claimCode,
     this.isConfirmedByAdmin = false,
     this.confirmedAt,
@@ -279,9 +292,43 @@ class DealParticipantModel {
     this.deliveryOption = 'hub',
     this.deliveryAddress = '',
     this.deliveryFee = 0.0,
+    this.status = 'reserved',
+    this.agentId = '',
+    this.agentName = '',
+    this.agentPhone = '',
+    this.cancellationReason = '',
+    this.failedCodeAttempts = 0,
+    this.financialLocked = false,
     this.notes = '',
     this.createdAt,
   });
+
+  bool get isTerminal =>
+      isDelivered ||
+      status == 'delivered' ||
+      status == 'cancelled' ||
+      status == 'cancelled_on_arrival';
+
+  String get statusLabelArabic {
+    switch (status) {
+      case 'delivered':
+        return 'تم التسليم ✅';
+      case 'cancelled_on_arrival':
+        return 'ملغي عند الوصول ⚠️';
+      case 'cancelled':
+        return 'ملغي ❌';
+      case 'cancel_requested':
+        return 'طلب إلغاء ⏳';
+      case 'assigned':
+        return 'مع المندوب 🛵';
+      case 'confirmed':
+        return 'جاهز للتسليم 📦';
+      default:
+        return isDelivered
+            ? 'تم التسليم ✅'
+            : (isConfirmedByAdmin ? 'جاهز للتسليم 📦' : 'تم الحجز 🕒');
+    }
+  }
 
   /// حساب إجمالي العربون المستحق لهذا المشترك
   double depositRequired(double unitDeposit) => quantity * unitDeposit;
@@ -312,6 +359,18 @@ class DealParticipantModel {
       deliveryOption: json['deliveryOption'] as String? ?? 'hub',
       deliveryAddress: json['deliveryAddress'] as String? ?? '',
       deliveryFee: (json['deliveryFee'] as num?)?.toDouble() ?? 0.0,
+      status: json['status'] as String? ??
+          ((json['isDelivered'] as bool? ?? false)
+              ? 'delivered'
+              : ((json['isConfirmedByAdmin'] as bool? ?? false)
+                  ? 'confirmed'
+                  : 'reserved')),
+      agentId: json['agentId'] as String? ?? '',
+      agentName: json['agentName'] as String? ?? '',
+      agentPhone: json['agentPhone'] as String? ?? '',
+      cancellationReason: json['cancellationReason'] as String? ?? '',
+      failedCodeAttempts: (json['failedCodeAttempts'] as num?)?.toInt() ?? 0,
+      financialLocked: json['financialLocked'] as bool? ?? false,
       notes: json['notes'] as String? ?? '',
       createdAt: tsToDateTime(json['createdAt']),
     );
@@ -335,6 +394,13 @@ class DealParticipantModel {
       'deliveryOption': deliveryOption,
       'deliveryAddress': deliveryAddress,
       'deliveryFee': deliveryFee,
+      'status': status,
+      'agentId': agentId,
+      'agentName': agentName,
+      'agentPhone': agentPhone,
+      'cancellationReason': cancellationReason,
+      'failedCodeAttempts': failedCodeAttempts,
+      'financialLocked': financialLocked,
       'notes': notes,
       'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : FieldValue.serverTimestamp(),
     };

@@ -653,10 +653,19 @@ service cloud.firestore {
       allow create: if accountActive()
                     && request.auth.uid == request.resource.data.userId
                     && request.resource.data.isConfirmedByAdmin == false
-                    && request.resource.data.isDelivered == false;
+                    && request.resource.data.isDelivered == false
+                    && !(request.resource.data.get('financialLocked', false));
       allow update: if isCommercialAdmin()
                     || isDeliveryAgent()
-                    || (accountActive() && resource.data.userId == request.auth.uid && resource.data.isConfirmedByAdmin == false);
+                    || (accountActive()
+                        && resource.data.userId == request.auth.uid
+                        && !(resource.data.get('financialLocked', false))
+                        && (
+                          resource.data.isConfirmedByAdmin == false
+                          || request.resource.data.diff(resource.data).affectedKeys()
+                              .hasOnly(['status', 'cancellationReason'])
+                             && request.resource.data.status == 'cancel_requested'
+                        ));
       allow delete: if isCommercialAdmin();
     }
 

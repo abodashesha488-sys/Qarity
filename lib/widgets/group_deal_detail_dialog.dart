@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/utils/app_image_cache.dart';
+import '../core/utils/contact_links.dart';
+import '../core/utils/launch_link.dart';
 import '../models/group_deal_model.dart';
 import '../services/admin_service.dart';
 import '../services/group_deal_service.dart';
@@ -31,7 +33,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
   int _selectedQuantity = 1;
   int? _editingQuantity;
   int _currentImageIndex = 0;
-  String _paymentMethod = 'مندوب القرية';
+  final String _paymentMethod = 'الدفع عند الاستلام';
   String _deliveryOption = 'hub'; // 'hub' (مقر التوزيع - مجاناً) أو 'home' (توصيل للبيت)
   late final TextEditingController _nameCtrl;
   late final TextEditingController _phoneCtrl;
@@ -1003,50 +1005,87 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
           ),
           const SizedBox(height: 4),
 
-          // تفاصيل الحجز المالية للمشترك
+          // تفاصيل الحجز المالية للمشترك (بدون عربون - الدفع بالكامل عند الاستلام)
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerHighest
                   .withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'الحصة: ${booking.quantity} ${deal.unitName}',
-                  style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'Cairo'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'الحصة: ${booking.quantity} ${deal.unitName}',
+                      style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Cairo'),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        booking.statusLabelArabic,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.primary,
+                          fontFamily: 'Cairo',
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                if (deal.depositAmount > 0) ...[
-                  Text(
-                    'العربون: ${booking.depositRequired(deal.depositAmount).toStringAsFixed(0)} ج',
-                    style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Cairo'),
+                const SizedBox(height: 6),
+                Text(
+                  'الإجمالي عند الاستلام: ${booking.totalAmount(deal.dealPrice).toStringAsFixed(0)} ج${booking.deliveryFee > 0 ? ' (شامل ${booking.deliveryFee.toStringAsFixed(0)} ج توصيل)' : ''}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.primary,
+                    fontFamily: 'Cairo',
                   ),
-                  Text(
-                    'المتبقي: ${booking.remainingOnDelivery(deal.dealPrice, deal.depositAmount).toStringAsFixed(0)} ج',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.primary,
-                      fontFamily: 'Cairo',
-                    ),
-                  ),
-                ] else ...[
-                  Text(
-                    'الإجمالي عند الاستلام: ${(booking.quantity * deal.dealPrice).toStringAsFixed(0)} ج',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.primary,
-                      fontFamily: 'Cairo',
-                    ),
+                ),
+                if (booking.agentName.isNotEmpty) ...[
+                  const Divider(height: 14),
+                  Row(
+                    children: [
+                      const Icon(Icons.delivery_dining_rounded,
+                          size: 16, color: Color(0xFF16A34A)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'المندوب: ${booking.agentName} (${booking.agentPhone})',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'Cairo',
+                          ),
+                        ),
+                      ),
+                      if (booking.agentPhone.isNotEmpty)
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'اتصال بالمندوب',
+                          icon: const Icon(Icons.call_rounded,
+                              size: 18, color: Color(0xFF16A34A)),
+                          onPressed: () => launchContactUrl(
+                            Uri(scheme: 'tel', path: booking.agentPhone)
+                                .toString(),
+                            unavailable: 'لا يمكن الاتصال على هذا الجهاز.',
+                            failed: 'تعذّر بدء المكالمة.',
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ],
@@ -1054,7 +1093,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
           ),
           const SizedBox(height: 8),
 
-          // زر طباعة ومشاركة الفاتورة للمشترك
+          // زر طباعة ومشاركة الفاتورة للمشترك (بدون كود الاستلام)
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
@@ -1071,9 +1110,31 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
               style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
             ),
           ),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onPressed: () {
+              final wa = egyptianWhatsAppUrl('01032231330');
+              if (wa != null) {
+                launchContactUrl(
+                  wa,
+                  unavailable: 'واتساب غير متاح على هذا الجهاز.',
+                  failed: 'تعذّر فتح واتساب.',
+                );
+              }
+            },
+            icon: const Icon(Icons.support_agent_rounded, size: 16, color: Color(0xFF128C7E)),
+            label: const Text(
+              'تواصل مع الإدارة (شكوى / تعديل) 01032231330',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.bold),
+            ),
+          ),
 
-          // إمكانية تعديل كمية الحجز أو إلغائه قبل اكتمال الصفقة
-          if (!booking.isDelivered && !deal.isCompleted && !deal.isExpired) ...[
+          // إمكانية تعديل كمية الحجز أو طلب إلغائه قبل التسليم
+          if (!booking.isTerminal && !deal.isCompleted && !deal.isExpired) ...[
             const SizedBox(height: 12),
             _buildBookingEditSection(theme, deal, booking),
           ],
@@ -1088,7 +1149,9 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     DealParticipantModel booking,
   ) {
     final currentQty = _editingQuantity ?? booking.quantity;
-    final maxAllowed = booking.quantity + deal.remainingCount;
+    final rawMax = booking.quantity + deal.remainingCount;
+    final maxAllowed =
+        deal.maxPerUser > 0 ? deal.maxPerUser.clamp(1, rawMax) : rawMax;
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -1211,6 +1274,62 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     GroupDealModel deal,
     DealParticipantModel booking,
   ) async {
+    if (booking.isConfirmedByAdmin || booking.status == 'assigned') {
+      final reasonCtrl = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('طلب إلغاء حجز قيد التجهيز ⚠️',
+              style: TextStyle(fontFamily: 'Cairo')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'تم تأكيد تجهيز هذا الحجز أو توجيهه للمندوب بالفعل. يرجى كتابة سبب الإلغاء لإشعار الإدارة:',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 12),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reasonCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'سبب الإلغاء *',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 2,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('تراجع')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('إرسال طلب الإلغاء'),
+            ),
+          ],
+        ),
+      );
+      if (ok == true && mounted) {
+        await _service.requestLateCancel(
+          dealId: deal.id,
+          participantId: booking.id,
+          reason: reasonCtrl.text.trim().isEmpty
+              ? 'طلب العميل إلغاء الحجز'
+              : reasonCtrl.text.trim(),
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('تم إرسال طلب الإلغاء للإدارة بنجاح',
+                    style: TextStyle(fontFamily: 'Cairo'))),
+          );
+        }
+      }
+      return;
+    }
+
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -1259,9 +1378,10 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
 
   Widget _buildBookingForm(ThemeData theme, GroupDealModel deal, String uid) {
     final deliveryFee = _deliveryOption == 'home' ? 10.0 : 0.0;
-    final deposit = _selectedQuantity * deal.depositAmount;
     final total = (_selectedQuantity * deal.dealPrice) + deliveryFee;
-    final remaining = (_selectedQuantity * (deal.dealPrice - deal.depositAmount)) + deliveryFee;
+    final maxBookable = deal.maxPerUser > 0
+        ? deal.maxPerUser.clamp(1, deal.remainingCount)
+        : deal.remainingCount;
 
     return Container(
       decoration: BoxDecoration(
@@ -1395,7 +1515,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.add, size: 18),
-                      onPressed: _selectedQuantity < deal.remainingCount
+                      onPressed: _selectedQuantity < maxBookable
                           ? () => setState(() => _selectedQuantity++)
                           : null,
                     ),
@@ -1404,33 +1524,47 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
               ),
             ],
           ),
+          if (deal.maxPerUser > 0) ...[
+            const SizedBox(height: 4),
+            Text(
+              'الحد الأقصى المسموح لكل عميل: ${deal.maxPerUser} ${deal.unitName}',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurfaceVariant,
+                fontFamily: 'Cairo',
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
 
-          // طريقة دفع العربون
-          const Text(
-            'طريقة دفع العربون المبدئي:',
-            style: TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 12, fontFamily: 'Cairo'),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                label: const Text('الدفع لمندوب القرية',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
-                selected: _paymentMethod == 'مندوب القرية',
-                onSelected: (_) =>
-                    setState(() => _paymentMethod = 'مندوب القرية'),
-              ),
-              ChoiceChip(
-                label: const Text('تحويل محفظة (فودافون كاش / إنستاباي)',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
-                selected: _paymentMethod == 'محفظة إلكترونية',
-                onSelected: (_) =>
-                    setState(() => _paymentMethod = 'محفظة إلكترونية'),
-              ),
-            ],
+          // تأكيد الدفع عند الاستلام بدون عربون
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF16A34A).withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                  color: const Color(0xFF16A34A).withValues(alpha: 0.25)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.verified_rounded,
+                    size: 16, color: Color(0xFF16A34A)),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'حجز مجاني بدون عربون — الدفع بالكامل عند الاستلام',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11.5,
+                      color: Color(0xFF15803D),
+                      fontFamily: 'Cairo',
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
 
@@ -1445,34 +1579,6 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
             ),
             child: Column(
               children: [
-                if (deal.depositAmount > 0) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('العربون المطلوب لتأكيد الجدية:',
-                          style: TextStyle(fontSize: 11, fontFamily: 'Cairo')),
-                      Text('${deposit.toStringAsFixed(0)} جنيه',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFFB45309),
-                              fontFamily: 'Cairo')),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('المتبقي للدفع عند استلام الحصة:',
-                          style: TextStyle(fontSize: 11, fontFamily: 'Cairo')),
-                      Text('${remaining.toStringAsFixed(0)} جنيه',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.primary,
-                              fontFamily: 'Cairo')),
-                    ],
-                  ),
-                  const Divider(height: 12),
-                ],
                 if (_deliveryOption == 'home') ...[
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1491,11 +1597,9 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                        deal.depositAmount > 0
-                            ? 'إجمالي قيمة الصفقة:'
-                            : 'الإجمالي المطلوب عند الاستلام:',
-                        style: const TextStyle(
+                    const Text(
+                        'الإجمالي المطلوب عند الاستلام:',
+                        style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                             fontFamily: 'Cairo')),

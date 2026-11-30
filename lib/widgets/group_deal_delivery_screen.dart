@@ -78,7 +78,7 @@ class _GroupDealDeliveryScreenState extends State<GroupDealDeliveryScreen> {
                   style: const TextStyle(fontFamily: 'Cairo'),
                 ),
                 Text(
-                  'المبلغ المطلوب تحصيله الآن: ${result.participant!.remainingOnDelivery(deal.dealPrice, deal.depositAmount).toStringAsFixed(0)} جنيه',
+                  'المبلغ المطلوب تحصيله الآن: ${result.participant!.totalAmount(deal.dealPrice).toStringAsFixed(0)} جنيه',
                   style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontWeight: FontWeight.bold,
@@ -280,7 +280,7 @@ class _GroupDealDeliveryScreenState extends State<GroupDealDeliveryScreen> {
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (context, i) {
                           final p = displayList[i];
-                          final remaining = p.remainingOnDelivery(deal.dealPrice, deal.depositAmount);
+                          final remaining = p.totalAmount(deal.dealPrice);
 
                           return Container(
                             decoration: BoxDecoration(

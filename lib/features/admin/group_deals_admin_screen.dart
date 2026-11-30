@@ -42,6 +42,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
   // صفقات الجملة
   String? _selectedDealId;
   int _dealSubIndex = 0; // 0: جارية, 1: طلبات إعادة الطرح, 2: الأرشيف والوفورات
+  String _dealParticipantFilter = 'الكل';
 
   // إشتريلي
   String _eshteriliFilter = 'الكل';
@@ -486,24 +487,78 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                       ],
                     ),
                     Text(
-                      'مؤكد: ${finSummary.confirmedCount} • معلق: ${finSummary.unconfirmedCount}',
+                      'مؤكد: ${finSummary.confirmedCount} • بانتظار التجهيز: ${finSummary.unconfirmedCount}',
                       style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant, fontFamily: 'Cairo'),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final filter in const [
+                        'الكل',
+                        'قيد التجهيز',
+                        'استلام مقر',
+                        'توصيل منزلي',
+                        'طلب إلغاء',
+                        'مكتمل وملغي',
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: ChoiceChip(
+                            selected: _dealParticipantFilter == filter,
+                            label: Text(filter,
+                                style: const TextStyle(
+                                    fontFamily: 'Cairo', fontSize: 10.5)),
+                            onSelected: (_) =>
+                                setState(() => _dealParticipantFilter = filter),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
 
-                if (participants.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'لا توجد حجوزات مسجلة لهذه الصفقة بعد.',
-                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontFamily: 'Cairo'),
-                    ),
-                  )
-                else
-                  for (final p in participants) _buildParticipantTile(theme, activeDeal, p),
+                () {
+                  final filtered = participants.where((p) {
+                    switch (_dealParticipantFilter) {
+                      case 'قيد التجهيز':
+                        return !p.isTerminal && !p.isConfirmedByAdmin;
+                      case 'استلام مقر':
+                        return !p.isTerminal && p.deliveryOption != 'home';
+                      case 'توصيل منزلي':
+                        return !p.isTerminal && p.deliveryOption == 'home';
+                      case 'طلب إلغاء':
+                        return p.status == 'cancel_requested';
+                      case 'مكتمل وملغي':
+                        return p.isTerminal;
+                      default:
+                        return true;
+                    }
+                  }).toList();
+
+                  if (filtered.isEmpty) {
+                    return Container(
+                      padding: const EdgeInsets.all(24),
+                      alignment: Alignment.center,
+                      child: Text(
+                        'لا توجد حجوزات مطابقة لهذا التصنيف.',
+                        style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontFamily: 'Cairo'),
+                      ),
+                    );
+                  }
+
+                  return Column(
+                    children: [
+                      for (final p in filtered)
+                        _buildParticipantTile(theme, activeDeal, p),
+                    ],
+                  );
+                }(),
               ],
             );
           },
@@ -993,8 +1048,8 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildFinStatColumn('العربون المجمع', '${fin.totalDepositsCollected.toStringAsFixed(0)} ج', const Color(0xFF2563EB)),
-              _buildFinStatColumn('إجمالي المبيعات', '${fin.totalConfirmedSales.toStringAsFixed(0)} ج', const Color(0xFF7C3AED)),
+              _buildFinStatColumn('قيمة المبيعات', '${fin.totalConfirmedSales.toStringAsFixed(0)} ج', const Color(0xFF2563EB)),
+              _buildFinStatColumn('المُسلّم فعلياً', '${fin.totalDeliveredValue.toStringAsFixed(0)} ج', const Color(0xFF7C3AED)),
               _buildFinStatColumn('وفر الأهالي المحقق', '${fin.totalVillageSavings.toStringAsFixed(0)} ج', const Color(0xFF16A34A)),
             ],
           ),
@@ -1017,77 +1072,157 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
   }
 
   Widget _buildParticipantTile(ThemeData theme, GroupDealModel deal, DealParticipantModel p) {
+    final isCancelled = p.status == 'cancelled' || p.status == 'cancelled_on_arrival';
+    final statusColor = isCancelled
+        ? Colors.red
+        : p.status == 'cancel_requested'
+            ? Colors.orange
+            : p.isDelivered
+                ? const Color(0xFF16A34A)
+                : const Color(0xFFD97706);
+
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: p.isConfirmedByAdmin ? const Color(0xFF16A34A) : Colors.amber.shade700,
-          child: Icon(
-            p.isDelivered
-                ? Icons.done_all_rounded
-                : (p.isConfirmedByAdmin ? Icons.check_circle_outline : Icons.hourglass_top_rounded),
-            color: Colors.white,
-            size: 20,
-          ),
-        ),
-        title: Text(
-          p.userName,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13),
-        ),
-        subtitle: Column(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: statusColor.withValues(alpha: 0.25)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              deal.depositAmount > 0
-                  ? 'حجز ${p.quantity} ${deal.unitName} • العربون: ${p.depositRequired(deal.depositAmount).toStringAsFixed(0)} ج'
-                  : 'حجز ${p.quantity} ${deal.unitName} • الإجمالي: ${(p.quantity * deal.dealPrice).toStringAsFixed(0)} ج',
-              style: const TextStyle(fontFamily: 'Cairo', fontSize: 11),
-            ),
-            if (p.userPhone.isNotEmpty)
-              InkWell(
-                onTap: () => launchPhoneCall(p.userPhone),
-                child: Text(
-                  '📞 ${p.userPhone}',
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF2563EB)),
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 17,
+                  backgroundColor: statusColor.withValues(alpha: 0.14),
+                  child: Icon(
+                    p.isDelivered
+                        ? Icons.done_all_rounded
+                        : (p.isConfirmedByAdmin ? Icons.inventory_2_outlined : Icons.hourglass_top_rounded),
+                    color: statusColor,
+                    size: 18,
+                  ),
                 ),
-              ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: 'طباعة ومشاركة الفاتورة',
-              icon: const Icon(Icons.print_rounded, size: 20, color: Color(0xFF16A34A)),
-              onPressed: () => CommercialReceiptDialog.showDealReceipt(context, deal: deal, participant: p),
-            ),
-            if (p.isDelivered)
-              const Chip(
-                label: Text('تم التسليم 📦', style: TextStyle(fontFamily: 'Cairo', fontSize: 10)),
-                backgroundColor: Color(0xFFDCFCE7),
-              )
-            else if (!p.isConfirmedByAdmin)
-              FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              p.userName,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Cairo', fontSize: 13),
+                            ),
+                          ),
+                          if (p.financialLocked) const Text('🔒 ', style: TextStyle(fontSize: 12)),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              p.statusLabelArabic,
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: statusColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'حجز ${p.quantity} ${deal.unitName} • الإجمالي: ${p.totalAmount(deal.dealPrice).toStringAsFixed(0)} ج • ${p.deliveryOption == 'home' ? 'توصيل منزلي (${p.deliveryAddress})' : 'استلام من المقر'}',
+                        style: const TextStyle(fontFamily: 'Cairo', fontSize: 11),
+                      ),
+                      if (p.agentName.isNotEmpty)
+                        Text(
+                          'المندوب: ${p.agentName} (${p.agentPhone})',
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.bold),
+                        ),
+                      if (p.cancellationReason.isNotEmpty)
+                        Text(
+                          'سبب الإلغاء: ${p.cancellationReason}',
+                          style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.red, fontWeight: FontWeight.bold),
+                        ),
+                    ],
+                  ),
                 ),
-                onPressed: () async {
-                  await _dealService.confirmDeposit(
-                    dealId: deal.id,
-                    participantId: p.id,
-                    quantity: p.quantity,
-                    adminUid: FirebaseAuth.instance.currentUser?.uid ?? 'admin',
-                  );
-                },
-                child: Text(deal.depositAmount > 0 ? 'تأكيد العربون' : 'تأكيد الحجز', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
-              )
-            else
-              Chip(
-                label: Text(deal.depositAmount > 0 ? 'عربون مؤكد' : 'حجز مؤكد', style: const TextStyle(fontFamily: 'Cairo', fontSize: 10)),
-                backgroundColor: const Color(0xFFE0E7FF),
-              ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (p.userPhone.isNotEmpty)
+                  IconButton(
+                    tooltip: 'اتصال بالعميل',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.call_rounded, size: 18, color: Color(0xFF2563EB)),
+                    onPressed: () => launchPhoneCall(p.userPhone),
+                  ),
+                IconButton(
+                  tooltip: 'طباعة ومشاركة الفاتورة',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.print_rounded, size: 18, color: Color(0xFF16A34A)),
+                  onPressed: () => CommercialReceiptDialog.showDealReceipt(context, deal: deal, participant: p),
+                ),
+                if (!p.isTerminal && !p.financialLocked) ...[
+                  if (!p.isConfirmedByAdmin)
+                    FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () async {
+                        await _dealService.confirmBooking(
+                          dealId: deal.id,
+                          participantId: p.id,
+                          quantity: p.quantity,
+                          adminUid: FirebaseAuth.instance.currentUser?.uid ?? 'admin',
+                        );
+                      },
+                      child: const Text('تأكيد للتجهيز', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                    ),
+                  if (p.deliveryOption == 'home')
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2563EB),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () => _openAssignDealAgentDialog(deal, p),
+                      icon: const Icon(Icons.delivery_dining_rounded, size: 15),
+                      label: const Text('توجيه لمندوب', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                    ),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF16A34A),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => _openVerifyDealParticipantDialog(deal, p),
+                    icon: const Icon(Icons.vpn_key_rounded, size: 15),
+                    label: const Text('تسليم بالكود 🔑', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                  ),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.orange.shade800,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => _openCancelOnArrivalDealDialog(deal, p),
+                    child: const Text('إلغاء عند الوصول ⚠️', style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                  ),
+                ],
+              ],
+            ),
           ],
         ),
       ),
@@ -2866,6 +3001,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
     final marketPriceCtrl = TextEditingController(text: existing?.marketPrice.toStringAsFixed(0) ?? '250');
     final dealPriceCtrl = TextEditingController(text: existing?.dealPrice.toStringAsFixed(0) ?? '180');
     final targetCtrl = TextEditingController(text: existing?.targetCount.toString() ?? '20');
+    final maxPerUserCtrl = TextEditingController(text: existing?.maxPerUser.toString() ?? '0');
 
     String selectedCategory = existing?.category ?? GroupDealModel.supportedCategories.first;
     if (!GroupDealModel.supportedCategories.contains(selectedCategory)) {
@@ -3057,10 +3193,24 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    TextField(
-                      controller: targetCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'العدد المستهدف (حصة / كرتونة)', labelStyle: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: targetCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'العدد المستهدف', labelStyle: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: maxPerUserCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'أقصى حصص للعميل (0=مفتوح)', labelStyle: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<int>(
@@ -3094,6 +3244,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                   final mPrice = double.tryParse(marketPriceCtrl.text.trim()) ?? 0;
                   final dPrice = double.tryParse(dealPriceCtrl.text.trim()) ?? 0;
                   final target = int.tryParse(targetCtrl.text.trim()) ?? 1;
+                  final maxPerUser = int.tryParse(maxPerUserCtrl.text.trim()) ?? 0;
 
                   final finalCategory = selectedCategory == 'أخرى' && customCategoryCtrl.text.trim().isNotEmpty
                       ? customCategoryCtrl.text.trim()
@@ -3113,8 +3264,8 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                       imageUrls: imageUrls,
                       marketPrice: mPrice,
                       dealPrice: dPrice,
-                      depositAmount: 0.0,
                       targetCount: target,
+                      maxPerUser: maxPerUser,
                       unitName: finalUnit,
                       endTime: DateTime.now().add(Duration(days: daysLeft)),
                     );
@@ -3130,6 +3281,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                       dealPrice: dPrice,
                       depositAmount: 0.0,
                       targetCount: target,
+                      maxPerUser: maxPerUser,
                       unitName: finalUnit,
                     );
                     await _dealService.updateDeal(updated);
@@ -4069,6 +4221,211 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
         rideId: ride.id,
         reason: reasonCtrl.text.trim(),
         arrivalCompensationFare: double.tryParse(compCtrl.text.trim()) ?? 10.0,
+      );
+    }
+  }
+
+  Future<void> _openAssignDealAgentDialog(
+      GroupDealModel deal, DealParticipantModel p) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('توجيه حجز ${p.userName} لمندوب',
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 15)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StreamBuilder<List<EshteriliAgentOption>>(
+            stream: _dealService.watchAvailableAgents(),
+            builder: (context, snap) {
+              final agents = snap.data ?? [];
+              if (agents.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('لا يوجد حسابات بدور «مندوب توصيل» حالياً.',
+                      style: TextStyle(fontFamily: 'Cairo')),
+                );
+              }
+              return ListView.separated(
+                shrinkWrap: true,
+                itemCount: agents.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final a = agents[index];
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: (a.isAvailable
+                              ? const Color(0xFF16A34A)
+                              : Colors.orange)
+                          .withValues(alpha: 0.15),
+                      child: Icon(Icons.delivery_dining_rounded,
+                          color: a.isAvailable
+                              ? const Color(0xFF16A34A)
+                              : Colors.orange),
+                    ),
+                    title: Text(a.name,
+                        style: const TextStyle(
+                            fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                    subtitle: Text(
+                      '${a.isAvailable ? 'متفرغ ✅' : 'مشغول'} · حصص نشطة: ${a.activeOrdersCount}',
+                      style:
+                          const TextStyle(fontFamily: 'Cairo', fontSize: 11.5),
+                    ),
+                    trailing: FilledButton(
+                      onPressed: () async {
+                        await _dealService.assignAgentAtomically(
+                          dealId: deal.id,
+                          participantId: p.id,
+                          agentId: a.uid,
+                          agentName: a.name,
+                          agentPhone: a.phone,
+                        );
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                        }
+                      },
+                      child: const Text('تعيين'),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openVerifyDealParticipantDialog(
+      GroupDealModel deal, DealParticipantModel p) async {
+    final codeCtrl = TextEditingController();
+    String? errorText;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dlgCtx) => StatefulBuilder(
+        builder: (context, setDlgState) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text('تأكيد تسليم الحصة بالكود 🔑',
+              style:
+                  TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'اطلب من ${p.userName} إظهار كود الاستلام السري المكون من 4 أرقام:',
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: codeCtrl,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 8),
+                decoration: InputDecoration(
+                  errorText: errorText,
+                  counterText: '',
+                  hintText: '••••',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('إلغاء')),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF16A34A)),
+              onPressed: () async {
+                final res = await _dealService.verifyAndDeliverByCode(
+                  dealId: deal.id,
+                  participantId: p.id,
+                  inputCode: codeCtrl.text.trim(),
+                  deliveryAgentUid:
+                      FirebaseAuth.instance.currentUser?.uid ?? 'admin',
+                );
+                if (res.isSuccess && context.mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(res.message)),
+                  );
+                } else {
+                  setDlgState(() => errorText = res.message);
+                }
+              },
+              child: const Text('تأكيد التسليم',
+                  style: TextStyle(fontFamily: 'Cairo')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCancelOnArrivalDealDialog(
+      GroupDealModel deal, DealParticipantModel p) async {
+    final reasonCtrl = TextEditingController(
+      text: p.cancellationReason.isNotEmpty
+          ? p.cancellationReason
+          : 'العميل ألغى الحجز عند وصول المندوب',
+    );
+    final compCtrl = TextEditingController(
+      text: p.deliveryOption == 'home'
+          ? (p.deliveryFee > 0 ? p.deliveryFee.toStringAsFixed(0) : '10')
+          : '0',
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('توثيق إلغاء عند الوصول ⚠️',
+            style: TextStyle(fontFamily: 'Cairo')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(
+                labelText: 'سبب الإلغاء *',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: compCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'رسوم توصيل محفوظة للمندوب (ج.م)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('تراجع')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('توثيق وحفظ'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _dealService.markCancelledOnArrival(
+        dealId: deal.id,
+        participantId: p.id,
+        reason: reasonCtrl.text.trim(),
+        deliveryCompensationFee: double.tryParse(compCtrl.text.trim()) ?? 0.0,
       );
     }
   }

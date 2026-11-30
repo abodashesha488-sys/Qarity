@@ -4,7 +4,9 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../models/eshterili_model.dart';
 import '../models/group_deal_model.dart';
+import 'notification_inbox_service.dart';
 import 'remote_push_service.dart';
 
 /// نتيجة عملية تسليم البضاعة عبر كود التحقق
@@ -213,7 +215,7 @@ class GroupDealService {
     required String userName,
     required String userPhone,
     int quantity = 1,
-    String paymentMethod = 'مندوب القرية',
+    String paymentMethod = 'الدفع عند الاستلام',
     String deliveryOption = 'hub',
     String deliveryAddress = '',
     double deliveryFee = 0.0,
@@ -229,8 +231,13 @@ class GroupDealService {
       final dealSnap = await tx.get(dealRef);
       if (!dealSnap.exists) throw Exception('الصفقة غير موجودة');
 
-      final current = (dealSnap.data()?['currentCount'] as num?)?.toInt() ?? 0;
-      final target = (dealSnap.data()?['targetCount'] as num?)?.toInt() ?? 1;
+      final data = dealSnap.data() ?? {};
+      final current = (data['currentCount'] as num?)?.toInt() ?? 0;
+      final target = (data['targetCount'] as num?)?.toInt() ?? 1;
+      final maxPerUser = (data['maxPerUser'] as num?)?.toInt() ?? 0;
+      if (maxPerUser > 0 && cleanQty > maxPerUser) {
+        throw Exception('الحد الأقصى المسموح به لكل عميل هو $maxPerUser حصة');
+      }
       final newCount = current + cleanQty;
 
       tx.set(participantRef, {
@@ -250,8 +257,15 @@ class GroupDealService {
         'deliveryOption': deliveryOption,
         'deliveryAddress': deliveryAddress.trim(),
         'deliveryFee': deliveryFee,
+        'status': 'reserved',
+        'agentId': '',
+        'agentName': '',
+        'agentPhone': '',
+        'cancellationReason': '',
+        'failedCodeAttempts': 0,
+        'financialLocked': false,
         'notes': notes.trim(),
-        'createdAt': FieldValue.serverTimestamp(),
+        'createdAt': Timestamp.now(),
       });
 
       tx.update(dealRef, {
@@ -260,7 +274,7 @@ class GroupDealService {
       });
     });
 
-    // إشعار الأدمن بحجز جديد لمراجعة العربون
+    // إشعار الأدمن بحجز جديد
     unawaited(RemotePushService.notifyAdmins('group_deals'));
 
     return claimCode;
@@ -318,8 +332,8 @@ class GroupDealService {
     );
   }
 
-  /// تأكيد استلام العربون بواسطة الأدمن (معاملة ذرية لزيادة العداد بأمان)
-  Future<void> confirmDeposit({
+  /// تأكيد الحجز للتجهيز بواسطة الأدمن (معاملة ذرية بدون عربون)
+  Future<void> confirmBooking({
     required String dealId,
     required String participantId,
     required int quantity,
@@ -332,15 +346,21 @@ class GroupDealService {
       final dealSnap = await tx.get(dealRef);
       if (!dealSnap.exists) throw Exception('الصفقة غير موجودة');
 
+      final partSnap = await tx.get(participantRef);
+      final wasConfirmed =
+          (partSnap.data()?['isConfirmedByAdmin'] as bool?) ?? false;
+
       final current = (dealSnap.data()?['currentCount'] as num?)?.toInt() ?? 0;
-      final confirmed = (dealSnap.data()?['confirmedCount'] as num?)?.toInt() ?? 0;
+      final confirmed =
+          (dealSnap.data()?['confirmedCount'] as num?)?.toInt() ?? 0;
       final target = (dealSnap.data()?['targetCount'] as num?)?.toInt() ?? 1;
-      final newConfirmed = confirmed + quantity;
+      final newConfirmed = wasConfirmed ? confirmed : (confirmed + quantity);
       final safeCurrent = current < newConfirmed ? newConfirmed : current;
 
       tx.update(participantRef, {
         'isConfirmedByAdmin': true,
-        'confirmedAt': FieldValue.serverTimestamp(),
+        'status': 'confirmed',
+        'confirmedAt': Timestamp.now(),
         'confirmedBy': adminUid,
       });
 
@@ -350,6 +370,261 @@ class GroupDealService {
         'isCompleted': safeCurrent >= target,
       });
     });
+  }
+
+  /// الاسم المتوافق لتأكيد الحجز
+  Future<void> confirmDeposit({
+    required String dealId,
+    required String participantId,
+    required int quantity,
+    required String adminUid,
+  }) =>
+      confirmBooking(
+        dealId: dealId,
+        participantId: participantId,
+        quantity: quantity,
+        adminUid: adminUid,
+      );
+
+  /// بث قائمة مندوبي القرية المتاحين لتسليم الحصص المنزلية
+  Stream<List<EshteriliAgentOption>> watchAvailableAgents() {
+    return _firestore
+        .collection('users')
+        .where('role', isEqualTo: 'delivery_agent')
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs.map((d) {
+        final data = d.data();
+        return EshteriliAgentOption(
+          uid: d.id,
+          name: (data['name'] as String?) ?? 'مندوب',
+          phone: (data['phone'] as String?) ?? '',
+          isAvailable: (data['isAvailable'] as bool?) ?? true,
+          activeOrdersCount:
+              (data['activeDealsCount'] as num?)?.toInt() ?? 0,
+        );
+      }).toList();
+      list.sort((a, b) {
+        if (a.isAvailable != b.isAvailable) return a.isAvailable ? -1 : 1;
+        return a.activeOrdersCount.compareTo(b.activeOrdersCount);
+      });
+      return list;
+    });
+  }
+
+  /// توجيه حجز التوصيل المنزلي لمندوب محدد ذرياً
+  Future<void> assignAgentAtomically({
+    required String dealId,
+    required String participantId,
+    required String agentId,
+    required String agentName,
+    required String agentPhone,
+  }) async {
+    final partRef = _participantsCol.doc(participantId);
+    final dealRef = _dealsCol.doc(dealId);
+    final newAgentRef = _firestore.collection('users').doc(agentId);
+
+    String userId = '';
+    String dealTitle = 'صفقة اليوم';
+
+    await _firestore.runTransaction((tx) async {
+      final partSnap = await tx.get(partRef);
+      if (!partSnap.exists) throw Exception('الحجز غير موجود');
+      final pData = partSnap.data()!;
+      if (pData['financialLocked'] == true) {
+        throw Exception('هذا الحجز مقفل مالياً ولا يمكن تعديله');
+      }
+
+      final dealSnap = await tx.get(dealRef);
+      dealTitle = (dealSnap.data()?['title'] as String?) ?? 'صفقة اليوم';
+      userId = (pData['userId'] as String?) ?? '';
+
+      final oldAgentId = (pData['agentId'] as String?) ?? '';
+      final wasConfirmed = (pData['isConfirmedByAdmin'] as bool?) ?? false;
+      final qty = (pData['quantity'] as num?)?.toInt() ?? 1;
+
+      DocumentSnapshot<Map<String, dynamic>>? oldAgentSnap;
+      if (oldAgentId.isNotEmpty && oldAgentId != agentId) {
+        oldAgentSnap =
+            await tx.get(_firestore.collection('users').doc(oldAgentId));
+      }
+      final newAgentSnap = await tx.get(newAgentRef);
+
+      if (oldAgentSnap != null && oldAgentSnap.exists) {
+        final cnt =
+            (oldAgentSnap.data()?['activeDealsCount'] as num?)?.toInt() ?? 0;
+        tx.update(oldAgentSnap.reference, {
+          'activeDealsCount': (cnt - 1).clamp(0, 9999),
+        });
+      }
+
+      if (oldAgentId != agentId) {
+        final newCnt =
+            (newAgentSnap.data()?['activeDealsCount'] as num?)?.toInt() ?? 0;
+        tx.set(
+          newAgentRef,
+          {'activeDealsCount': newCnt + 1},
+          SetOptions(merge: true),
+        );
+      }
+
+      tx.update(partRef, {
+        'agentId': agentId,
+        'agentName': agentName.trim(),
+        'agentPhone': agentPhone.trim(),
+        'status': 'assigned',
+        'isConfirmedByAdmin': true,
+      });
+
+      if (!wasConfirmed && dealSnap.exists) {
+        final confirmed =
+            (dealSnap.data()?['confirmedCount'] as num?)?.toInt() ?? 0;
+        final current =
+            (dealSnap.data()?['currentCount'] as num?)?.toInt() ?? 0;
+        final newConfirmed = confirmed + qty;
+        tx.update(dealRef, {
+          'confirmedCount': newConfirmed,
+          'currentCount': current < newConfirmed ? newConfirmed : current,
+        });
+      }
+    });
+
+    await _notifyUser(
+      userId: userId,
+      title: 'تم توجيه حجزك للمندوب 🛵',
+      body: 'حجزك في «$dealTitle» مع المندوب $agentName ($agentPhone).',
+      kind: 'group_deal_assigned',
+    );
+    await _notifyUser(
+      userId: agentId,
+      title: 'مهمة تسليم صفقة جديدة 📦',
+      body: 'تم إسناد توصيل حجز في «$dealTitle» إليك.',
+      kind: 'group_deal_agent_assigned',
+    );
+  }
+
+  /// طلب إلغاء من العميل بعد التجهيز أو خروج المندوب
+  Future<void> requestLateCancel({
+    required String dealId,
+    required String participantId,
+    required String reason,
+  }) async {
+    await _participantsCol.doc(participantId).update({
+      'status': 'cancel_requested',
+      'cancellationReason': reason.trim(),
+    });
+    unawaited(RemotePushService.notifyAdmins('group_deals'));
+  }
+
+  /// توثيق إلغاء الحجز عند وصول المندوب مع حفظ رسوم المشوار
+  Future<void> markCancelledOnArrival({
+    required String dealId,
+    required String participantId,
+    required String reason,
+    double deliveryCompensationFee = 10.0,
+  }) async {
+    final partRef = _participantsCol.doc(participantId);
+    final dealRef = _dealsCol.doc(dealId);
+
+    String userId = '';
+    String agentId = '';
+    String dealTitle = 'صفقة اليوم';
+
+    await _firestore.runTransaction((tx) async {
+      final partSnap = await tx.get(partRef);
+      if (!partSnap.exists) throw Exception('الحجز غير موجود');
+      final pData = partSnap.data()!;
+      if (pData['financialLocked'] == true) return;
+
+      userId = (pData['userId'] as String?) ?? '';
+      agentId = (pData['agentId'] as String?) ?? '';
+      final qty = (pData['quantity'] as num?)?.toInt() ?? 1;
+      final wasConfirmed = (pData['isConfirmedByAdmin'] as bool?) ?? false;
+
+      final dealSnap = await tx.get(dealRef);
+      dealTitle = (dealSnap.data()?['title'] as String?) ?? 'صفقة اليوم';
+
+      DocumentSnapshot<Map<String, dynamic>>? agentSnap;
+      if (agentId.isNotEmpty) {
+        agentSnap = await tx.get(_firestore.collection('users').doc(agentId));
+      }
+      DocumentSnapshot<Map<String, dynamic>>? userSnap;
+      if (userId.isNotEmpty) {
+        userSnap = await tx.get(_firestore.collection('users').doc(userId));
+      }
+
+      tx.update(partRef, {
+        'status': 'cancelled_on_arrival',
+        'cancellationReason': reason.trim(),
+        'deliveryFee': deliveryCompensationFee,
+        'financialLocked': true,
+      });
+
+      if (dealSnap.exists) {
+        final dData = dealSnap.data()!;
+        final current = (dData['currentCount'] as num?)?.toInt() ?? 0;
+        final confirmed = (dData['confirmedCount'] as num?)?.toInt() ?? 0;
+        final target = (dData['targetCount'] as num?)?.toInt() ?? 1;
+        final newCurrent = (current - qty).clamp(0, 999999);
+        final newConfirmed =
+            wasConfirmed ? (confirmed - qty).clamp(0, newCurrent) : confirmed;
+        tx.update(dealRef, {
+          'currentCount': newCurrent,
+          if (wasConfirmed) 'confirmedCount': newConfirmed,
+          'isCompleted': newCurrent >= target,
+        });
+      }
+
+      if (agentSnap != null && agentSnap.exists) {
+        final cnt =
+            (agentSnap.data()?['activeDealsCount'] as num?)?.toInt() ?? 0;
+        tx.update(agentSnap.reference, {
+          'activeDealsCount': (cnt - 1).clamp(0, 9999),
+        });
+      }
+
+      if (userSnap != null && userSnap.exists) {
+        final lateCnt =
+            (userSnap.data()?['dealLateCancelCount'] as num?)?.toInt() ?? 0;
+        tx.update(userSnap.reference, {
+          'dealLateCancelCount': lateCnt + 1,
+        });
+      }
+    });
+
+    await _notifyUser(
+      userId: userId,
+      title: 'تم توثيق إلغاء حجز الصفقة ⚠️',
+      body: 'صفقة «$dealTitle»: $reason',
+      kind: 'group_deal_cancelled_on_arrival',
+    );
+    if (agentId.isNotEmpty) {
+      await _notifyUser(
+        userId: agentId,
+        title: 'تم إلغاء التسليم وحفظ التعويض',
+        body:
+            'تم توثيق إلغاء حجز «$dealTitle» وحفظ رسوم التوصيل (${deliveryCompensationFee.toStringAsFixed(0)} ج.م).',
+        kind: 'group_deal_cancelled_on_arrival',
+      );
+    }
+  }
+
+  Future<void> _notifyUser({
+    required String userId,
+    required String title,
+    required String body,
+    required String kind,
+  }) async {
+    if (userId.isEmpty) return;
+    try {
+      await NotificationInboxService.instance.push(
+        userId: userId,
+        title: title,
+        body: body,
+        route: '/group-deals',
+        kind: kind,
+      );
+    } catch (_) {}
   }
 
   /// إلغاء حجز أو إرجاعه بواسطة الأدمن
@@ -382,11 +657,12 @@ class GroupDealService {
     });
   }
 
-  /// تسليم البضاعة والتحقق من كود الـ 4 أرقام
+  /// تسليم البضاعة والتحقق من كود الـ 4 أرقام مع القفل المالي والإشعار الثلاثي
   Future<DeliveryVerificationResult> verifyAndDeliverByCode({
     required String dealId,
     required String inputCode,
     required String deliveryAgentUid,
+    String? participantId,
   }) async {
     final cleanCode = inputCode.trim();
     if (cleanCode.length != 4) {
@@ -396,7 +672,40 @@ class GroupDealService {
       );
     }
 
-    final query = await _participantsCol
+    QuerySnapshot<Map<String, dynamic>> query;
+    if (participantId != null && participantId.isNotEmpty) {
+      final singleSnap = await _participantsCol.doc(participantId).get();
+      if (!singleSnap.exists || singleSnap.data() == null) {
+        return const DeliveryVerificationResult(
+          isSuccess: false,
+          message: 'سجل الحجز غير موجود.',
+        );
+      }
+      final pData = singleSnap.data()!;
+      final attempts = (pData['failedCodeAttempts'] as num?)?.toInt() ?? 0;
+      if (attempts >= 5) {
+        return const DeliveryVerificationResult(
+          isSuccess: false,
+          message: 'تم تجاوز الحد الأقصى لمحاولات الكود (5 محاولات).',
+        );
+      }
+      if ((pData['claimCode'] as String? ?? '') != cleanCode) {
+        await singleSnap.reference.update({'failedCodeAttempts': attempts + 1});
+        return const DeliveryVerificationResult(
+          isSuccess: false,
+          message: 'كود الاستلام غير صحيح لهذا المشترك!',
+        );
+      }
+      return _finalizeDelivery(
+        docRef: singleSnap.reference,
+        docId: singleSnap.id,
+        pData: pData,
+        dealId: dealId,
+        deliveryAgentUid: deliveryAgentUid,
+      );
+    }
+
+    query = await _participantsCol
         .where('dealId', isEqualTo: dealId)
         .where('claimCode', isEqualTo: cleanCode)
         .limit(1)
@@ -410,17 +719,34 @@ class GroupDealService {
     }
 
     final doc = query.docs.first;
-    final participant = DealParticipantModel.fromJson(doc.data(), doc.id);
+    return _finalizeDelivery(
+      docRef: doc.reference,
+      docId: doc.id,
+      pData: doc.data(),
+      dealId: dealId,
+      deliveryAgentUid: deliveryAgentUid,
+    );
+  }
 
-    if (!participant.isConfirmedByAdmin) {
+  Future<DeliveryVerificationResult> _finalizeDelivery({
+    required DocumentReference<Map<String, dynamic>> docRef,
+    required String docId,
+    required Map<String, dynamic> pData,
+    required String dealId,
+    required String deliveryAgentUid,
+  }) async {
+    final participant = DealParticipantModel.fromJson(pData, docId);
+
+    if (participant.status == 'cancelled' ||
+        participant.status == 'cancelled_on_arrival') {
       return DeliveryVerificationResult(
         isSuccess: false,
-        message: 'تنبيه: لم يتم تأكيد استلام عربون هذا المشترك من الإدارة بعد!',
+        message: 'تم إلغاء هذا الحجز مسبقاً ولا يمكن تسليمه.',
         participant: participant,
       );
     }
 
-    if (participant.isDelivered) {
+    if (participant.isDelivered || participant.financialLocked) {
       return DeliveryVerificationResult(
         isSuccess: false,
         message: 'تم تسليم هذا الطلب بالفعل مسبقاً!',
@@ -428,23 +754,80 @@ class GroupDealService {
       );
     }
 
-    // توثيق التسليم
-    await doc.reference.update({
-      'isDelivered': true,
-      'deliveredAt': FieldValue.serverTimestamp(),
-      'deliveredBy': deliveryAgentUid,
+    String dealTitle = 'صفقة اليوم';
+    await _firestore.runTransaction((tx) async {
+      final dealRef = _dealsCol.doc(dealId);
+      final dealSnap = await tx.get(dealRef);
+      dealTitle = (dealSnap.data()?['title'] as String?) ?? 'صفقة اليوم';
+
+      DocumentSnapshot<Map<String, dynamic>>? agentSnap;
+      if (participant.agentId.isNotEmpty) {
+        agentSnap = await tx
+            .get(_firestore.collection('users').doc(participant.agentId));
+      }
+
+      tx.update(docRef, {
+        'isConfirmedByAdmin': true,
+        'isDelivered': true,
+        'status': 'delivered',
+        'financialLocked': true,
+        'deliveredAt': Timestamp.now(),
+        'deliveredBy': deliveryAgentUid,
+      });
+
+      if (!participant.isConfirmedByAdmin && dealSnap.exists) {
+        final confirmed =
+            (dealSnap.data()?['confirmedCount'] as num?)?.toInt() ?? 0;
+        final current =
+            (dealSnap.data()?['currentCount'] as num?)?.toInt() ?? 0;
+        final newConfirmed = confirmed + participant.quantity;
+        tx.update(dealRef, {
+          'confirmedCount': newConfirmed,
+          'currentCount': current < newConfirmed ? newConfirmed : current,
+        });
+      }
+
+      if (agentSnap != null && agentSnap.exists) {
+        final cnt =
+            (agentSnap.data()?['activeDealsCount'] as num?)?.toInt() ?? 0;
+        tx.update(agentSnap.reference, {
+          'activeDealsCount': (cnt - 1).clamp(0, 9999),
+        });
+      }
     });
 
+    final notifyBody =
+        'تم تسليم حجز صفقة ($dealTitle) للعميل (${participant.userName}).';
+    await _notifyUser(
+      userId: participant.userId,
+      title: 'تم استلام حجزك بنجاح ✅',
+      body: notifyBody,
+      kind: 'group_deal_delivered',
+    );
+    if (participant.agentId.isNotEmpty) {
+      await _notifyUser(
+        userId: participant.agentId,
+        title: 'تم توثيق تسليم الحصة ✅',
+        body: notifyBody,
+        kind: 'group_deal_delivered',
+      );
+    }
+    unawaited(RemotePushService.notifyAdmins('group_deals'));
+
     final updatedParticipant = DealParticipantModel.fromJson({
-      ...doc.data(),
+      ...pData,
+      'isConfirmedByAdmin': true,
       'isDelivered': true,
+      'status': 'delivered',
+      'financialLocked': true,
       'deliveredAt': Timestamp.now(),
       'deliveredBy': deliveryAgentUid,
-    }, doc.id);
+    }, docId);
 
     return DeliveryVerificationResult(
       isSuccess: true,
-      message: 'تم التحقق من الكود وتوثيق تسليم (${participant.quantity} حصة) لـ ${participant.userName} بنجاح ✅',
+      message:
+          'تم التحقق من الكود وتوثيق تسليم (${participant.quantity} حصة) لـ ${participant.userName} بنجاح ✅',
       participant: updatedParticipant,
     );
   }
@@ -455,7 +838,7 @@ class GroupDealService {
     final ref = await _dealsCol.add({
       ...deal.toJson(),
       'createdBy': uid,
-      'createdAt': FieldValue.serverTimestamp(),
+      'createdAt': Timestamp.now(),
     });
     return ref.id;
   }
@@ -551,8 +934,8 @@ class GroupDealService {
       imageUrls: oldDeal.allImages,
       marketPrice: oldDeal.marketPrice,
       dealPrice: oldDeal.dealPrice,
-      depositAmount: oldDeal.depositAmount,
       targetCount: newTargetCount ?? oldDeal.targetCount,
+      maxPerUser: oldDeal.maxPerUser,
       unitName: oldDeal.unitName,
       category: oldDeal.category,
       endTime: DateTime.now().add(Duration(days: durationDays)),

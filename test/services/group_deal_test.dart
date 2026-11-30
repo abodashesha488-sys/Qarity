@@ -228,4 +228,201 @@ void main() {
       expect(find.text('التفاصيل والحجز 👈'), findsOneWidget);
     });
   });
+
+  group('GroupDealService Atomic Dispatch, Security & Zero-Deposit Tests', () {
+    test('bookDeal enforces maxPerUser limit and creates zero-deposit booking',
+        () async {
+      final fakeDb = FakeFirebaseFirestore();
+      final service = GroupDealService(firestore: fakeDb);
+
+      await fakeDb.collection('group_deals').doc('deal_limit').set({
+        'title': 'شيكارة سكر',
+        'description': 'سكر جملة',
+        'marketPrice': 400.0,
+        'dealPrice': 320.0,
+        'depositAmount': 0.0,
+        'targetCount': 10,
+        'currentCount': 0,
+        'confirmedCount': 0,
+        'maxPerUser': 2,
+        'endTime': DateTime.now().add(const Duration(days: 2)),
+        'isActive': true,
+        'isCompleted': false,
+      });
+
+      await expectLater(
+        () => service.bookDeal(
+          dealId: 'deal_limit',
+          userId: 'u_1',
+          userName: 'عميل',
+          userPhone: '01012345678',
+          quantity: 3,
+        ),
+        throwsException,
+      );
+
+      final code = await service.bookDeal(
+        dealId: 'deal_limit',
+        userId: 'u_1',
+        userName: 'عميل',
+        userPhone: '01012345678',
+        quantity: 2,
+      );
+      expect(code.length, 4);
+
+      final parts = await fakeDb
+          .collection('deal_participants')
+          .where('dealId', isEqualTo: 'deal_limit')
+          .get();
+      expect(parts.docs.length, 1);
+      expect(parts.docs.first.data()['paymentMethod'], 'الدفع عند الاستلام');
+      expect(parts.docs.first.data()['status'], 'reserved');
+    });
+
+    test(
+        'assignAgentAtomically and verifyAndDeliverByCode enforce code limit and financialLocked',
+        () async {
+      final fakeDb = FakeFirebaseFirestore();
+      await fakeDb.collection('users').doc('agent_1').set({
+        'name': 'مندوب كريم',
+        'phone': '01099999999',
+        'role': 'delivery_agent',
+        'activeDealsCount': 0,
+      });
+      await fakeDb.collection('group_deals').doc('deal_2').set({
+        'title': 'كرتونة مكرونة',
+        'marketPrice': 200.0,
+        'dealPrice': 150.0,
+        'targetCount': 10,
+        'currentCount': 0,
+        'confirmedCount': 0,
+        'endTime': DateTime.now().add(const Duration(days: 2)),
+        'isActive': true,
+        'isCompleted': false,
+      });
+
+      final service = GroupDealService(firestore: fakeDb);
+      final code = await service.bookDeal(
+        dealId: 'deal_2',
+        userId: 'cust_1',
+        userName: 'أحمد',
+        userPhone: '01011111111',
+        deliveryOption: 'home',
+        deliveryAddress: 'وسط القرية',
+        deliveryFee: 10.0,
+      );
+
+      final parts = await fakeDb
+          .collection('deal_participants')
+          .where('dealId', isEqualTo: 'deal_2')
+          .get();
+      final pId = parts.docs.first.id;
+
+      await service.assignAgentAtomically(
+        dealId: 'deal_2',
+        participantId: pId,
+        agentId: 'agent_1',
+        agentName: 'مندوب كريم',
+        agentPhone: '01099999999',
+      );
+
+      var agentDoc = await fakeDb.collection('users').doc('agent_1').get();
+      expect(agentDoc.data()!['activeDealsCount'], 1);
+
+      final bad = await service.verifyAndDeliverByCode(
+        dealId: 'deal_2',
+        participantId: pId,
+        inputCode: code == '0000' ? '1111' : '0000',
+        deliveryAgentUid: 'agent_1',
+      );
+      expect(bad.isSuccess, isFalse);
+
+      final ok = await service.verifyAndDeliverByCode(
+        dealId: 'deal_2',
+        participantId: pId,
+        inputCode: code,
+        deliveryAgentUid: 'agent_1',
+      );
+      expect(ok.isSuccess, isTrue);
+
+      final pDoc = await fakeDb.collection('deal_participants').doc(pId).get();
+      expect(pDoc.data()!['isDelivered'], isTrue);
+      expect(pDoc.data()!['financialLocked'], isTrue);
+      expect(pDoc.data()!['status'], 'delivered');
+
+      agentDoc = await fakeDb.collection('users').doc('agent_1').get();
+      expect(agentDoc.data()!['activeDealsCount'], 0);
+    });
+
+    test(
+        'markCancelledOnArrival locks financials, restores deal slot, and increments dealLateCancelCount',
+        () async {
+      final fakeDb = FakeFirebaseFirestore();
+      await fakeDb.collection('users').doc('agent_2').set({
+        'name': 'مندوب علي',
+        'phone': '01088888888',
+        'activeDealsCount': 0,
+      });
+      await fakeDb.collection('users').doc('cust_2').set({
+        'name': 'سعيد',
+        'dealLateCancelCount': 0,
+      });
+      await fakeDb.collection('group_deals').doc('deal_3').set({
+        'title': 'زيت جملة',
+        'marketPrice': 300.0,
+        'dealPrice': 240.0,
+        'targetCount': 5,
+        'currentCount': 0,
+        'confirmedCount': 0,
+        'endTime': DateTime.now().add(const Duration(days: 2)),
+        'isActive': true,
+        'isCompleted': false,
+      });
+
+      final service = GroupDealService(firestore: fakeDb);
+      await service.bookDeal(
+        dealId: 'deal_3',
+        userId: 'cust_2',
+        userName: 'سعيد',
+        userPhone: '01022222222',
+        quantity: 2,
+        deliveryOption: 'home',
+        deliveryAddress: 'الشارع الرئيسي',
+        deliveryFee: 10.0,
+      );
+
+      final parts = await fakeDb
+          .collection('deal_participants')
+          .where('dealId', isEqualTo: 'deal_3')
+          .get();
+      final pId = parts.docs.first.id;
+
+      await service.assignAgentAtomically(
+        dealId: 'deal_3',
+        participantId: pId,
+        agentId: 'agent_2',
+        agentName: 'مندوب علي',
+        agentPhone: '01088888888',
+      );
+
+      await service.markCancelledOnArrival(
+        dealId: 'deal_3',
+        participantId: pId,
+        reason: 'العميل رفض الاستلام عند الوصول',
+      );
+
+      final pDoc = await fakeDb.collection('deal_participants').doc(pId).get();
+      expect(pDoc.data()!['status'], 'cancelled_on_arrival');
+      expect(pDoc.data()!['financialLocked'], isTrue);
+      expect(pDoc.data()!['deliveryFee'], 10.0);
+
+      final dealDoc =
+          await fakeDb.collection('group_deals').doc('deal_3').get();
+      expect(dealDoc.data()!['currentCount'], 0);
+      expect(dealDoc.data()!['confirmedCount'], 0);
+
+      final custDoc = await fakeDb.collection('users').doc('cust_2').get();
+      expect(custDoc.data()!['dealLateCancelCount'], 1);
+    });
+  });
 }
