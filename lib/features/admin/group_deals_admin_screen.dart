@@ -17,6 +17,7 @@ import '../../services/wassalni_service.dart';
 import '../../widgets/commercial_receipt_dialog.dart';
 import '../../widgets/delivery_agent_dashboard.dart';
 import '../../widgets/group_deal_delivery_screen.dart';
+import '../../widgets/service_step_header.dart';
 import '../village/village_content_admin.dart';
 
 /// شاشة الإدارة الشاملة للمنظومة التجارية والتسوق في لوحة تحكم القرية:
@@ -50,6 +51,9 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
   String _etsawaqliCategoryFilter = 'الكل';
   String _etsawaqliStatusFilter = 'الكل';
 
+  // وصّلني
+  String _wassalniFilter = 'الكل';
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -68,7 +72,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
         length: 4,
         child: Column(
           children: [
-            // شريط تبويبات أنيق بدون خلفية خضراء تعلو أو تغطي على تبويبات مركز الأدوات
+            // شريط قيادة من صفين واضحين بلا تزاحم أو تداخل أزرار
             DecoratedBox(
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
@@ -78,42 +82,57 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                   ),
                 ),
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: TabBar(
-                      isScrollable: true,
-                      tabAlignment: TabAlignment.start,
-                      labelColor: const Color(0xFF16A34A),
-                      unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-                      indicatorColor: const Color(0xFF16A34A),
-                      indicatorWeight: 3,
-                      labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
-                      tabs: const [
-                        Tab(icon: Icon(Icons.local_fire_department_rounded, size: 18), text: 'صفقات الجملة 🔥'),
-                        Tab(icon: Icon(Icons.two_wheeler_rounded, size: 18), text: 'إشتريلي 🛵'),
-                        Tab(icon: Icon(Icons.shopping_basket_rounded, size: 18), text: 'إتسوقلي 🧺'),
-                        Tab(icon: Icon(Icons.local_taxi_rounded, size: 18), text: 'وصّلني 🚖'),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                    child: Row(
+                      children: [
+                        _buildTopQuickActionChip(
+                          icon: Icons.add_circle_outline_rounded,
+                          label: 'طرح صفقة جديدة',
+                          color: const Color(0xFF16A34A),
+                          onTap: () => _openDealFormDialog(context),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildTopQuickActionChip(
+                          icon: Icons.two_wheeler_rounded,
+                          label: 'منظومة المندوبين',
+                          color: const Color(0xFFEA580C),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const DeliveryAgentDashboard(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildTopQuickActionChip(
+                          icon: Icons.analytics_rounded,
+                          label: 'التقرير المالي',
+                          color: const Color(0xFF2563EB),
+                          onTap: () => _showRevenueReportDialog(context),
+                        ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'تقرير الإيرادات والحصيلة المالية 📊',
-                    icon: const Icon(Icons.analytics_rounded, size: 23, color: Color(0xFF2563EB)),
-                    onPressed: () => _showRevenueReportDialog(context),
-                  ),
-                  IconButton(
-                    tooltip: 'منظومة المندوبين ومطابقة الاستلام',
-                    icon: const Icon(Icons.two_wheeler_rounded, size: 22, color: Color(0xFFEA580C)),
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const DeliveryAgentDashboard()),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'إضافة صفقة جملة جديدة',
-                    icon: const Icon(Icons.add_circle_outline_rounded, size: 24, color: Color(0xFF16A34A)),
-                    onPressed: () => _openDealFormDialog(context),
+                  TabBar(
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    labelColor: const Color(0xFF16A34A),
+                    unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                    indicatorColor: const Color(0xFF16A34A),
+                    indicatorWeight: 3,
+                    labelStyle: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 12.5),
+                    tabs: const [
+                      Tab(text: 'صفقات الجملة 🔥', height: 42),
+                      Tab(text: 'إشتريلي 🛵', height: 42),
+                      Tab(text: 'إتسوقلي 🧺', height: 42),
+                      Tab(text: 'وصّلني 🚖', height: 42),
+                    ],
                   ),
                 ],
               ),
@@ -176,9 +195,45 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
   // ========================== 1. صفقات الجملة ==============================
   // =========================================================================
 
+  Widget _buildTopQuickActionChip({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return ActionChip(
+      avatar: Icon(icon, size: 16, color: color),
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
+      backgroundColor: color.withValues(alpha: 0.10),
+      side: BorderSide(color: color.withValues(alpha: 0.28)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      onPressed: onTap,
+    );
+  }
+
   Widget _buildGroupDealsTab(ThemeData theme) {
     return Column(
       children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 8, 12, 2),
+          child: ServiceStepHeader(
+            accentColor: Color(0xFFD97706),
+            activeStep: 3,
+            steps: [
+              'طرح الصفقة',
+              'حجز وتأكيد عربون',
+              'تسليم بكود 4 أرقام',
+              'الأرشفة وإعادة الطرح',
+            ],
+          ),
+        ),
         // شريط التبديل الداخلي لصفقات الجملة
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1046,6 +1101,19 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
   Widget _buildEshteriliTab(ThemeData theme) {
     return Column(
       children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 8, 12, 2),
+          child: ServiceStepHeader(
+            accentColor: Color(0xFF2563EB),
+            activeStep: 3,
+            steps: [
+              'استلام الطلب',
+              'تكليف مندوب',
+              'شراء وإرفاق الفاتورة',
+              'تسليم بالكود',
+            ],
+          ),
+        ),
         // شريط تصفية حالات إشتريلي
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1522,6 +1590,19 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
   Widget _buildEtsawaqliTab(ThemeData theme) {
     return Column(
       children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 8, 12, 2),
+          child: ServiceStepHeader(
+            accentColor: Color(0xFF16A34A),
+            activeStep: 3,
+            steps: [
+              'استلام القائمة',
+              'تسعير الفاتورة',
+              'توصيل من السوق',
+              'إتمام التحصيل',
+            ],
+          ),
+        ),
         // شريط التبديل الداخلي لخدمة إتسوقلي
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -2875,143 +2956,229 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
   // 4. تبويب «وصّلني» 🚖 (سيارة ملاكي خاصة أو توك توك)
   // =========================================================================
   Widget _buildWassalniTab(ThemeData theme) {
-    return StreamBuilder<List<WassalniRide>>(
-      stream: _wassalniService.watchAllRides(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            !snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final rides = snapshot.data ?? [];
-        if (rides.isEmpty) {
-          return const Center(
-            child: Text('لا توجد رحلات «وصّلني» حالياً 🚖'),
-          );
-        }
+    return Column(
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 8, 12, 2),
+          child: ServiceStepHeader(
+            accentColor: Color(0xFF7C3AED),
+            activeStep: 3,
+            steps: [
+              'استلام الرحلة',
+              'تعيين سائق وأجرة',
+              'بدء التحرك',
+              'إتمام الوصول',
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final filter in const [
+                  'الكل',
+                  'بانتظار سائق',
+                  'جارية',
+                  'مكتملة',
+                  'ملغاة',
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: ChoiceChip(
+                      selected: _wassalniFilter == filter,
+                      label: Text(filter,
+                          style: const TextStyle(
+                              fontFamily: 'Cairo', fontSize: 11)),
+                      onSelected: (_) =>
+                          setState(() => _wassalniFilter = filter),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: StreamBuilder<List<WassalniRide>>(
+            stream: _wassalniService.watchAllRides(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  !snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              var rides = snapshot.data ?? [];
+              if (_wassalniFilter == 'بانتظار سائق') {
+                rides = rides
+                    .where((r) => r.status == WassalniStatus.searching)
+                    .toList();
+              } else if (_wassalniFilter == 'جارية') {
+                rides = rides
+                    .where((r) =>
+                        r.status == WassalniStatus.accepted ||
+                        r.status == WassalniStatus.arrived ||
+                        r.status == WassalniStatus.onTrip)
+                    .toList();
+              } else if (_wassalniFilter == 'مكتملة') {
+                rides = rides
+                    .where((r) => r.status == WassalniStatus.completed)
+                    .toList();
+              } else if (_wassalniFilter == 'ملغاة') {
+                rides = rides
+                    .where((r) => r.status == WassalniStatus.cancelled)
+                    .toList();
+              }
 
-        return ListView.separated(
-          padding: const EdgeInsets.all(14),
-          itemCount: rides.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (context, index) {
-            final r = rides[index];
-            final color = r.status == WassalniStatus.cancelled
-                ? Colors.red
-                : r.status == WassalniStatus.completed
-                    ? const Color(0xFF16A34A)
-                    : const Color(0xFF7C3AED);
+              if (rides.isEmpty) {
+                return const Center(
+                  child: Text('لا توجد رحلات «وصّلني» في هذا التصنيف 🚖'),
+                );
+              }
 
-            return Card(
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: color.withValues(alpha: 0.3)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
+              return ListView.separated(
+                padding: const EdgeInsets.all(14),
+                itemCount: rides.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (context, index) {
+                  final r = rides[index];
+                  final color = r.status == WassalniStatus.cancelled
+                      ? Colors.red
+                      : r.status == WassalniStatus.completed
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFF7C3AED);
+
+                  return Card(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: color.withValues(alpha: 0.3)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: color.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  r.status.labelArabic,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: color,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                r.rideNumber,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
-                          child: Text(
-                            r.status.labelArabic,
+                          const SizedBox(height: 8),
+                          Text(
+                            '${r.vehicleType.labelArabic} · ${r.pickupLocation} ← ${r.dropoffLocation}',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w900, fontSize: 13.5),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'العميل: ${r.userName} (${r.userPhone}) · الركاب: ${r.passengersCount} · الموعد: ${r.scheduledTimeText}',
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: color,
+                              fontSize: 11.5,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          r.rideNumber,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.onSurfaceVariant,
+                          if (r.driverName.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'السائق: ${r.driverName} (${r.driverPhone})${r.effectiveFare > 0 ? ' · الأجرة: ${r.effectiveFare.toStringAsFixed(0)} ج.م' : ''}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF16A34A),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if (r.status != WassalniStatus.completed &&
+                                  r.status != WassalniStatus.cancelled)
+                                FilledButton.icon(
+                                  onPressed: () =>
+                                      _openAssignWassalniDriverDialog(r),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF7C3AED),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  icon: const Icon(Icons.person_pin_rounded,
+                                      size: 16),
+                                  label: const Text('تعيين سائق وأجرة'),
+                                ),
+                              if (r.status == WassalniStatus.accepted ||
+                                  r.status == WassalniStatus.arrived)
+                                OutlinedButton(
+                                  onPressed: () =>
+                                      _wassalniService.updateStatus(
+                                          r.id, WassalniStatus.onTrip),
+                                  child: const Text('بدء الرحلة 🛣️'),
+                                ),
+                              if (r.status == WassalniStatus.onTrip ||
+                                  r.status == WassalniStatus.accepted)
+                                OutlinedButton(
+                                  onPressed: () =>
+                                      _wassalniService.updateStatus(
+                                          r.id, WassalniStatus.completed),
+                                  child: const Text('إتمام الوصول ✅'),
+                                ),
+                              if (r.status != WassalniStatus.completed &&
+                                  r.status != WassalniStatus.cancelled)
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.red),
+                                  onPressed: () =>
+                                      _wassalniService.updateStatus(
+                                          r.id, WassalniStatus.cancelled),
+                                  child: const Text('إلغاء'),
+                                ),
+                              IconButton(
+                                tooltip: 'اتصال بالعميل',
+                                onPressed: () => launchContactUrl(
+                                  Uri(scheme: 'tel', path: r.userPhone)
+                                      .toString(),
+                                  unavailable: 'لا يمكن الاتصال على هذا الجهاز.',
+                                  failed: 'تعذّر بدء المكالمة.',
+                                ),
+                                icon: const Icon(Icons.call_rounded,
+                                    size: 19, color: Color(0xFF16A34A)),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${r.vehicleType.labelArabic} · ${r.pickupLocation} ← ${r.dropoffLocation}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w900, fontSize: 13.5),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'العميل: ${r.userName} (${r.userPhone}) · الركاب: ${r.passengersCount} · الموعد: ${r.scheduledTimeText}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: theme.colorScheme.onSurfaceVariant,
+                        ],
                       ),
                     ),
-                    if (r.driverName.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'السائق: ${r.driverName} (${r.driverPhone})${r.effectiveFare > 0 ? ' · الأجرة: ${r.effectiveFare.toStringAsFixed(0)} ج.م' : ''}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF16A34A),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: () => _openAssignWassalniDriverDialog(r),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF7C3AED),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          icon: const Icon(Icons.person_pin_rounded, size: 16),
-                          label: const Text('تعيين سائق وأجرة'),
-                        ),
-                        if (r.status == WassalniStatus.accepted ||
-                            r.status == WassalniStatus.arrived)
-                          OutlinedButton(
-                            onPressed: () => _wassalniService.updateStatus(
-                                r.id, WassalniStatus.onTrip),
-                            child: const Text('بدء الرحلة 🛣️'),
-                          ),
-                        if (r.status == WassalniStatus.onTrip ||
-                            r.status == WassalniStatus.accepted)
-                          OutlinedButton(
-                            onPressed: () => _wassalniService.updateStatus(
-                                r.id, WassalniStatus.completed),
-                            child: const Text('إتمام الوصول ✅'),
-                          ),
-                        IconButton(
-                          tooltip: 'اتصال بالعميل',
-                          onPressed: () => launchContactUrl(
-                            Uri(scheme: 'tel', path: r.userPhone).toString(),
-                            unavailable: 'لا يمكن الاتصال على هذا الجهاز.',
-                            failed: 'تعذّر بدء المكالمة.',
-                          ),
-                          icon: const Icon(Icons.call_rounded,
-                              size: 19, color: Color(0xFF16A34A)),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 

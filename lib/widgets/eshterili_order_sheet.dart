@@ -11,6 +11,7 @@ import '../services/eshterili_service.dart';
 import '../services/user_service.dart';
 import 'commercial_receipt_dialog.dart';
 import 'order_progress_stepper.dart';
+import 'service_step_header.dart';
 
 /// 🛵 نافذة خدمة «إشتريلي» للمستخدم
 ///
@@ -739,6 +740,48 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const ServiceStepHeader(
+                  title: 'خطوات طلب «إشتريلي» السريعة',
+                  accentColor: Color(0xFF2563EB),
+                  steps: [
+                    'كتابة الطلبات',
+                    'تأكيد العنوان',
+                    'انطلاق المندوب',
+                    'الدفع بالفاتورة',
+                  ],
+                ),
+                const SizedBox(height: 10),
+                // اختصارات سريعة لتسهيل إدخال الطلبات الشائعة
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final preset in const [
+                      'أدوية / روشتة صيدلية',
+                      'بقالة وسوبر ماركت',
+                      'مخبوزات وفطائر',
+                      'خضار وفواكه طازجة',
+                      'مستلزمات منزلية',
+                    ])
+                      ActionChip(
+                        avatar: const Icon(Icons.add_rounded,
+                            size: 15, color: Color(0xFF2563EB)),
+                        label: Text(
+                          preset,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        onPressed: () {
+                          final cur = _itemsCtrl.text.trim();
+                          _itemsCtrl.text =
+                              cur.isEmpty ? preset : '$cur\n$preset';
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 // بطاقة وضوح التكلفة والضمان لراحة وطمأنينة العميل قبل الطلب
                 Container(
                   padding: const EdgeInsets.all(12),

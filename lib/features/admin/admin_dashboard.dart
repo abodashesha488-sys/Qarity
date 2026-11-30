@@ -395,7 +395,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           const SizedBox(width: 4),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(50),
+          preferredSize: const Size.fromHeight(64),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: theme.scaffoldBackgroundColor,
@@ -413,18 +413,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
               unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
               labelStyle: const TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 12.5,
+                fontSize: 12,
               ),
               unselectedLabelStyle: const TextStyle(
                 fontWeight: FontWeight.w600,
-                fontSize: 12.5,
+                fontSize: 12,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               tabs: [
                 const Tab(
                   icon: Icon(Icons.space_dashboard_rounded, size: 20),
+                  iconMargin: EdgeInsets.only(bottom: 3),
                   text: 'نظرة عامة',
-                  height: 50,
+                  height: 62,
                 ),
                 Tab(
                   icon: Badge.count(
@@ -434,18 +435,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     textColor: AppColors.onWarning,
                     child: const Icon(Icons.rule_folder_rounded, size: 20),
                   ),
+                  iconMargin: const EdgeInsets.only(bottom: 3),
                   text: 'المراجعة',
-                  height: 50,
+                  height: 62,
                 ),
                 const Tab(
                   icon: Icon(Icons.group_rounded, size: 20),
+                  iconMargin: EdgeInsets.only(bottom: 3),
                   text: 'المستخدمون',
-                  height: 50,
+                  height: 62,
                 ),
                 const Tab(
                   icon: Icon(Icons.hub_rounded, size: 20),
+                  iconMargin: EdgeInsets.only(bottom: 3),
                   text: 'مركز الأدوات',
-                  height: 50,
+                  height: 62,
                 ),
               ],
             ),

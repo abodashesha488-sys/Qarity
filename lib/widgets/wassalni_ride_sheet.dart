@@ -9,6 +9,7 @@ import '../models/wassalni_model.dart';
 import '../services/user_service.dart';
 import '../services/wassalni_service.dart';
 import 'order_progress_stepper.dart';
+import 'service_step_header.dart';
 
 const Color _kWassalniAccent = Color(0xFF7C3AED);
 const Color _kWassalniDark = Color(0xFF5B21B6);
@@ -573,6 +574,16 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const ServiceStepHeader(
+                  title: 'خطوات حجز رحلة «وصّلني»',
+                  accentColor: _kWassalniAccent,
+                  steps: [
+                    'المركبة والمسار',
+                    'الموعد والركاب',
+                    'تأكيد وتعيين سائق',
+                  ],
+                ),
+                const SizedBox(height: 10),
                 // بطاقة وضوح التكلفة والضمان
                 Container(
                   padding: const EdgeInsets.all(12),

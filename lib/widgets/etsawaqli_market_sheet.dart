@@ -9,6 +9,7 @@ import '../services/etsawaqli_service.dart';
 import '../services/user_service.dart';
 import 'commercial_receipt_dialog.dart';
 import 'order_progress_stepper.dart';
+import 'service_step_header.dart';
 
 /// 🧺 نافذة خدمة «إتسوقلي» للمستخدم
 ///
@@ -841,6 +842,18 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.pop(context),
                       ),
+                    ],
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 2, 12, 6),
+                  child: ServiceStepHeader(
+                    accentColor: Color(0xFF16A34A),
+                    activeStep: 1,
+                    steps: [
+                      'اختيار السوق',
+                      'تجهيز السلة',
+                      'العنوان والتأكيد',
                     ],
                   ),
                 ),
