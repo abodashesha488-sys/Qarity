@@ -1,30 +1,28 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/constants/app_colors.dart';
 import '../core/theme/app_design_tokens.dart';
 import '../routes/app_routes.dart';
+import '../services/notification_inbox_service.dart';
 
-/// شريط التنقل السفلي العائم العصري للشاشة الرئيسية.
-/// يوفّر وصولاً فورياً بضغطة واحدة لأهم 5 محاور في التطبيق مع كبسولة
-/// نشطة متدرجة وتأثير لمسي مريح.
+/// شريط التنقل السفلي الدائم والعصري للتطبيق:
+/// يضم زر «الرئيسية» ومربع البحث المتقدم «ابحث عن أي شيء داخل القرية»
+/// وزر الإشعارات (أيقونة الجرس فقط مع عدّاد غير المقروء).
 class HomeFloatingNavBar extends StatelessWidget {
   const HomeFloatingNavBar({
     super.key,
     required this.onHomeTap,
     this.selectedIndex = 0,
-    this.onMarketTap,
-    this.onDealsTap,
-    this.onForumTap,
-    this.onProfileTap,
+    this.onSearchTap,
+    this.onNotificationsTap,
   });
 
   final VoidCallback onHomeTap;
   final int selectedIndex;
-  final VoidCallback? onMarketTap;
-  final VoidCallback? onDealsTap;
-  final VoidCallback? onForumTap;
-  final VoidCallback? onProfileTap;
+  final VoidCallback? onSearchTap;
+  final VoidCallback? onNotificationsTap;
 
   @override
   Widget build(BuildContext context) {
@@ -35,13 +33,13 @@ class HomeFloatingNavBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+        padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
         child: Container(
-          height: 64,
+          height: 60,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.28),
             ),
@@ -49,61 +47,38 @@ class HomeFloatingNavBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              _NavItem(
-                icon: Icons.home_rounded,
-                label: 'الرئيسية',
+              _HomeNavItem(
                 selected: selectedIndex == 0,
                 onTap: () {
                   HapticFeedback.selectionClick();
                   onHomeTap();
                 },
               ),
-              _NavItem(
-                icon: Icons.storefront_rounded,
-                label: 'السوق',
+              const SizedBox(width: 8),
+              Expanded(
+                child: _AdvancedSearchPill(
+                  selected: selectedIndex == 2,
+                  isDark: isDark,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    if (onSearchTap != null) {
+                      onSearchTap!();
+                    } else {
+                      Navigator.pushNamed(context, AppRoutes.globalSearch);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              _BellIconNavItem(
                 selected: selectedIndex == 1,
                 onTap: () {
                   HapticFeedback.selectionClick();
-                  if (onMarketTap != null) {
-                    onMarketTap!();
+                  if (onNotificationsTap != null) {
+                    onNotificationsTap!();
                   } else {
-                    Navigator.pushNamed(context, AppRoutes.marketTabs);
-                  }
-                },
-              ),
-              _CenterDealNavItem(
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  if (onDealsTap != null) {
-                    onDealsTap!();
-                  } else {
-                    Navigator.pushNamed(context, AppRoutes.groupDeals);
-                  }
-                },
-              ),
-              _NavItem(
-                icon: Icons.forum_rounded,
-                label: 'المندرة',
-                selected: selectedIndex == 3,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  if (onForumTap != null) {
-                    onForumTap!();
-                  } else {
-                    Navigator.pushNamed(context, AppRoutes.forumPosts);
-                  }
-                },
-              ),
-              _NavItem(
-                icon: Icons.person_rounded,
-                label: 'حسابي',
-                selected: selectedIndex == 4,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  if (onProfileTap != null) {
-                    onProfileTap!();
-                  } else {
-                    Navigator.pushNamed(context, AppRoutes.profileMain);
+                    Navigator.pushNamed(
+                        context, AppRoutes.notificationsInbox);
                   }
                 },
               ),
@@ -115,59 +90,61 @@ class HomeFloatingNavBar extends StatelessWidget {
   }
 }
 
-class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.icon,
-    required this.label,
+class _HomeNavItem extends StatelessWidget {
+  const _HomeNavItem({
     required this.selected,
     required this.onTap,
   });
 
-  final IconData icon;
-  final String label;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final pillColor = selected
-        ? Colors.white.withValues(alpha: 0.20)
-        : Colors.transparent;
+        ? Colors.white.withValues(alpha: 0.22)
+        : Colors.white.withValues(alpha: 0.08);
     final fgColor =
-        selected ? Colors.white : Colors.white.withValues(alpha: 0.78);
+        selected ? Colors.white : Colors.white.withValues(alpha: 0.84);
 
-    return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-            decoration: BoxDecoration(
-              color: pillColor,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 21, color: fgColor),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: fgColor,
-                    fontSize: 10.5,
-                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-                    height: 1.1,
-                  ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          width: 66,
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          decoration: BoxDecoration(
+            color: pillColor,
+            borderRadius: BorderRadius.circular(18),
+            border: selected
+                ? Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                    width: 1,
+                  )
+                : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.home_rounded, size: 20, color: fgColor),
+              const SizedBox(height: 1.5),
+              Text(
+                'الرئيسية',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: fgColor,
+                  fontSize: 10,
+                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                  height: 1.1,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -175,61 +152,189 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-class _CenterDealNavItem extends StatelessWidget {
-  const _CenterDealNavItem({required this.onTap});
+class _AdvancedSearchPill extends StatelessWidget {
+  const _AdvancedSearchPill({
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
 
+  final bool selected;
+  final bool isDark;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
+    final fillColor = isDark
+        ? Colors.white.withValues(alpha: selected ? 0.22 : 0.14)
+        : Colors.white.withValues(alpha: selected ? 1.0 : 0.94);
+    final textColor =
+        isDark ? Colors.white.withValues(alpha: 0.92) : const Color(0xFF1F2937);
+    final iconColor = isDark ? const Color(0xFF4FC3F7) : AppColors.primary;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: fillColor,
             borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: Container(
-              height: 48,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.local_fire_department_rounded,
-                      size: 21, color: Colors.white),
-                  SizedBox(height: 1),
-                  Text(
-                    'الصفقات',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      height: 1.1,
-                    ),
-                  ),
-                ],
-              ),
+            border: Border.all(
+              color: selected
+                  ? const Color(0xFF4FC3F7)
+                  : Colors.white.withValues(alpha: isDark ? 0.22 : 0.70),
+              width: selected ? 1.5 : 1,
             ),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.search_rounded, size: 19, color: iconColor),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'ابحث عن أي شيء داخل القرية',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Icons.tune_rounded,
+                  size: 14,
+                  color: iconColor,
+                ),
+              ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _BellIconNavItem extends StatefulWidget {
+  const _BellIconNavItem({
+    required this.selected,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_BellIconNavItem> createState() => _BellIconNavItemState();
+}
+
+class _BellIconNavItemState extends State<_BellIconNavItem> {
+  late final String _uid;
+  late final Stream<int> _unreadStream;
+
+  @override
+  void initState() {
+    super.initState();
+    String uid = '';
+    try {
+      uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    } catch (_) {
+      uid = '';
+    }
+    _uid = uid;
+    if (_uid.isEmpty) {
+      _unreadStream = Stream.value(0);
+    } else {
+      Stream<int> stream;
+      try {
+        stream = NotificationInboxService.instance.unreadCount(_uid);
+      } catch (_) {
+        stream = Stream.value(0);
+      }
+      _unreadStream = stream;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pillColor = widget.selected
+        ? Colors.white.withValues(alpha: 0.24)
+        : Colors.white.withValues(alpha: 0.12);
+
+    return StreamBuilder<int>(
+      stream: _unreadStream,
+      initialData: 0,
+      builder: (context, snapshot) {
+        final unread = snapshot.data ?? 0;
+        return Tooltip(
+          message: 'الإشعارات',
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: widget.onTap,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: pillColor,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: widget.selected
+                        ? const Color(0xFFFFD700)
+                        : const Color(0xFFFFD700).withValues(alpha: 0.45),
+                    width: widget.selected ? 1.4 : 1,
+                  ),
+                ),
+                child: Badge(
+                  isLabelVisible: unread > 0,
+                  label: Text(
+                    unread > 99 ? '99+' : '$unread',
+                    style: const TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                  backgroundColor: const Color(0xFFE53935),
+                  child: Icon(
+                    unread > 0
+                        ? Icons.notifications_active_rounded
+                        : Icons.notifications_none_rounded,
+                    size: 23,
+                    color: const Color(0xFFFFD700),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

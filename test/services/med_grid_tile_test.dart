@@ -419,13 +419,14 @@ void main() {
         () {
       final home = src('lib/features/home/home.dart');
       final wisdom = src('lib/widgets/alert_wisdom_bar.dart');
+      final navBar = src('lib/widgets/home_floating_nav_bar.dart');
       // صندوق الهيدر بحجمه الأنيق ومواضع الحواف المنحنية
       expect(home, contains('bottomRight: Radius.circular(63)'));
-      expect(home, contains('EdgeInsets.fromLTRB(20, 6, 20, 48)'));
+      expect(home, contains('EdgeInsets.fromLTRB(20, 4, 20, 44)'));
       expect(home, contains('bottomLeft: Radius.circular(63)'));
-      // الجرس وزر البحث في الهيدر
-      expect(home, contains('NotificationBellButton(compact: true)'));
-      expect(home, contains('_HeaderSearchButton()'));
+      // البحث والإشعارات في الشريط السفلي الدائم
+      expect(navBar, contains('ابحث عن أي شيء داخل القرية'));
+      expect(navBar, contains('notifications_none_rounded'));
       expect(home, contains('const _VillageNextPrayerPill()'));
       // الساعة والتاريخ في كرت حكمة اليوم في نفس السطر (الساعة - حكمة اليوم - التاريخ)
       expect(wisdom, contains('حكمة اليوم'));

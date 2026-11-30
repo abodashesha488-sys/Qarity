@@ -83,25 +83,11 @@ class GlobalNavShell extends StatelessWidget {
 
   static int selectedIndexForRoute(String? routeName) {
     switch (routeName) {
-      case AppRoutes.marketTabs:
-      case AppRoutes.marketProducts:
-      case AppRoutes.marketAdd:
-      case AppRoutes.marketProductDetail:
-      case AppRoutes.marketSellerDetail:
-      case AppRoutes.marketSellerProfile:
-      case AppRoutes.marketSellers:
-      case AppRoutes.marketSellerGallery:
-      case AppRoutes.marketSellerReviews:
+      case AppRoutes.notificationsInbox:
+      case AppRoutes.notificationOpen:
         return 1;
-      case AppRoutes.groupDeals:
+      case AppRoutes.globalSearch:
         return 2;
-      case AppRoutes.forumPosts:
-      case AppRoutes.forumCreatePost:
-      case AppRoutes.forumPostDetail:
-        return 3;
-      case AppRoutes.profileMain:
-      case AppRoutes.favorites:
-        return 4;
       default:
         return 0;
     }
@@ -124,14 +110,10 @@ class GlobalNavShell extends StatelessWidget {
     homeScrollToTopCallback?.call();
   }
 
-  void _navigateTab(String targetRoute, int targetIndex, String? activeRoute) {
+  void _navigateTarget(String targetRoute, String? activeRoute) {
     final nav = _nav;
     if (nav == null) return;
     if (activeRoute == targetRoute) return;
-    if (selectedIndexForRoute(activeRoute) == targetIndex &&
-        activeRoute == targetRoute) {
-      return;
-    }
     nav.pushNamed(targetRoute);
   }
 
@@ -151,14 +133,10 @@ class GlobalNavShell extends StatelessWidget {
               HomeFloatingNavBar(
                 selectedIndex: selectedIndex,
                 onHomeTap: _navigateHome,
-                onMarketTap: () =>
-                    _navigateTab(AppRoutes.marketTabs, 1, routeName),
-                onDealsTap: () =>
-                    _navigateTab(AppRoutes.groupDeals, 2, routeName),
-                onForumTap: () =>
-                    _navigateTab(AppRoutes.forumPosts, 3, routeName),
-                onProfileTap: () =>
-                    _navigateTab(AppRoutes.profileMain, 4, routeName),
+                onSearchTap: () =>
+                    _navigateTarget(AppRoutes.globalSearch, routeName),
+                onNotificationsTap: () =>
+                    _navigateTarget(AppRoutes.notificationsInbox, routeName),
               ),
           ],
         );

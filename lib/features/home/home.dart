@@ -24,7 +24,6 @@ import '../../services/user_presence_service.dart';
 import '../../services/user_service.dart';
 import '../../services/weather_service.dart';
 import '../../widgets/alert_wisdom_bar.dart';
-import '../../widgets/common_appbar_actions.dart';
 import '../../widgets/eshterili_order_sheet.dart';
 import '../../widgets/etsawaqli_market_sheet.dart';
 import '../../widgets/global_nav_shell.dart';
@@ -516,7 +515,7 @@ class _HomeContentState extends State<HomeContent> {
           const SliverToBoxAdapter(child: _VillagePrayerAlertSection()),
           const SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(14, 8, 14, 2),
+              padding: EdgeInsets.fromLTRB(14, 4, 14, 0),
               child: HomeIdentityBar(),
             ),
           ),
@@ -527,7 +526,7 @@ class _HomeContentState extends State<HomeContent> {
           ),
           const SliverToBoxAdapter(
               child: Padding(
-                  padding: EdgeInsets.only(top: 10),
+                  padding: EdgeInsets.only(top: 4),
                   child: ModernServiceGrid())),
           const SliverToBoxAdapter(
               child: _SectionHead(
@@ -817,9 +816,9 @@ class _HomeContentState extends State<HomeContent> {
               color: theme.colorScheme.onSurfaceVariant)));
 }
 
-// ═══════════════ هيدر علوي: البحث والوقت، الإشعارات والتاريخ، ومواقيت الصلاة ═══════════════
-/// ارتفاع جسم هيدر الرئيسية لاستيعاب زري البحث والإشعارات وتحتهما الوقت والتاريخ
-const double kHeroBodyHeight = 58.0;
+// ═══════════════ هيدر علوي: بانر القرية ومواقيت الصلاة ═══════════════
+/// ارتفاع جسم هيدر الرئيسية بعد نقل البحث والإشعارات للشريط السفلي الدائم
+const double kHeroBodyHeight = 46.0;
 
 class _HeroHeader extends StatelessWidget {
   const _HeroHeader();
@@ -895,19 +894,9 @@ class _HeroHeader extends StatelessWidget {
           const SafeArea(
             bottom: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 6, 20, 48),
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 44),
               child: SizedBox(
                 height: kHeroBodyHeight,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      NotificationBellButton(compact: true),
-                      _HeaderSearchButton(),
-                    ],
-                  ),
-                ),
               ),
             ),
           ),
@@ -949,64 +938,6 @@ class _HeroHeader extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _HeaderSearchButton extends StatelessWidget {
-  const _HeaderSearchButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () {
-          HapticFeedback.lightImpact();
-          Navigator.pushNamed(context, AppRoutes.globalSearch);
-        },
-        child: Container(
-          height: 28,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.45),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: const Color(0xFF4FC3F7).withValues(alpha: 0.6),
-              width: 0.9,
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x38000000),
-                blurRadius: 6,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.search_rounded,
-                size: 15,
-                color: Color(0xFF4FC3F7),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                'بحث',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
-                  height: 1.1,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

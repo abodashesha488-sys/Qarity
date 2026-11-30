@@ -18,9 +18,12 @@ void main() {
     expect(lightTokens!.shimmerBase, isNot(darkTokens!.shimmerBase));
   });
 
-  testWidgets('HomeFloatingNavBar renders all 5 tabs and triggers onHomeTap',
+  testWidgets(
+      'HomeFloatingNavBar renders home, advanced search box, and icon-only bell',
       (tester) async {
     var homeTapped = false;
+    var searchTapped = false;
+    var notifTapped = false;
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('ar', 'EG'),
@@ -35,20 +38,33 @@ void main() {
           body: const SizedBox.shrink(),
           bottomNavigationBar: HomeFloatingNavBar(
             onHomeTap: () => homeTapped = true,
+            onSearchTap: () => searchTapped = true,
+            onNotificationsTap: () => notifTapped = true,
           ),
         ),
       ),
     );
 
     expect(find.text('الرئيسية'), findsOneWidget);
-    expect(find.text('السوق'), findsOneWidget);
-    expect(find.text('الصفقات'), findsOneWidget);
-    expect(find.text('المندرة'), findsOneWidget);
-    expect(find.text('حسابي'), findsOneWidget);
+    expect(find.text('ابحث عن أي شيء داخل القرية'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
+    expect(find.text('إشعارات'), findsNothing);
+    expect(find.text('السوق'), findsNothing);
+    expect(find.text('الصفقات'), findsNothing);
+    expect(find.text('المندرة'), findsNothing);
+    expect(find.text('حسابي'), findsNothing);
 
     await tester.tap(find.text('الرئيسية'));
     await tester.pump();
     expect(homeTapped, isTrue);
+
+    await tester.tap(find.text('ابحث عن أي شيء داخل القرية'));
+    await tester.pump();
+    expect(searchTapped, isTrue);
+
+    await tester.tap(find.byIcon(Icons.notifications_none_rounded));
+    await tester.pump();
+    expect(notifTapped, isTrue);
   });
 
   testWidgets('QarityHorizontalShimmerList builds in light and dark themes',
@@ -103,20 +119,20 @@ void main() {
       0,
     );
 
-    tracker.currentRoute.value = AppRoutes.marketTabs;
+    tracker.currentRoute.value = AppRoutes.globalSearch;
+    await tester.pump();
+    expect(find.byType(HomeFloatingNavBar), findsOneWidget);
+    expect(
+      tester.widget<HomeFloatingNavBar>(find.byType(HomeFloatingNavBar)).selectedIndex,
+      2,
+    );
+
+    tracker.currentRoute.value = AppRoutes.notificationsInbox;
     await tester.pump();
     expect(find.byType(HomeFloatingNavBar), findsOneWidget);
     expect(
       tester.widget<HomeFloatingNavBar>(find.byType(HomeFloatingNavBar)).selectedIndex,
       1,
-    );
-
-    tracker.currentRoute.value = AppRoutes.forumPosts;
-    await tester.pump();
-    expect(find.byType(HomeFloatingNavBar), findsOneWidget);
-    expect(
-      tester.widget<HomeFloatingNavBar>(find.byType(HomeFloatingNavBar)).selectedIndex,
-      3,
     );
 
     tracker.currentRoute.value = AppRoutes.newsList;
