@@ -7,6 +7,7 @@ import '../models/eshterili_model.dart';
 import '../models/wassalni_model.dart';
 import 'group_deal_service.dart';
 import 'notification_inbox_service.dart';
+import 'quick_service_status_service.dart';
 import 'remote_push_service.dart';
 
 /// خدمة إدارة رحلات وحجوزات ومناوبات السائقين في «وصّلني» (سيارة ملاكي خاصة أو توك توك)
@@ -60,6 +61,8 @@ class WassalniService {
     double estimatedFare = 0.0,
     String notes = '',
   }) async {
+    await QuickServiceStatusService(firestore: _firestore)
+        .ensureEnabled(QuickServiceKeys.wassalni);
     final docRef = _ridesCol.doc();
     final ride = WassalniRide(
       id: docRef.id,

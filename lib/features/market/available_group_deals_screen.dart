@@ -37,7 +37,8 @@ class AvailableGroupDealsScreen extends StatefulWidget {
   final bool initialExpandIntro;
 
   @override
-  State<AvailableGroupDealsScreen> createState() => _AvailableGroupDealsScreenState();
+  State<AvailableGroupDealsScreen> createState() =>
+      _AvailableGroupDealsScreenState();
 }
 
 class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
@@ -65,7 +66,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
   void _shareAppDeals() {
     ShareService.shareText(
       title: 'صفقات الشراء الجماعي بقرية أبودشيشة 🔥',
-      body: '📢 انضم لصفقات الشراء الجماعي بسعر الجملة والتكلفة في قرية أبودشيشة! سلع تموينية وغذائية بأسعار الموردين بدون أي وسيط تجاري، مع حجز مجاني واستلام مباشر من مقر القرية أو للبيت. حمّل التطبيق واستفد من الوفر المالي لكل أسرة.',
+      body:
+          '📢 انضم لصفقات الشراء الجماعي بسعر الجملة والتكلفة في قرية أبودشيشة! سلع تموينية وغذائية بأسعار الموردين بدون أي وسيط تجاري، مع حجز مجاني واستلام مباشر من مقر القرية أو للبيت. حمّل التطبيق واستفد من الوفر المالي لكل أسرة.',
     );
   }
 
@@ -110,41 +112,44 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
         serviceTitle: 'صفقات اليوم بسعر الجملة 🔥',
         statusService: widget.statusService,
         child: StreamBuilder<List<GroupDealModel>>(
-        stream: _service.watchActiveDeals(),
-        builder: (context, activeSnapshot) {
-          final activeDeals = activeSnapshot.data ?? [];
+          stream: _service.watchActiveDeals(),
+          builder: (context, activeSnapshot) {
+            final activeDeals = activeSnapshot.data ?? [];
 
-          return StreamBuilder<List<GroupDealModel>>(
-            stream: _service.watchExecutedDeals(),
-            builder: (context, executedSnapshot) {
-              final executedDeals = executedSnapshot.data ?? [];
+            return StreamBuilder<List<GroupDealModel>>(
+              stream: _service.watchExecutedDeals(),
+              builder: (context, executedSnapshot) {
+                final executedDeals = executedSnapshot.data ?? [];
 
-              return ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
-                children: [
-                  // 1. نبذة مختصرة عن الصفحة والخدمة في إطار وتنسيق محترف وحديث
-                  _buildIntroHeroCard(context, theme, activeDeals),
+                return ListView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
+                  children: [
+                    // 1. نبذة مختصرة عن الصفحة والخدمة في إطار وتنسيق محترف وحديث
+                    _buildIntroHeroCard(context, theme, activeDeals),
 
-                  const SizedBox(height: 18),
+                    const SizedBox(height: 18),
 
-                  // 2. شريط التبديل بين الصفقات النشطة وأرشيف الصفقات المنفذة
-                  _buildSubTabsRow(theme, activeDeals.length, executedDeals.length),
+                    // 2. شريط التبديل بين الصفقات النشطة وأرشيف الصفقات المنفذة
+                    _buildSubTabsRow(
+                        theme, activeDeals.length, executedDeals.length),
 
-                  const SizedBox(height: 14),
+                    const SizedBox(height: 14),
 
-                  // 3. عرض الصفقات المتاحة أو المنفذة
-                  if (_activeTab == 0) ...[
-                    _buildActiveDealsSection(context, theme, activeDeals, activeSnapshot.connectionState),
-                  ] else ...[
-                    _buildExecutedDealsSection(context, theme, executedDeals, executedSnapshot.connectionState),
+                    // 3. عرض الصفقات المتاحة أو المنفذة
+                    if (_activeTab == 0) ...[
+                      _buildActiveDealsSection(context, theme, activeDeals,
+                          activeSnapshot.connectionState),
+                    ] else ...[
+                      _buildExecutedDealsSection(context, theme, executedDeals,
+                          executedSnapshot.connectionState),
+                    ],
                   ],
-                ],
-              );
-            },
-          );
-        },
-      ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -178,12 +183,14 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
             end: Alignment.bottomLeft,
           ),
           border: Border.all(
-            color: const Color(0xFFD97706).withValues(alpha: isDark ? 0.4 : 0.6),
+            color:
+                const Color(0xFFD97706).withValues(alpha: isDark ? 0.4 : 0.6),
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFFD97706).withValues(alpha: isDark ? 0.2 : 0.1),
+              color:
+                  const Color(0xFFD97706).withValues(alpha: isDark ? 0.2 : 0.1),
               blurRadius: 14,
               offset: const Offset(0, 4),
             ),
@@ -210,7 +217,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFFD97706).withValues(alpha: 0.35),
+                            color:
+                                const Color(0xFFD97706).withValues(alpha: 0.35),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
@@ -250,12 +258,14 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                     const SizedBox(width: 8),
                     // كبسولة إشارة الفتح والطي
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: const Color(0xFFD97706).withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: const Color(0xFFD97706).withValues(alpha: 0.35),
+                          color:
+                              const Color(0xFFD97706).withValues(alpha: 0.35),
                         ),
                       ),
                       child: Row(
@@ -304,7 +314,9 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                           fontFamily: 'Cairo',
                           fontSize: 11.5,
                           height: 1.5,
-                          color: isDark ? Colors.grey.shade300 : const Color(0xFF451A03),
+                          color: isDark
+                              ? Colors.grey.shade300
+                              : const Color(0xFF451A03),
                         ),
                       ),
 
@@ -349,17 +361,21 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                       if (activeDeals.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                            color:
+                                const Color(0xFF16A34A).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: const Color(0xFF16A34A).withValues(alpha: 0.3),
+                              color: const Color(0xFF16A34A)
+                                  .withValues(alpha: 0.3),
                             ),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.flash_on_rounded, size: 16, color: Color(0xFF16A34A)),
+                              const Icon(Icons.flash_on_rounded,
+                                  size: 16, color: Color(0xFF16A34A)),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
@@ -487,7 +503,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
         decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.15) : Colors.transparent,
+          color:
+              isSelected ? color.withValues(alpha: 0.15) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected ? color : Colors.grey.withValues(alpha: 0.3),
@@ -553,7 +570,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
       return _buildEmptyDealsState(
         theme: theme,
         title: 'لا توجد صفقات شراء جماعي نشطة حالياً',
-        subtitle: 'يقوم فريق المبادرة بالتفاوض على صفقات وسلع جديدة مع كبار الموردين وستطرح قريباً جداً للأهالي 🔥',
+        subtitle:
+            'يقوم فريق المبادرة بالتفاوض على صفقات وسلع جديدة مع كبار الموردين وستطرح قريباً جداً للأهالي 🔥',
       );
     }
 
@@ -576,10 +594,13 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: FilterChip(
-                    label: Text(cat, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                    label: Text(cat,
+                        style:
+                            const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
                     selected: isSel,
                     onSelected: (_) => setState(() => _selectedCategory = cat),
-                    selectedColor: const Color(0xFFD97706).withValues(alpha: 0.18),
+                    selectedColor:
+                        const Color(0xFFD97706).withValues(alpha: 0.18),
                     checkmarkColor: const Color(0xFFD97706),
                   ),
                 );
@@ -602,11 +623,15 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
             ),
             const Row(
               children: [
-                Icon(Icons.touch_app_rounded, size: 14, color: Color(0xFFD97706)),
+                Icon(Icons.touch_app_rounded,
+                    size: 14, color: Color(0xFFD97706)),
                 SizedBox(width: 4),
                 Text(
                   'اضغط على الكارت للتفاصيل والحجز',
-                  style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Color(0xFFD97706)),
+                  style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 10.5,
+                      color: Color(0xFFD97706)),
                 ),
               ],
             ),
@@ -664,7 +689,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: const Color(0xFFD97706).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
@@ -685,7 +711,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                   const SizedBox(width: 6),
                   // نسبة الخصم
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [Color(0xFF16A34A), Color(0xFF15803D)],
@@ -720,7 +747,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                       color: theme.colorScheme.surfaceContainerHighest,
                       child: deal.primaryImage.isNotEmpty
                           ? KeyedSubtree(
-                              key: ValueKey<String>('active_deal_img_${deal.id}'),
+                              key: ValueKey<String>(
+                                  'active_deal_img_${deal.id}'),
                               child: AppImageCache.image(
                                 url: deal.primaryImage,
                                 width: 82,
@@ -799,9 +827,11 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                               ),
                               const Spacer(),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                                  color: const Color(0xFF16A34A)
+                                      .withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
@@ -833,7 +863,9 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                   minHeight: 7,
                   backgroundColor: Colors.grey.withValues(alpha: 0.15),
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    deal.remainingCount <= 3 ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                    deal.remainingCount <= 3
+                        ? const Color(0xFF16A34A)
+                        : const Color(0xFFD97706),
                   ),
                 ),
               ),
@@ -857,7 +889,9 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                       fontFamily: 'Cairo',
                       fontSize: 10.5,
                       fontWeight: FontWeight.bold,
-                      color: deal.remainingCount > 0 ? const Color(0xFFD97706) : const Color(0xFF16A34A),
+                      color: deal.remainingCount > 0
+                          ? const Color(0xFFD97706)
+                          : const Color(0xFF16A34A),
                     ),
                   ),
                 ],
@@ -870,7 +904,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
               // 4. السطر السفلي وزر الإجراء
               Row(
                 children: [
-                  const Icon(Icons.shield_outlined, size: 14, color: Color(0xFF16A34A)),
+                  const Icon(Icons.shield_outlined,
+                      size: 14, color: Color(0xFF16A34A)),
                   const SizedBox(width: 4),
                   const Text(
                     'حجز مجاني بدون أي عربون',
@@ -886,7 +921,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFFD97706),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 6),
                       minimumSize: const Size(0, 34),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -930,7 +966,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
       return _buildEmptyDealsState(
         theme: theme,
         title: 'لا توجد صفقات منفذة سابقة بالأرشيف حتى الآن',
-        subtitle: 'ستظهر هنا كافة الصفقات التي اكتملت واستلمها أهالي القرية بنجاح.',
+        subtitle:
+            'ستظهر هنا كافة الصفقات التي اكتملت واستلمها أهالي القرية بنجاح.',
       );
     }
 
@@ -950,7 +987,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
             ),
             const Text(
               'يمكنك طلب إعادة طرح أي صفقة 🔄',
-              style: TextStyle(fontFamily: 'Cairo', fontSize: 10.5, color: Colors.grey),
+              style: TextStyle(
+                  fontFamily: 'Cairo', fontSize: 10.5, color: Colors.grey),
             ),
           ],
         ),
@@ -991,7 +1029,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                                 fadeOutDuration: Duration.zero,
                               ),
                             )
-                          : const Icon(Icons.check_circle_outline, color: Color(0xFF16A34A)),
+                          : const Icon(Icons.check_circle_outline,
+                              color: Color(0xFF16A34A)),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1033,7 +1072,8 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                   ),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       minimumSize: const Size(0, 32),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -1162,7 +1202,9 @@ class _DealCountdownWidgetState extends State<_DealCountdownWidget> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isUrgent ? Icons.local_fire_department_rounded : Icons.timer_outlined,
+            isUrgent
+                ? Icons.local_fire_department_rounded
+                : Icons.timer_outlined,
             size: 13,
             color: isUrgent ? const Color(0xFFDC2626) : const Color(0xFFD97706),
           ),
@@ -1173,7 +1215,8 @@ class _DealCountdownWidgetState extends State<_DealCountdownWidget> {
               fontFamily: 'Cairo',
               fontSize: 10.5,
               fontWeight: FontWeight.bold,
-              color: isUrgent ? const Color(0xFFDC2626) : const Color(0xFFD97706),
+              color:
+                  isUrgent ? const Color(0xFFDC2626) : const Color(0xFFD97706),
             ),
           ),
         ],
@@ -1181,4 +1224,3 @@ class _DealCountdownWidgetState extends State<_DealCountdownWidget> {
     );
   }
 }
-

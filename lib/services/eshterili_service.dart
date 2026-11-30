@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/eshterili_model.dart';
 import 'group_deal_service.dart';
 import 'notification_inbox_service.dart';
+import 'quick_service_status_service.dart';
 import 'remote_push_service.dart';
 
 /// خدمة إدارة طلبات ومحاسبة وفئات ومناديب «إشتريلي»
@@ -117,6 +118,8 @@ class EshteriliService {
     List<String> imageUrls = const [],
     String notes = '',
   }) async {
+    await QuickServiceStatusService(firestore: _firestore)
+        .ensureEnabled(QuickServiceKeys.eshterili);
     final docRef = _ordersCol.doc();
     final claimCode = generateClaimCode();
     final orderNumber = generateOrderNumber();

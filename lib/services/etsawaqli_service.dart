@@ -7,6 +7,7 @@ import '../models/eshterili_model.dart';
 import '../models/etsawaqli_model.dart';
 import 'group_deal_service.dart';
 import 'notification_inbox_service.dart';
+import 'quick_service_status_service.dart';
 import 'remote_push_service.dart';
 
 /// خدمة إدارة أسواق ومشتريات وفواتير «إتسوقلي»
@@ -321,6 +322,8 @@ class EtsawaqliService {
     bool isRecurringWeekly = false,
     String notes = '',
   }) async {
+    await QuickServiceStatusService(firestore: _firestore)
+        .ensureEnabled(QuickServiceKeys.etsawaqli);
     final docRef = _ordersCol.doc();
     final invoiceNumber = generateInvoiceNumber();
     final claimCode = generateClaimCode();

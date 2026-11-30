@@ -7,6 +7,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/eshterili_model.dart';
 import '../models/group_deal_model.dart';
 import 'notification_inbox_service.dart';
+import 'quick_service_status_service.dart';
 import 'remote_push_service.dart';
 
 /// نتيجة عملية تسليم البضاعة عبر كود التحقق
@@ -223,6 +224,8 @@ class GroupDealService {
     double deliveryFee = 0.0,
     String notes = '',
   }) async {
+    await QuickServiceStatusService(firestore: _firestore)
+        .ensureEnabled(QuickServiceKeys.groupDeals);
     final claimCode = generateClaimCode();
     final cleanQty = quantity.clamp(1, 100);
 

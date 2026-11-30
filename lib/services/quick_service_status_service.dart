@@ -124,4 +124,18 @@ class QuickServiceStatusService {
       'updatedAt': Timestamp.now(),
     }, SetOptions(merge: true));
   }
+
+  /// التحقق قبل إنشاء أي طلب من أن الخدمة غير متوقفة من لوحة التحكم
+  Future<void> ensureEnabled(String serviceKey) async {
+    final db = _db;
+    if (db == null) return;
+    final snap =
+        await db.collection('quick_services_status').doc(serviceKey).get();
+    if (snap.exists && snap.data() != null) {
+      final status = QuickServiceStatusModel.fromJson(snap.data()!, serviceKey);
+      if (!status.isEnabled) {
+        throw Exception(status.statusMessage);
+      }
+    }
+  }
 }

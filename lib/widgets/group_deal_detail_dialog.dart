@@ -9,10 +9,12 @@ import '../core/utils/launch_link.dart';
 import '../models/group_deal_model.dart';
 import '../services/admin_service.dart';
 import '../services/group_deal_service.dart';
+import '../services/quick_service_status_service.dart';
 import '../services/share_service.dart';
 import '../services/user_service.dart';
 import 'commercial_receipt_dialog.dart';
 import 'group_deal_delivery_screen.dart';
+import 'service_maintenance_gate.dart';
 
 class GroupDealDetailSheet extends StatefulWidget {
   const GroupDealDetailSheet({super.key, this.dealId, this.initialDealId});
@@ -147,7 +149,10 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     final theme = Theme.of(context);
     final uid = _auth.currentUser?.uid ?? '';
 
-    return StreamBuilder<List<GroupDealModel>>(
+    return ServiceMaintenanceGate(
+      serviceKey: QuickServiceKeys.groupDeals,
+      serviceTitle: 'صفقات اليوم بسعر الجملة 🔥',
+      child: StreamBuilder<List<GroupDealModel>>(
       stream: _service.watchActiveDeals(),
       builder: (context, snapshot) {
         final deals = snapshot.data ?? [];
@@ -186,6 +191,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
 
         return _buildSheetBody(context, theme, uid, selectedDeal, deals);
       },
+    ),
     );
   }
 

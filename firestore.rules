@@ -648,6 +648,11 @@ service cloud.firestore {
     }
 
     // حالة تشغيل/صيانة الخدمات السريعة الأربع
+    function quickServiceEnabled(serviceKey) {
+      return !exists(/databases/$(database)/documents/quick_services_status/$(serviceKey))
+        || get(/databases/$(database)/documents/quick_services_status/$(serviceKey)).data.get('isEnabled', true) == true;
+    }
+
     match /quick_services_status/{serviceKey} {
       allow list, get: if true;
       allow create, update, delete: if isCommercialAdmin();
@@ -662,6 +667,7 @@ service cloud.firestore {
     match /deal_participants/{docId} {
       allow list, get: if true;
       allow create: if accountActive()
+                    && quickServiceEnabled('group_deals')
                     && request.auth.uid == request.resource.data.userId
                     && request.resource.data.isConfirmedByAdmin == false
                     && request.resource.data.isDelivered == false
@@ -695,7 +701,9 @@ service cloud.firestore {
     // خدمة إشتريلي (طلبات الشراء والتوصيل الخاصة)
     match /eshterili_orders/{docId} {
       allow list, get: if isCommercialAdmin() || isDeliveryAgent() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if accountActive() && request.resource.data.userId == request.auth.uid;
+      allow create: if accountActive()
+                    && quickServiceEnabled('eshterili')
+                    && request.resource.data.userId == request.auth.uid;
       allow update: if isCommercialAdmin()
                     || isDeliveryAgent()
                     || (accountActive() && resource.data.userId == request.auth.uid
@@ -707,7 +715,9 @@ service cloud.firestore {
     // خدمة وصّلني (سيارة ملاكي خاصة أو توك توك)
     match /wassalni_rides/{docId} {
       allow list, get: if isCommercialAdmin() || isDeliveryAgent() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if accountActive() && request.resource.data.userId == request.auth.uid;
+      allow create: if accountActive()
+                    && quickServiceEnabled('wassalni')
+                    && request.resource.data.userId == request.auth.uid;
       allow update: if isCommercialAdmin()
                     || isDeliveryAgent()
                     || (accountActive() && resource.data.userId == request.auth.uid
@@ -729,7 +739,9 @@ service cloud.firestore {
 
     match /etsawaqli_orders/{docId} {
       allow list, get: if isCommercialAdmin() || isDeliveryAgent() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if accountActive() && request.resource.data.userId == request.auth.uid;
+      allow create: if accountActive()
+                    && quickServiceEnabled('etsawaqli')
+                    && request.resource.data.userId == request.auth.uid;
       allow update: if isCommercialAdmin()
                     || isDeliveryAgent()
                     || (accountActive() && resource.data.userId == request.auth.uid
