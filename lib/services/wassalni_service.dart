@@ -3,10 +3,13 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/eshterili_model.dart';
 import '../models/wassalni_model.dart';
+import 'group_deal_service.dart';
+import 'notification_inbox_service.dart';
 import 'remote_push_service.dart';
 
-/// خدمة إدارة رحلات وحجوزات «وصّلني» (سيارة ملاكي خاصة أو توك توك)
+/// خدمة إدارة رحلات وحجوزات ومناوبات السائقين في «وصّلني» (سيارة ملاكي خاصة أو توك توك)
 class WassalniService {
   WassalniService({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -15,6 +18,22 @@ class WassalniService {
 
   CollectionReference<Map<String, dynamic>> get _ridesCol =>
       _firestore.collection('wassalni_rides');
+
+  static const int maxCodeAttempts = 5;
+
+  static const List<String> tripPurposeOptions = [
+    'مشوار عادي / شخصي',
+    'فرح / مناسبة سعيدة 💍',
+    'سفر / مطار / محطة ✈️',
+    'زيارة طبيب / مستشفى 🏥',
+    'دراسة / جامعة / مدرسة 🎓',
+    'عمل / مصلحة حكومية 💼',
+    'تسوق / قضاء حوائج 🛍️',
+    'أخرى',
+  ];
+
+  /// توليد كود تحقق سري للرحلة من 4 أرقام
+  static String generateClaimCode() => GroupDealService.generateClaimCode();
 
   /// توليد رقم رحلة فريد غير متكرر: WAS-YYYYMMDD-XXXX
   static String generateRideNumber() {
@@ -35,6 +54,7 @@ class WassalniService {
     required String pickupLocation,
     required String dropoffLocation,
     bool isRoundTrip = false,
+    String tripPurpose = 'مشوار عادي / شخصي',
     String scheduledTimeText = 'الآن فوراً',
     int passengersCount = 1,
     double estimatedFare = 0.0,
@@ -51,11 +71,15 @@ class WassalniService {
       pickupLocation: pickupLocation.trim(),
       dropoffLocation: dropoffLocation.trim(),
       isRoundTrip: isRoundTrip,
+      tripPurpose: tripPurpose.trim().isEmpty
+          ? 'مشوار عادي / شخصي'
+          : tripPurpose.trim(),
       scheduledTimeText: scheduledTimeText.trim().isEmpty
           ? 'الآن فوراً'
           : scheduledTimeText.trim(),
       passengersCount: passengersCount.clamp(1, 8),
       estimatedFare: estimatedFare,
+      claimCode: generateClaimCode(),
       notes: notes.trim(),
       createdAt: DateTime.now(),
     );
@@ -65,7 +89,35 @@ class WassalniService {
     return docRef.id;
   }
 
-  /// تخصيص سائق وتحديد الأجرة النهائية من الإدارة/المندوب
+  /// بث السائقين المتاحين مرتبين: المتفرغ أولاً ثم الأقل في رحلات وصّلني النشطة
+  Stream<List<EshteriliAgentOption>> watchAvailableDrivers() {
+    return _firestore
+        .collection('users')
+        .where('role', isEqualTo: 'delivery_agent')
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs.map((doc) {
+        final d = doc.data();
+        return EshteriliAgentOption(
+          uid: doc.id,
+          name: (d['name'] as String? ?? 'سائق').trim(),
+          phone: (d['phone'] as String? ?? '').trim(),
+          isAvailable: d['isAgentAvailable'] as bool? ?? true,
+          activeOrdersCount: (d['activeWassalniCount'] as num?)?.toInt() ?? 0,
+        );
+      }).toList();
+
+      list.sort((a, b) {
+        if (a.isAvailable != b.isAvailable) {
+          return a.isAvailable ? -1 : 1;
+        }
+        return a.activeOrdersCount.compareTo(b.activeOrdersCount);
+      });
+      return list;
+    });
+  }
+
+  /// تخصيص سائق وتحديد الأجرة النهائية ذرياً عبر Transaction
   Future<void> assignDriver({
     required String rideId,
     required String driverName,
@@ -74,28 +126,382 @@ class WassalniService {
     double finalFare = 0.0,
     String driverId = '',
   }) async {
+    final rideRef = _ridesCol.doc(rideId);
+    late String rideNumber;
+    late String customerUid;
+    late String customerName;
+
+    await _firestore.runTransaction((tx) async {
+      final snap = await tx.get(rideRef);
+      if (!snap.exists) throw StateError('الرحلة غير موجودة');
+      final data = snap.data()!;
+      final status = WassalniStatusX.fromCode(data['status'] as String?);
+      if (status.isTerminal || data['financialLocked'] == true) {
+        throw StateError('لا يمكن تعديل رحلة منتهية أو مقفلة محاسبياً');
+      }
+
+      rideNumber = (data['rideNumber'] as String?) ?? rideId;
+      customerUid = (data['userId'] as String?) ?? '';
+      customerName = (data['userName'] as String?) ?? '';
+      final oldDriverId = (data['driverId'] as String?) ?? '';
+
+      DocumentSnapshot<Map<String, dynamic>>? oldDriverSnap;
+      DocumentSnapshot<Map<String, dynamic>>? newDriverSnap;
+      if (oldDriverId.isNotEmpty && oldDriverId != driverId) {
+        oldDriverSnap =
+            await tx.get(_firestore.collection('users').doc(oldDriverId));
+      }
+      if (driverId.isNotEmpty && oldDriverId != driverId) {
+        newDriverSnap =
+            await tx.get(_firestore.collection('users').doc(driverId));
+      }
+
+      tx.update(rideRef, {
+        'driverId': driverId.trim(),
+        'driverName': driverName.trim(),
+        'driverPhone': driverPhone.trim(),
+        'vehicleInfo': vehicleInfo.trim(),
+        if (finalFare > 0) 'finalFare': finalFare,
+        'status': WassalniStatus.accepted.code,
+      });
+
+      if (oldDriverSnap != null) {
+        final cnt =
+            (oldDriverSnap.data()?['activeWassalniCount'] as num?)?.toInt() ??
+                0;
+        tx.set(
+          _firestore.collection('users').doc(oldDriverId),
+          {'activeWassalniCount': (cnt - 1).clamp(0, 9999)},
+          SetOptions(merge: true),
+        );
+      }
+      if (newDriverSnap != null) {
+        final cnt =
+            (newDriverSnap.data()?['activeWassalniCount'] as num?)?.toInt() ??
+                0;
+        tx.set(
+          _firestore.collection('users').doc(driverId),
+          {'activeWassalniCount': cnt + 1},
+          SetOptions(merge: true),
+        );
+      }
+    });
+
+    if (driverId.isNotEmpty) {
+      _notifyUser(
+        userId: driverId,
+        title: 'رحلة «وصّلني» جديدة مُوجَّهة إليك 🚖',
+        body: 'تم تكليفك بالرحلة ($rideNumber) للعميل $customerName.',
+        kind: 'wassalni_assigned',
+      );
+    }
+    if (customerUid.isNotEmpty) {
+      _notifyUser(
+        userId: customerUid,
+        title: 'تم تأكيد سائق رحلتك 🚖',
+        body:
+            'السائق $driverName في طريقه إليك للرحلة ($rideNumber). احتفظ بكود الرحلة لتأكيد الوصول.',
+        kind: 'wassalni_assigned',
+      );
+    }
+  }
+
+  /// توثيق وصول السائق لنقطة الانطلاق
+  Future<void> markArrivedAtPickup(String rideId) async {
     await _ridesCol.doc(rideId).update({
-      'driverId': driverId.trim(),
-      'driverName': driverName.trim(),
-      'driverPhone': driverPhone.trim(),
-      'vehicleInfo': vehicleInfo.trim(),
-      if (finalFare > 0) 'finalFare': finalFare,
-      'status': WassalniStatus.accepted.code,
+      'arrivedAtPickup': true,
+      'arrivedAt': FieldValue.serverTimestamp(),
+      'status': WassalniStatus.arrived.code,
     });
   }
 
-  /// تحديث حالة الرحلة
+  /// تحديث حالة الرحلة (مع قفل الحالات النهائية)
   Future<void> updateStatus(String rideId, WassalniStatus status) async {
+    final snap = await _ridesCol.doc(rideId).get();
+    if (!snap.exists) return;
+    final data = snap.data()!;
+    if (data['financialLocked'] == true ||
+        WassalniStatusX.fromCode(data['status'] as String?).isTerminal) {
+      throw StateError('الرحلة مقفلة محاسبياً بعد الإغلاق');
+    }
     await _ridesCol.doc(rideId).update({
       'status': status.code,
-      if (status == WassalniStatus.completed)
+      if (status == WassalniStatus.completed) ...{
         'completedAt': FieldValue.serverTimestamp(),
+        'financialLocked': true,
+      },
     });
   }
 
-  /// إلغاء الرحلة
-  Future<void> cancelRide(String rideId) async {
-    await updateStatus(rideId, WassalniStatus.cancelled);
+  /// طلب إلغاء متأخر من العميل بعد تعيين/تحرك السائق
+  Future<void> requestLateCancel(String rideId,
+      {required String reason}) async {
+    final docRef = _ridesCol.doc(rideId);
+    final snap = await docRef.get();
+    if (!snap.exists) return;
+    final data = snap.data()!;
+    final rideNumber = (data['rideNumber'] as String?) ?? rideId;
+    final userName = (data['userName'] as String?) ?? 'عميل';
+    final driverId = (data['driverId'] as String?) ?? '';
+
+    await docRef.update({
+      'status': WassalniStatus.cancelRequested.code,
+      'cancellationReason': reason.trim(),
+    });
+
+    unawaited(RemotePushService.notifyAdmins('wassalni_rides'));
+    if (driverId.isNotEmpty) {
+      _notifyUser(
+        userId: driverId,
+        title: 'طلب إلغاء رحلة متأخر ⚠️',
+        body:
+            'طلب العميل $userName إلغاء الرحلة ($rideNumber). السبب: $reason',
+        kind: 'wassalni_cancel_request',
+      );
+    }
+  }
+
+  /// توثيق إلغاء الرحلة عند وصول السائق وحفظ رسوم المشوار للسائق
+  Future<void> markCancelledOnArrival({
+    required String rideId,
+    required String reason,
+    double arrivalCompensationFare = 10.0,
+  }) async {
+    final rideRef = _ridesCol.doc(rideId);
+    late String rideNumber;
+    late String customerUid;
+    late String customerName;
+    late String driverId;
+
+    await _firestore.runTransaction((tx) async {
+      final snap = await tx.get(rideRef);
+      if (!snap.exists) return;
+      final data = snap.data()!;
+      final status = WassalniStatusX.fromCode(data['status'] as String?);
+      if (status.isTerminal) return;
+
+      rideNumber = (data['rideNumber'] as String?) ?? rideId;
+      customerUid = (data['userId'] as String?) ?? '';
+      customerName = (data['userName'] as String?) ?? '';
+      driverId = (data['driverId'] as String?) ?? '';
+
+      DocumentSnapshot<Map<String, dynamic>>? driverSnap;
+      DocumentSnapshot<Map<String, dynamic>>? custSnap;
+      if (driverId.isNotEmpty) {
+        driverSnap = await tx.get(_firestore.collection('users').doc(driverId));
+      }
+      if (customerUid.isNotEmpty) {
+        custSnap =
+            await tx.get(_firestore.collection('users').doc(customerUid));
+      }
+
+      tx.update(rideRef, {
+        'status': WassalniStatus.cancelledOnArrival.code,
+        'cancellationReason': reason.trim(),
+        'finalFare': arrivalCompensationFare,
+        'financialLocked': true,
+      });
+
+      if (driverSnap != null) {
+        final cnt =
+            (driverSnap.data()?['activeWassalniCount'] as num?)?.toInt() ?? 0;
+        tx.set(
+          _firestore.collection('users').doc(driverId),
+          {'activeWassalniCount': (cnt - 1).clamp(0, 9999)},
+          SetOptions(merge: true),
+        );
+      }
+      if (custSnap != null) {
+        final lateCnt =
+            (custSnap.data()?['wassalniLateCancelCount'] as num?)?.toInt() ?? 0;
+        tx.set(
+          _firestore.collection('users').doc(customerUid),
+          {'wassalniLateCancelCount': lateCnt + 1},
+          SetOptions(merge: true),
+        );
+      }
+    });
+
+    final body =
+        'تم توثيق إلغاء رحلة ($rideNumber) للعميل ($customerName) عند وصول السائق. السبب: $reason';
+    unawaited(RemotePushService.notifyAdmins('wassalni_rides'));
+    if (customerUid.isNotEmpty) {
+      _notifyUser(
+        userId: customerUid,
+        title: 'توثيق إلغاء الرحلة عند الوصول ⚠️',
+        body: body,
+        kind: 'wassalni_cancelled_arrival',
+      );
+    }
+    if (driverId.isNotEmpty) {
+      _notifyUser(
+        userId: driverId,
+        title: 'تم حفظ تعويض الوصول للرحلة ($rideNumber)',
+        body: body,
+        kind: 'wassalni_cancelled_arrival',
+      );
+    }
+  }
+
+  /// إتمام الرحلة بمطابقة كود العميل السري (4 أرقام) وإرسال الإشعار الموحد للثلاثة
+  Future<bool> verifyAndCompleteRide({
+    required String rideId,
+    required String inputCode,
+    required String driverUid,
+  }) async {
+    final docRef = _ridesCol.doc(rideId);
+    bool verified = false;
+    String rideNumber = '';
+    String customerUid = '';
+    String customerName = '';
+    String assignedDriverId = '';
+
+    await _firestore.runTransaction((tx) async {
+      final snap = await tx.get(docRef);
+      if (!snap.exists) return;
+
+      final data = snap.data()!;
+      final status = WassalniStatusX.fromCode(data['status'] as String?);
+      if (status.isTerminal) return;
+
+      final attempts = (data['failedCodeAttempts'] as num?)?.toInt() ?? 0;
+      if (attempts >= maxCodeAttempts) {
+        throw StateError(
+          'تم إيقاف التحقق مؤقتاً لتجاوز الحد الأقصى لمحاولات الكود الخاطئة ($maxCodeAttempts).',
+        );
+      }
+
+      final realCode = (data['claimCode'] as String?) ?? '';
+      if (realCode.trim() != inputCode.trim()) {
+        tx.update(docRef, {'failedCodeAttempts': attempts + 1});
+        verified = false;
+        return;
+      }
+
+      rideNumber = (data['rideNumber'] as String?) ?? rideId;
+      customerUid = (data['userId'] as String?) ?? '';
+      customerName = (data['userName'] as String?) ?? '';
+      assignedDriverId = (data['driverId'] as String?) ?? '';
+
+      DocumentSnapshot<Map<String, dynamic>>? driverSnap;
+      if (assignedDriverId.isNotEmpty) {
+        driverSnap =
+            await tx.get(_firestore.collection('users').doc(assignedDriverId));
+      }
+
+      tx.update(docRef, {
+        'status': WassalniStatus.completed.code,
+        'completedAt': FieldValue.serverTimestamp(),
+        'completedBy': driverUid,
+        'financialLocked': true,
+      });
+
+      if (driverSnap != null) {
+        final cnt =
+            (driverSnap.data()?['activeWassalniCount'] as num?)?.toInt() ?? 0;
+        tx.set(
+          _firestore.collection('users').doc(assignedDriverId),
+          {'activeWassalniCount': (cnt - 1).clamp(0, 9999)},
+          SetOptions(merge: true),
+        );
+      }
+
+      verified = true;
+    });
+
+    if (!verified) return false;
+
+    final completionMsg =
+        'تم إتمام رحلة وصّلني ($rideNumber) للعميل ($customerName)';
+    if (customerUid.isNotEmpty) {
+      _notifyUser(
+        userId: customerUid,
+        title: 'تم الوصول بالسلامة ✅',
+        body: completionMsg,
+        kind: 'wassalni_completed',
+      );
+    }
+    final targetDriver =
+        assignedDriverId.isNotEmpty ? assignedDriverId : driverUid;
+    if (targetDriver.isNotEmpty) {
+      _notifyUser(
+        userId: targetDriver,
+        title: 'تم تأكيد إتمام الرحلة ✅',
+        body: completionMsg,
+        kind: 'wassalni_completed',
+      );
+    }
+    unawaited(_notifyAdminsRideCompleted(rideNumber, completionMsg));
+    return true;
+  }
+
+  void _notifyUser({
+    required String userId,
+    required String title,
+    required String body,
+    required String kind,
+  }) {
+    try {
+      unawaited(
+        NotificationInboxService.instance.push(
+          userId: userId,
+          title: title,
+          body: body,
+          route: '/wassalni',
+          kind: kind,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _notifyAdminsRideCompleted(
+      String rideNumber, String completionMsg) async {
+    try {
+      final adminsSnap = await _firestore
+          .collection('users')
+          .where('role', whereIn: ['admin', 'assistant_admin', 'commercial_admin'])
+          .get();
+      for (final doc in adminsSnap.docs) {
+        _notifyUser(
+          userId: doc.id,
+          title: 'إتمام رحلة وصّلني ✅',
+          body: completionMsg,
+          kind: 'wassalni_completed',
+        );
+      }
+      unawaited(RemotePushService.notifyAdmins('wassalni_rides'));
+    } catch (_) {}
+  }
+
+  /// إلغاء الرحلة قبل تحرك السائق
+  Future<void> cancelRide(String rideId, {String reason = ''}) async {
+    final rideRef = _ridesCol.doc(rideId);
+    await _firestore.runTransaction((tx) async {
+      final snap = await tx.get(rideRef);
+      if (!snap.exists) return;
+      final data = snap.data()!;
+      final status = WassalniStatusX.fromCode(data['status'] as String?);
+      if (status.isTerminal) return;
+
+      final driverId = (data['driverId'] as String?) ?? '';
+      DocumentSnapshot<Map<String, dynamic>>? driverSnap;
+      if (driverId.isNotEmpty) {
+        driverSnap = await tx.get(_firestore.collection('users').doc(driverId));
+      }
+      tx.update(rideRef, {
+        'status': WassalniStatus.cancelled.code,
+        if (reason.trim().isNotEmpty) 'cancellationReason': reason.trim(),
+      });
+      if (driverSnap != null) {
+        final cnt =
+            (driverSnap.data()?['activeWassalniCount'] as num?)?.toInt() ?? 0;
+        tx.set(
+          _firestore.collection('users').doc(driverId),
+          {'activeWassalniCount': (cnt - 1).clamp(0, 9999)},
+          SetOptions(merge: true),
+        );
+      }
+    });
   }
 
   /// حذف رحلة (للإدارة)
@@ -118,9 +524,9 @@ class WassalniService {
     });
   }
 
-  /// متابعة كل رحلات «وصّلني» للوحة الإدارة والسائقين (بحد أقصى 60 رحلة)
+  /// متابعة كل الرحلات في لوحة التحكم للإدارة
   Stream<List<WassalniRide>> watchAllRides() {
-    return _ridesCol.limit(60).snapshots().map((snap) {
+    return _ridesCol.limit(80).snapshots().map((snap) {
       final list = snap.docs
           .map((d) => WassalniRide.fromJson(d.data(), d.id))
           .toList();

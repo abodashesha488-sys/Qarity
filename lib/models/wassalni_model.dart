@@ -33,6 +33,8 @@ enum WassalniStatus {
   accepted, // تم تعيين السائق وفي طريقه إليك
   arrived, // السائق وصل نقطة الانطلاق
   onTrip, // الرحلة جارية الآن
+  cancelRequested, // طلب إلغاء بعد تحرك السائق
+  cancelledOnArrival, // ملغي عند وصول السائق (يحتسب مشوار التوصيل)
   completed, // تم الوصول بالسلامة
   cancelled; // ملغي
 
@@ -50,6 +52,10 @@ extension WassalniStatusX on WassalniStatus {
         return 'arrived';
       case WassalniStatus.onTrip:
         return 'on_trip';
+      case WassalniStatus.cancelRequested:
+        return 'cancel_requested';
+      case WassalniStatus.cancelledOnArrival:
+        return 'cancelled_on_arrival';
       case WassalniStatus.completed:
         return 'completed';
       case WassalniStatus.cancelled:
@@ -67,12 +73,21 @@ extension WassalniStatusX on WassalniStatus {
         return 'السائق عند نقطة الانطلاق 📍';
       case WassalniStatus.onTrip:
         return 'الرحلة جارية 🛣️';
+      case WassalniStatus.cancelRequested:
+        return 'طلب إلغاء بعد التحرك ⏳';
+      case WassalniStatus.cancelledOnArrival:
+        return 'ملغي عند الوصول ⚠️';
       case WassalniStatus.completed:
         return 'تم الوصول بالسلامة 🎉';
       case WassalniStatus.cancelled:
         return 'ملغي ❌';
     }
   }
+
+  bool get isTerminal =>
+      this == WassalniStatus.completed ||
+      this == WassalniStatus.cancelled ||
+      this == WassalniStatus.cancelledOnArrival;
 
   static WassalniStatus fromCode(String? code) {
     switch (code) {
@@ -82,6 +97,10 @@ extension WassalniStatusX on WassalniStatus {
         return WassalniStatus.arrived;
       case 'on_trip':
         return WassalniStatus.onTrip;
+      case 'cancel_requested':
+        return WassalniStatus.cancelRequested;
+      case 'cancelled_on_arrival':
+        return WassalniStatus.cancelledOnArrival;
       case 'completed':
         return WassalniStatus.completed;
       case 'cancelled':
@@ -104,15 +123,22 @@ class WassalniRide {
     required this.pickupLocation,
     required this.dropoffLocation,
     this.isRoundTrip = false,
+    this.tripPurpose = 'مشوار عادي / شخصي',
     this.scheduledTimeText = 'الآن فوراً',
     this.passengersCount = 1,
     this.estimatedFare = 0.0,
     this.finalFare = 0.0,
+    this.claimCode = '',
     this.driverId = '',
     this.driverName = '',
     this.driverPhone = '',
     this.vehicleInfo = '',
     this.notes = '',
+    this.arrivedAtPickup = false,
+    this.arrivedAt,
+    this.cancellationReason = '',
+    this.failedCodeAttempts = 0,
+    this.financialLocked = false,
     this.status = WassalniStatus.searching,
     required this.createdAt,
     this.completedAt,
@@ -127,20 +153,28 @@ class WassalniRide {
   final String pickupLocation;
   final String dropoffLocation;
   final bool isRoundTrip;
+  final String tripPurpose; // مناسبة أو غرض الرحلة
   final String scheduledTimeText;
   final int passengersCount;
   final double estimatedFare;
   final double finalFare;
+  final String claimCode; // كود تأكيد الرحلة السري 4 أرقام
   final String driverId;
   final String driverName;
   final String driverPhone;
   final String vehicleInfo;
   final String notes;
+  final bool arrivedAtPickup;
+  final DateTime? arrivedAt;
+  final String cancellationReason;
+  final int failedCodeAttempts;
+  final bool financialLocked;
   final WassalniStatus status;
   final DateTime createdAt;
   final DateTime? completedAt;
 
   double get effectiveFare => finalFare > 0 ? finalFare : estimatedFare;
+  String get tripTypeLabel => isRoundTrip ? 'ذهاب وعودة' : 'ذهاب فقط';
 
   factory WassalniRide.fromJson(Map<String, dynamic> json, String docId) {
     return WassalniRide(
@@ -153,16 +187,25 @@ class WassalniRide {
       pickupLocation: (json['pickupLocation'] as String?) ?? '',
       dropoffLocation: (json['dropoffLocation'] as String?) ?? '',
       isRoundTrip: (json['isRoundTrip'] as bool?) ?? false,
+      tripPurpose:
+          (json['tripPurpose'] as String?) ?? 'مشوار عادي / شخصي',
       scheduledTimeText:
           (json['scheduledTimeText'] as String?) ?? 'الآن فوراً',
-      passengersCount: ((json['passengersCount'] as num?)?.toInt() ?? 1).clamp(1, 8),
+      passengersCount:
+          ((json['passengersCount'] as num?)?.toInt() ?? 1).clamp(1, 8),
       estimatedFare: (json['estimatedFare'] as num?)?.toDouble() ?? 0.0,
       finalFare: (json['finalFare'] as num?)?.toDouble() ?? 0.0,
+      claimCode: (json['claimCode'] as String?) ?? '',
       driverId: (json['driverId'] as String?) ?? '',
       driverName: (json['driverName'] as String?) ?? '',
       driverPhone: (json['driverPhone'] as String?) ?? '',
       vehicleInfo: (json['vehicleInfo'] as String?) ?? '',
       notes: (json['notes'] as String?) ?? '',
+      arrivedAtPickup: (json['arrivedAtPickup'] as bool?) ?? false,
+      arrivedAt: json['arrivedAt'] != null ? tsOrNow(json['arrivedAt']) : null,
+      cancellationReason: (json['cancellationReason'] as String?) ?? '',
+      failedCodeAttempts: (json['failedCodeAttempts'] as num?)?.toInt() ?? 0,
+      financialLocked: (json['financialLocked'] as bool?) ?? false,
       status: WassalniStatus.fromCode(json['status'] as String?),
       createdAt: tsOrNow(json['createdAt']),
       completedAt:
@@ -180,15 +223,22 @@ class WassalniRide {
       'pickupLocation': pickupLocation,
       'dropoffLocation': dropoffLocation,
       'isRoundTrip': isRoundTrip,
+      'tripPurpose': tripPurpose,
       'scheduledTimeText': scheduledTimeText,
       'passengersCount': passengersCount,
       'estimatedFare': estimatedFare,
       'finalFare': finalFare,
+      'claimCode': claimCode,
       'driverId': driverId,
       'driverName': driverName,
       'driverPhone': driverPhone,
       'vehicleInfo': vehicleInfo,
       'notes': notes,
+      'arrivedAtPickup': arrivedAtPickup,
+      if (arrivedAt != null) 'arrivedAt': Timestamp.fromDate(arrivedAt!),
+      'cancellationReason': cancellationReason,
+      'failedCodeAttempts': failedCodeAttempts,
+      'financialLocked': financialLocked,
       'status': status.code,
       'createdAt': Timestamp.fromDate(createdAt),
       if (completedAt != null) 'completedAt': Timestamp.fromDate(completedAt!),

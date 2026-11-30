@@ -3543,6 +3543,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                   'الكل',
                   'بانتظار سائق',
                   'جارية',
+                  'طلب إلغاء',
                   'مكتملة',
                   'ملغاة',
                 ])
@@ -3581,13 +3582,19 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                         r.status == WassalniStatus.arrived ||
                         r.status == WassalniStatus.onTrip)
                     .toList();
+              } else if (_wassalniFilter == 'طلب إلغاء') {
+                rides = rides
+                    .where((r) => r.status == WassalniStatus.cancelRequested)
+                    .toList();
               } else if (_wassalniFilter == 'مكتملة') {
                 rides = rides
                     .where((r) => r.status == WassalniStatus.completed)
                     .toList();
               } else if (_wassalniFilter == 'ملغاة') {
                 rides = rides
-                    .where((r) => r.status == WassalniStatus.cancelled)
+                    .where((r) =>
+                        r.status == WassalniStatus.cancelled ||
+                        r.status == WassalniStatus.cancelledOnArrival)
                     .toList();
               }
 
@@ -3603,11 +3610,15 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final r = rides[index];
-                  final color = r.status == WassalniStatus.cancelled
+                  final isCancelled = r.status == WassalniStatus.cancelled ||
+                      r.status == WassalniStatus.cancelledOnArrival;
+                  final color = isCancelled
                       ? Colors.red
-                      : r.status == WassalniStatus.completed
-                          ? const Color(0xFF16A34A)
-                          : const Color(0xFF7C3AED);
+                      : r.status == WassalniStatus.cancelRequested
+                          ? Colors.orange
+                          : r.status == WassalniStatus.completed
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFF7C3AED);
 
                   return Card(
                     elevation: 0,
@@ -3638,6 +3649,10 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                                   ),
                                 ),
                               ),
+                              if (r.financialLocked) ...[
+                                const SizedBox(width: 6),
+                                const Text('🔒', style: TextStyle(fontSize: 12)),
+                              ],
                               const Spacer(),
                               Text(
                                 r.rideNumber,
@@ -3650,10 +3665,21 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${r.vehicleType.labelArabic} · ${r.pickupLocation} ← ${r.dropoffLocation}',
+                            '${r.vehicleType.labelArabic} · ${r.tripTypeLabel} · ${r.pickupLocation} ← ${r.dropoffLocation}',
                             style: const TextStyle(
                                 fontWeight: FontWeight.w900, fontSize: 13.5),
                           ),
+                          if (r.tripPurpose.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              'المناسبة/الغرض: ${r.tripPurpose}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF7C3AED),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 4),
                           Text(
                             'العميل: ${r.userName} (${r.userPhone}) · الركاب: ${r.passengersCount} · الموعد: ${r.scheduledTimeText}',
@@ -3673,13 +3699,23 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                               ),
                             ),
                           ],
+                          if (r.cancellationReason.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'سبب الإلغاء: ${r.cancellationReason}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: Colors.red,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 10),
                           Wrap(
                             spacing: 8,
                             runSpacing: 8,
                             children: [
-                              if (r.status != WassalniStatus.completed &&
-                                  r.status != WassalniStatus.cancelled)
+                              if (!r.status.isTerminal && !r.financialLocked)
                                 FilledButton.icon(
                                   onPressed: () =>
                                       _openAssignWassalniDriverDialog(r),
@@ -3691,6 +3727,13 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                                       size: 16),
                                   label: const Text('تعيين سائق وأجرة'),
                                 ),
+                              if (r.status == WassalniStatus.accepted &&
+                                  !r.arrivedAtPickup)
+                                OutlinedButton(
+                                  onPressed: () =>
+                                      _wassalniService.markArrivedAtPickup(r.id),
+                                  child: const Text('وصل للعميل 📍'),
+                                ),
                               if (r.status == WassalniStatus.accepted ||
                                   r.status == WassalniStatus.arrived)
                                 OutlinedButton(
@@ -3700,21 +3743,37 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                                   child: const Text('بدء الرحلة 🛣️'),
                                 ),
                               if (r.status == WassalniStatus.onTrip ||
+                                  r.status == WassalniStatus.arrived ||
                                   r.status == WassalniStatus.accepted)
-                                OutlinedButton(
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF16A34A),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
                                   onPressed: () =>
-                                      _wassalniService.updateStatus(
-                                          r.id, WassalniStatus.completed),
-                                  child: const Text('إتمام الوصول ✅'),
+                                      _openVerifyWassalniRideDialog(r),
+                                  icon: const Icon(Icons.vpn_key_rounded,
+                                      size: 15),
+                                  label: const Text('تأكيد الوصول بالكود 🔑'),
                                 ),
-                              if (r.status != WassalniStatus.completed &&
-                                  r.status != WassalniStatus.cancelled)
+                              if (r.status == WassalniStatus.accepted ||
+                                  r.status == WassalniStatus.arrived ||
+                                  r.status == WassalniStatus.onTrip ||
+                                  r.status == WassalniStatus.cancelRequested)
+                                OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.orange.shade800),
+                                  onPressed: () =>
+                                      _openCancelOnArrivalWassalniDialog(r),
+                                  child: const Text('إلغاء عند الوصول ⚠️'),
+                                ),
+                              if (r.status == WassalniStatus.searching)
                                 OutlinedButton(
                                   style: OutlinedButton.styleFrom(
                                       foregroundColor: Colors.red),
                                   onPressed: () =>
-                                      _wassalniService.updateStatus(
-                                          r.id, WassalniStatus.cancelled),
+                                      _wassalniService.cancelRide(r.id,
+                                          reason: 'إلغاء من الإدارة'),
                                   child: const Text('إلغاء'),
                                 ),
                               IconButton(
@@ -3751,60 +3810,265 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
       text: ride.effectiveFare > 0 ? ride.effectiveFare.toStringAsFixed(0) : '',
     );
 
-    final confirmed = await showDialog<bool>(
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('تعيين سائق للرحلة ${ride.rideNumber}'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'اسم السائق *'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'هاتف السائق *'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: infoCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'بيانات المركبة (اختياري)'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: fareCtrl,
-                keyboardType: TextInputType.number,
-                decoration:
-                    const InputDecoration(labelText: 'الأجرة المتفق عليها (ج.م)'),
-              ),
-            ],
+        title: Text('توجيه رحلة ${ride.rideNumber} لسائق',
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 15)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: fareCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'الأجرة المتفق عليها (ج.م)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: infoCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'بيانات المركبة (اختياري)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'اختيار سريع من السائقين المسجلين:',
+                  style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                StreamBuilder<List<EshteriliAgentOption>>(
+                  stream: _wassalniService.watchAvailableDrivers(),
+                  builder: (context, snap) {
+                    final drivers = snap.data ?? [];
+                    if (drivers.isEmpty) {
+                      return const Text(
+                        'لا يوجد سائقون مسجلون حالياً — أدخل البيانات يدوياً بالأسفل.',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11),
+                      );
+                    }
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: drivers.map((d) {
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            Icons.local_taxi_rounded,
+                            color: d.isAvailable
+                                ? const Color(0xFF16A34A)
+                                : Colors.orange,
+                          ),
+                          title: Text(d.name,
+                              style: const TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontWeight: FontWeight.bold)),
+                          subtitle: Text(
+                            '${d.isAvailable ? 'متفرغ ✅' : 'مشغول'} · رحلات نشطة: ${d.activeOrdersCount}',
+                            style: const TextStyle(
+                                fontFamily: 'Cairo', fontSize: 11),
+                          ),
+                          trailing: FilledButton(
+                            onPressed: () async {
+                              await _wassalniService.assignDriver(
+                                rideId: ride.id,
+                                driverId: d.uid,
+                                driverName: d.name,
+                                driverPhone: d.phone,
+                                vehicleInfo: infoCtrl.text.trim(),
+                                finalFare:
+                                    double.tryParse(fareCtrl.text.trim()) ??
+                                        0.0,
+                              );
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                            child: const Text('تعيين'),
+                          ),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
+                const Divider(height: 20),
+                const Text(
+                  'أو تعيين سائق يدوياً:',
+                  style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'اسم السائق *'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration:
+                      const InputDecoration(labelText: 'هاتف السائق *'),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('حفظ وتعيين'),
+            onPressed: () async {
+              if (nameCtrl.text.trim().isEmpty) return;
+              await _wassalniService.assignDriver(
+                rideId: ride.id,
+                driverName: nameCtrl.text.trim(),
+                driverPhone: phoneCtrl.text.trim(),
+                vehicleInfo: infoCtrl.text.trim(),
+                finalFare: double.tryParse(fareCtrl.text.trim()) ?? 0.0,
+              );
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('حفظ التعيين اليدوي'),
           ),
         ],
       ),
     );
+  }
 
-    if (confirmed == true && nameCtrl.text.trim().isNotEmpty) {
-      await _wassalniService.assignDriver(
+  Future<void> _openVerifyWassalniRideDialog(WassalniRide ride) async {
+    final codeCtrl = TextEditingController();
+    String? errorText;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dlgCtx) => StatefulBuilder(
+        builder: (context, setDlgState) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text('تأكيد إتمام الرحلة بالكود 🔑',
+              style:
+                  TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'اطلب من العميل إظهار كود الوصول السري المكون من 4 أرقام:',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: codeCtrl,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 8),
+                decoration: InputDecoration(
+                  errorText: errorText,
+                  counterText: '',
+                  hintText: '••••',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('إلغاء')),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF16A34A)),
+              onPressed: () async {
+                final ok = await _wassalniService.verifyAndCompleteRide(
+                  rideId: ride.id,
+                  inputCode: codeCtrl.text.trim(),
+                  driverUid:
+                      FirebaseAuth.instance.currentUser?.uid ?? 'driver',
+                );
+                if (ok && context.mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content: Text('تم تأكيد إتمام الرحلة بنجاح! ✅')),
+                  );
+                } else {
+                  setDlgState(() => errorText = 'كود الوصول غير صحيح!');
+                }
+              },
+              child: const Text('تأكيد الوصول',
+                  style: TextStyle(fontFamily: 'Cairo')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCancelOnArrivalWassalniDialog(WassalniRide ride) async {
+    final reasonCtrl = TextEditingController(
+      text: ride.cancellationReason.isNotEmpty
+          ? ride.cancellationReason
+          : 'العميل ألغى الرحلة عند وصول السائق',
+    );
+    final compCtrl = TextEditingController(
+      text: ride.effectiveFare > 0 ? ride.effectiveFare.toStringAsFixed(0) : '10',
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('توثيق إلغاء عند الوصول ⚠️',
+            style: TextStyle(fontFamily: 'Cairo')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(
+                labelText: 'سبب الإلغاء عند الوصول *',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: compCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'تعويض مشوار السائق المحفوظ (ج.م)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('تراجع')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('توثيق وحفظ التعويض'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _wassalniService.markCancelledOnArrival(
         rideId: ride.id,
-        driverName: nameCtrl.text.trim(),
-        driverPhone: phoneCtrl.text.trim(),
-        vehicleInfo: infoCtrl.text.trim(),
-        finalFare: double.tryParse(fareCtrl.text.trim()) ?? 0.0,
+        reason: reasonCtrl.text.trim(),
+        arrivalCompensationFare: double.tryParse(compCtrl.text.trim()) ?? 10.0,
       );
     }
   }

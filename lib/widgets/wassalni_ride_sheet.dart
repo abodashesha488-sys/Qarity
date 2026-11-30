@@ -53,6 +53,9 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
   bool _isRoundTrip = false;
   bool _isImmediate = true;
   int _passengersCount = 1;
+  String _tripPurpose = WassalniService.tripPurposeOptions.first;
+  DateTime? _scheduledDate;
+  TimeOfDay? _scheduledTime;
 
   final TextEditingController _pickupCtrl = TextEditingController();
   final TextEditingController _dropoffCtrl = TextEditingController();
@@ -60,23 +63,6 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _notesCtrl = TextEditingController();
-
-  static const List<String> _quickPickups = [
-    'وسط القرية (أبوديشيشة)',
-    'المسجد الكبير',
-    'كوبري القرية',
-    'المركز الطبي الخيري',
-    'أول البلد',
-  ];
-
-  static const List<String> _quickDropoffs = [
-    'بلقاس',
-    'المعصرة',
-    'الستاموني',
-    'مستشفى بلقاس',
-    'المنصورة',
-    'محطة القطار',
-  ];
 
   @override
   void initState() {
@@ -152,11 +138,13 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
       return;
     }
 
-    final scheduleText = _isImmediate
-        ? 'الآن فوراً'
-        : (_scheduleCtrl.text.trim().isEmpty
-            ? 'موعد يحدده العميل'
-            : _scheduleCtrl.text.trim());
+    if (!_isImmediate && _scheduleCtrl.text.trim().isEmpty) {
+      _showMsg('يرجى تحديد تاريخ وساعة الرحلة المطلوبة', isError: true);
+      return;
+    }
+
+    final scheduleText =
+        _isImmediate ? 'الآن فوراً' : _scheduleCtrl.text.trim();
 
     setState(() => _isSubmitting = true);
     try {
@@ -168,6 +156,7 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
         pickupLocation: pickup,
         dropoffLocation: dropoff,
         isRoundTrip: _isRoundTrip,
+        tripPurpose: _tripPurpose,
         scheduledTimeText: scheduleText,
         passengersCount: _passengersCount,
         notes: _notesCtrl.text.trim(),
@@ -181,9 +170,13 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
         _notesCtrl.clear();
         setState(() {
           _isSubmitting = false;
+          _scheduledDate = null;
+          _scheduledTime = null;
+          _isImmediate = true;
           _currentView = 2;
         });
-        _showMsg('تم إرسال طلب رحلتك بنجاح! جاري تخصيص أقرب سائق 🚖');
+        _showMsg(
+            'تم إرسال طلب رحلتك بنجاح! كود الأمان السري ظاهر في تفاصيل الرحلة 🚖');
       }
     } catch (e) {
       if (mounted) {
@@ -199,6 +192,10 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
       _pickupCtrl.text = ride.pickupLocation;
       _dropoffCtrl.text = ride.dropoffLocation;
       _isRoundTrip = ride.isRoundTrip;
+      _tripPurpose =
+          WassalniService.tripPurposeOptions.contains(ride.tripPurpose)
+              ? ride.tripPurpose
+              : WassalniService.tripPurposeOptions.first;
       _passengersCount = ride.passengersCount;
       _notesCtrl.text = ride.notes;
       if (ride.userName.isNotEmpty) _nameCtrl.text = ride.userName;
@@ -206,6 +203,62 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
       _currentView = 1;
     });
     _showMsg('تم تعبئة بيانات الرحلة السابقة — راجعها واضغط تأكيد 🔄');
+  }
+
+  String _formatScheduleText(DateTime date, TimeOfDay time) {
+    const weekdays = [
+      'الإثنين',
+      'الثلاثاء',
+      'الأربعاء',
+      'الخميس',
+      'الجمعة',
+      'السبت',
+      'الأحد',
+    ];
+    final dayName = weekdays[(date.weekday - 1).clamp(0, 6)];
+    final dateStr =
+        '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
+    final hour12 = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
+    final minuteStr = time.minute.toString().padLeft(2, '0');
+    final period = time.period == DayPeriod.am ? 'صباحاً' : 'مساءً';
+    return '$dayName $dateStr · ${hour12.toString().padLeft(2, '0')}:$minuteStr $period';
+  }
+
+  Future<void> _pickScheduleDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _scheduledDate ?? now,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 60)),
+      helpText: 'اختر تاريخ الرحلة',
+      confirmText: 'تأكيد',
+      cancelText: 'إلغاء',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _scheduledDate = picked;
+      _scheduledTime ??= TimeOfDay(hour: (now.hour + 1) % 24, minute: 0);
+      _scheduleCtrl.text = _formatScheduleText(_scheduledDate!, _scheduledTime!);
+    });
+  }
+
+  Future<void> _pickScheduleTime() async {
+    final now = DateTime.now();
+    final picked = await showTimePicker(
+      context: context,
+      initialTime:
+          _scheduledTime ?? TimeOfDay(hour: (now.hour + 1) % 24, minute: 0),
+      helpText: 'اختر ساعة التحرك',
+      confirmText: 'تأكيد',
+      cancelText: 'إلغاء',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _scheduledDate ??= now;
+      _scheduledTime = picked;
+      _scheduleCtrl.text = _formatScheduleText(_scheduledDate!, _scheduledTime!);
+    });
   }
 
   @override
@@ -379,7 +432,8 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: _kWassalniAccent.withValues(alpha: 0.14),
+                                  color:
+                                      _kWassalniAccent.withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(
@@ -432,7 +486,8 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                                         label: 'سيارة خاصة للمشاوير الطويلة'),
                                     _FeatureChip(
                                         icon: Icons.verified_user_rounded,
-                                        label: 'سائقون موثوقون من أبناء القرية'),
+                                        label:
+                                            'سائقون موثوقون من أبناء القرية'),
                                     _FeatureChip(
                                         icon: Icons.schedule_rounded,
                                         label: 'حجز فوري أو لموعد مسبق'),
@@ -518,7 +573,8 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                     onPressed: () => setState(() => _currentView = 2),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _kWassalniAccent,
-                      side: const BorderSide(color: _kWassalniAccent, width: 1.4),
+                      side:
+                          const BorderSide(color: _kWassalniAccent, width: 1.4),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
@@ -642,7 +698,8 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                       child: Padding(
                         padding: EdgeInsetsDirectional.only(
                             end: vt == WassalniVehicleType.tuktuk ? 6 : 0,
-                            start: vt == WassalniVehicleType.privateCar ? 6 : 0),
+                            start:
+                                vt == WassalniVehicleType.privateCar ? 6 : 0),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
                           onTap: () => setState(() => _vehicleType = vt),
@@ -705,63 +762,162 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
 
                 const SizedBox(height: 16),
 
-                // نقطة الانطلاق + اقتراحات سريعة
+                // نقطة الانطلاق (بدون أماكن استرشادية)
                 TextField(
                   controller: _pickupCtrl,
                   decoration: InputDecoration(
                     labelText: 'من أين تتحرك؟ (نقطة الانطلاق) *',
-                    hintText: 'مثال: أمام المسجد الكبير / شارع داير الناحية',
+                    hintText: 'اكتب نقطة الانطلاق بالتفصيل',
                     prefixIcon: const Icon(Icons.my_location_rounded,
                         color: Color(0xFF16A34A)),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: _quickPickups
-                      .map((loc) => ActionChip(
-                            label: Text(loc, style: const TextStyle(fontSize: 10.5)),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () =>
-                                setState(() => _pickupCtrl.text = loc),
-                          ))
-                      .toList(),
-                ),
 
                 const SizedBox(height: 12),
 
-                // الوجهة + اقتراحات سريعة
+                // الوجهة (بدون أماكن استرشادية)
                 TextField(
                   controller: _dropoffCtrl,
                   decoration: InputDecoration(
                     labelText: 'إلى أين تتجه؟ (الوجهة المطلوبة) *',
-                    hintText: 'مثال: موقف بلقاس / مستشفى بلقاس / المنصورة',
+                    hintText: 'اكتب الوجهة المطلوبة بالتفصيل',
                     prefixIcon: const Icon(Icons.location_on_rounded,
                         color: _kWassalniAccent),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
+
+                const SizedBox(height: 14),
+
+                // نوع الرحلة: ذهاب فقط / ذهاب وعودة
+                const Text(
+                  'نوع الرحلة *',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                ),
                 const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: _quickDropoffs
-                      .map((loc) => ActionChip(
-                            label: Text(loc, style: const TextStyle(fontSize: 10.5)),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () =>
-                                setState(() => _dropoffCtrl.text = loc),
-                          ))
-                      .toList(),
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => setState(() => _isRoundTrip = false),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 10, horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: !_isRoundTrip
+                                ? _kWassalniAccent.withValues(alpha: 0.12)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: !_isRoundTrip
+                                  ? _kWassalniAccent
+                                  : Colors.grey.withValues(alpha: 0.35),
+                              width: !_isRoundTrip ? 1.6 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.arrow_back_rounded,
+                                  size: 16,
+                                  color: !_isRoundTrip
+                                      ? _kWassalniAccent
+                                      : Colors.grey),
+                              const SizedBox(width: 6),
+                              Text(
+                                'ذهاب فقط',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                  color: !_isRoundTrip
+                                      ? _kWassalniAccent
+                                      : theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => setState(() => _isRoundTrip = true),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 10, horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: _isRoundTrip
+                                ? _kWassalniAccent.withValues(alpha: 0.12)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _isRoundTrip
+                                  ? _kWassalniAccent
+                                  : Colors.grey.withValues(alpha: 0.35),
+                              width: _isRoundTrip ? 1.6 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.sync_rounded,
+                                  size: 16,
+                                  color: _isRoundTrip
+                                      ? _kWassalniAccent
+                                      : Colors.grey),
+                              const SizedBox(width: 6),
+                              Text(
+                                'ذهاب وعودة',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                  color: _isRoundTrip
+                                      ? _kWassalniAccent
+                                      : theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
 
                 const SizedBox(height: 14),
 
-                // خيارات التوقيت والاتجاه
+                // مناسبة / غرض الرحلة
+                DropdownButtonFormField<String>(
+                  initialValue: _tripPurpose,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'مناسبة / غرض الرحلة *',
+                    prefixIcon: const Icon(Icons.event_note_rounded,
+                        color: _kWassalniAccent),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  items: WassalniService.tripPurposeOptions
+                      .map((opt) => DropdownMenuItem<String>(
+                            value: opt,
+                            child: Text(opt,
+                                style: const TextStyle(fontSize: 13)),
+                          ))
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) setState(() => _tripPurpose = val);
+                  },
+                ),
+
+                const SizedBox(height: 14),
+
+                // خيارات التوقيت (الآن أو موعد مسبق بدقة الساعة والتاريخ)
                 Row(
                   children: [
                     Expanded(
@@ -776,67 +932,116 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                       child: ChoiceChip(
                         label: const Text('موعد مسبق 🕒'),
                         selected: !_isImmediate,
-                        onSelected: (v) => setState(() => _isImmediate = false),
+                        onSelected: (v) {
+                          final now = DateTime.now();
+                          setState(() {
+                            _isImmediate = false;
+                            _scheduledDate ??= now;
+                            _scheduledTime ??=
+                                TimeOfDay(hour: (now.hour + 1) % 24, minute: 0);
+                            _scheduleCtrl.text = _formatScheduleText(
+                                _scheduledDate!, _scheduledTime!);
+                          });
+                        },
                       ),
                     ),
                   ],
                 ),
                 if (!_isImmediate) ...[
                   const SizedBox(height: 10),
-                  TextField(
-                    controller: _scheduleCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'الموعد المطلوب (اليوم والساعة)',
-                      hintText: 'مثال: غداً الساعة 7:30 صباحاً',
-                      prefixIcon: const Icon(Icons.schedule_rounded),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _kWassalniAccent.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: _kWassalniAccent.withValues(alpha: 0.25)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _pickScheduleDate,
+                                icon: const Icon(Icons.calendar_month_rounded,
+                                    size: 18, color: _kWassalniAccent),
+                                label: Text(
+                                  _scheduledDate == null
+                                      ? 'اختر التاريخ'
+                                      : '${_scheduledDate!.year}/${_scheduledDate!.month.toString().padLeft(2, '0')}/${_scheduledDate!.day.toString().padLeft(2, '0')}',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _pickScheduleTime,
+                                icon: const Icon(Icons.access_time_rounded,
+                                    size: 18, color: _kWassalniAccent),
+                                label: Text(
+                                  _scheduledTime == null
+                                      ? 'اختر الساعة'
+                                      : '${(_scheduledTime!.hourOfPeriod == 0 ? 12 : _scheduledTime!.hourOfPeriod).toString().padLeft(2, '0')}:${_scheduledTime!.minute.toString().padLeft(2, '0')} ${_scheduledTime!.period == DayPeriod.am ? 'ص' : 'م'}',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_scheduleCtrl.text.trim().isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'الموعد المحدد: ${_scheduleCtrl.text}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: _kWassalniAccent,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],
 
                 const SizedBox(height: 10),
 
-                // ذهاب وعودة + عدد الركاب
+                // عدد الركاب
                 Row(
                   children: [
-                    Expanded(
-                      child: SwitchListTile.adaptive(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('ذهاب وعودة',
-                            style: TextStyle(
-                                fontSize: 12.5, fontWeight: FontWeight.w700)),
-                        value: _isRoundTrip,
-                        onChanged: (v) => setState(() => _isRoundTrip = v),
-                      ),
+                    const Icon(Icons.groups_rounded,
+                        size: 18, color: _kWassalniAccent),
+                    const SizedBox(width: 6),
+                    const Text('عدد الركاب:',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w800)),
+                    const Spacer(),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _passengersCount > 1
+                          ? () => setState(() => _passengersCount--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline_rounded,
+                          size: 20),
                     ),
-                    const SizedBox(width: 8),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('الركاب:',
-                            style: TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w700)),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _passengersCount > 1
-                              ? () => setState(() => _passengersCount--)
-                              : null,
-                          icon: const Icon(Icons.remove_circle_outline_rounded,
-                              size: 20),
-                        ),
-                        Text('$_passengersCount',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w900, fontSize: 14)),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _passengersCount < 6
-                              ? () => setState(() => _passengersCount++)
-                              : null,
-                          icon: const Icon(Icons.add_circle_outline_rounded,
-                              size: 20),
-                        ),
-                      ],
+                    Text('$_passengersCount',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w900, fontSize: 14)),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _passengersCount < 6
+                          ? () => setState(() => _passengersCount++)
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline_rounded,
+                          size: 20),
                     ),
                   ],
                 ),
@@ -1075,12 +1280,51 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
               ),
               const SizedBox(height: 8),
               Text(
-                '${ride.vehicleType.labelArabic} · ${ride.pickupLocation} ← ${ride.dropoffLocation}',
+                '${ride.vehicleType.labelArabic} · ${ride.tripTypeLabel} · ${ride.pickupLocation} ← ${ride.dropoffLocation}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 13,
                 ),
               ),
+              if (ride.tripPurpose.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'الغرض: ${ride.tripPurpose}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: _kWassalniAccent,
+                  ),
+                ),
+              ],
+              if (!ride.status.isTerminal && ride.claimCode.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _kWassalniAccent.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                        color: _kWassalniAccent.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.vpn_key_rounded,
+                          size: 16, color: _kWassalniAccent),
+                      const SizedBox(width: 6),
+                      Text(
+                        'كود تأكيد الوصول السري: ${ride.claimCode}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12,
+                          color: _kWassalniAccent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 4),
               Row(
                 children: [
@@ -1114,7 +1358,8 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                     const OrderProgressStep(label: 'الطلب', isDone: true),
                     OrderProgressStep(
                       label: 'السائق',
-                      isDone: ride.status.index >= WassalniStatus.accepted.index,
+                      isDone:
+                          ride.status.index >= WassalniStatus.accepted.index,
                     ),
                     OrderProgressStep(
                       label: 'التحرك',
@@ -1145,103 +1390,226 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
       builder: (ctx) {
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'تفاصيل الرحلة ${ride.rideNumber}',
-                style:
-                    const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-              ),
-              const SizedBox(height: 10),
-              Text('المركبة: ${ride.vehicleType.labelArabic}'),
-              Text('الانطلاق: ${ride.pickupLocation}'),
-              Text('الوجهة: ${ride.dropoffLocation}'),
-              Text('الموعد: ${ride.scheduledTimeText}'),
-              if (ride.isRoundTrip) const Text('نوع الرحلة: ذهاب وعودة'),
-              if (ride.driverName.isNotEmpty) ...[
-                const Divider(height: 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Text(
-                  'السائق المخصص: ${ride.driverName}',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  'تفاصيل الرحلة ${ride.rideNumber}',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900, fontSize: 16),
                 ),
-                if (ride.vehicleInfo.isNotEmpty)
-                  Text('المركبة: ${ride.vehicleInfo}'),
-                if (ride.driverPhone.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => launchContactUrl(
-                            Uri(scheme: 'tel', path: ride.driverPhone)
-                                .toString(),
-                            unavailable: 'لا يمكن الاتصال على هذا الجهاز.',
-                            failed: 'تعذّر بدء المكالمة.',
-                          ),
-                          icon: const Icon(Icons.call_rounded, size: 18),
-                          label: const Text('اتصال بالسائق'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF128C7E),
-                          ),
-                          onPressed: () {
-                            final wa = egyptianWhatsAppUrl(ride.driverPhone);
-                            if (wa != null) {
-                              launchContactUrl(
-                                wa,
-                                unavailable: 'واتساب غير متاح على هذا الجهاز.',
-                                failed: 'تعذّر فتح واتساب.',
-                              );
-                            }
-                          },
-                          icon: const Icon(Icons.chat_rounded, size: 18),
-                          label: const Text('واتساب'),
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 10),
+                Text('المركبة: ${ride.vehicleType.labelArabic}'),
+                Text('نوع الرحلة: ${ride.tripTypeLabel}'),
+                if (ride.tripPurpose.isNotEmpty)
+                  Text('مناسبة / غرض الرحلة: ${ride.tripPurpose}'),
+                Text('الانطلاق: ${ride.pickupLocation}'),
+                Text('الوجهة: ${ride.dropoffLocation}'),
+                Text('الموعد: ${ride.scheduledTimeText}'),
+                if (ride.effectiveFare > 0)
+                  Text(
+                    'الأجرة المتفق عليها: ${ride.effectiveFare.toStringAsFixed(0)} ج.م',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, color: Color(0xFF16A34A)),
                   ),
-                ],
-              ],
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _rebookRide(ride);
-                      },
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('إعادة نفس الرحلة 🔄'),
+                if (!ride.status.isTerminal && ride.claimCode.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _kWassalniAccent.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                          color: _kWassalniAccent.withValues(alpha: 0.3)),
+                    ),
+                    child: Column(
+                      children: [
+                        const Text(
+                          'كود تأكيد الوصول السري (يُسلَّم للسائق عند الوصول فقط)',
+                          style: TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          ride.claimCode,
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 6,
+                            color: _kWassalniAccent,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  if (ride.status == WassalniStatus.searching) ...[
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextButton.icon(
-                        style: TextButton.styleFrom(foregroundColor: Colors.red),
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          await _service.cancelRide(ride.id);
-                        },
-                        icon: const Icon(Icons.cancel_outlined),
-                        label: const Text('إلغاء الطلب'),
-                      ),
+                ],
+                if (ride.driverName.isNotEmpty) ...[
+                  const Divider(height: 20),
+                  Text(
+                    'السائق المخصص: ${ride.driverName}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  if (ride.vehicleInfo.isNotEmpty)
+                    Text('المركبة: ${ride.vehicleInfo}'),
+                  if (ride.driverPhone.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => launchContactUrl(
+                              Uri(scheme: 'tel', path: ride.driverPhone)
+                                  .toString(),
+                              unavailable: 'لا يمكن الاتصال على هذا الجهاز.',
+                              failed: 'تعذّر بدء المكالمة.',
+                            ),
+                            icon: const Icon(Icons.call_rounded, size: 18),
+                            label: const Text('اتصال بالسائق'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF128C7E),
+                            ),
+                            onPressed: () {
+                              final wa = egyptianWhatsAppUrl(ride.driverPhone);
+                              if (wa != null) {
+                                launchContactUrl(
+                                  wa,
+                                  unavailable:
+                                      'واتساب غير متاح على هذا الجهاز.',
+                                  failed: 'تعذّر فتح واتساب.',
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.chat_rounded, size: 18),
+                            label: const Text('واتساب'),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ],
-              ),
-            ],
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final wa = egyptianWhatsAppUrl('01032231330');
+                    if (wa != null) {
+                      launchContactUrl(
+                        wa,
+                        unavailable: 'واتساب غير متاح على هذا الجهاز.',
+                        failed: 'تعذّر فتح واتساب.',
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.support_agent_rounded,
+                      color: Color(0xFF128C7E)),
+                  label: const Text('شكوى أو تعديل · واتساب الإدارة 01032231330'),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _rebookRide(ride);
+                        },
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('إعادة نفس الرحلة 🔄'),
+                      ),
+                    ),
+                    if (ride.status == WassalniStatus.searching) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.red),
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            await _service.cancelRide(ride.id);
+                          },
+                          icon: const Icon(Icons.cancel_outlined),
+                          label: const Text('إلغاء الطلب'),
+                        ),
+                      ),
+                    ] else if (ride.status == WassalniStatus.accepted ||
+                        ride.status == WassalniStatus.arrived ||
+                        ride.status == WassalniStatus.onTrip) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.orange.shade800),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _promptLateCancel(ride);
+                          },
+                          icon: const Icon(Icons.warning_amber_rounded),
+                          label: const Text('طلب إلغاء'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
     );
+  }
+
+  Future<void> _promptLateCancel(WassalniRide ride) async {
+    final reasonCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('طلب إلغاء رحلة جارية ⚠️'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'تم تخصيص سائق بالفعل لرحلتك. سيتم إشعار الإدارة والسائق لمتابعة الإلغاء:',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(
+                labelText: 'سبب الإلغاء *',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('تراجع'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('إرسال طلب الإلغاء'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _service.requestLateCancel(
+        ride.id,
+        reason: reasonCtrl.text.trim().isEmpty
+            ? 'طلب العميل إلغاء الرحلة'
+            : reasonCtrl.text.trim(),
+      );
+      _showMsg('تم إرسال طلب الإلغاء للإدارة والسائق');
+    }
   }
 }
 
