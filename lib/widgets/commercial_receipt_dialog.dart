@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/utils/app_image_cache.dart';
+import '../core/utils/contact_links.dart';
+import '../core/utils/launch_link.dart';
 import '../models/eshterili_model.dart';
 import '../models/etsawaqli_model.dart';
 import '../models/group_deal_model.dart';
@@ -115,8 +117,7 @@ class CommercialReceiptDialog {
       ..writeln('---------------------------------')
       ..writeln('▫️ المبلغ الإجمالي المستحق: ${order.totalAmount.toStringAsFixed(0)} ج')
       ..writeln('---------------------------------')
-      ..writeln('🔑 كود الاستلام السري: [ ${order.claimCode} ]')
-      ..writeln('⚠️ يُعطى الكود للمندوب فقط عند استلام المشتريات والتأكد منها.')
+      ..writeln('📞 للشكاوى أو التعديلات (واتساب الإدارة): 01032231330')
       ..writeln('حالة الطلب: ${order.status.labelArabic}')
       ..writeln('═════════════════════════════════');
 
@@ -173,7 +174,53 @@ class CommercialReceiptDialog {
             ),
           ],
           const SizedBox(height: 14),
-          _buildClaimCodeBox(order.claimCode, order.status == EshteriliStatus.completed),
+          // تنبيه واتساب الإدارة للشكاوى والتعديلات (بدون إظهار كود التسليم في الفاتورة)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF16A34A).withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: const Color(0xFF16A34A).withValues(alpha: 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'لوجود أي شكوى أو طلب تعديل على الفاتورة تواصل مع إدارة التطبيق:',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'Cairo',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF16A34A),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () {
+                    final wa = egyptianWhatsAppUrl('01032231330');
+                    if (wa != null) {
+                      final msg =
+                          'السلام عليكم، لدي استفسار/شكوى بخصوص فاتورة إشتريلي رقم (${order.orderNumber})';
+                      launchWhatsAppUrl('$wa?text=${Uri.encodeComponent(msg)}');
+                    }
+                  },
+                  icon: const Icon(Icons.chat_rounded, size: 18),
+                  label: const Text(
+                    'واتساب الإدارة: 01032231330',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Cairo',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

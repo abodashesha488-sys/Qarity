@@ -666,6 +666,12 @@ service cloud.firestore {
       allow update, delete: if isCommercialAdmin();
     }
 
+    // فئات طلبات خدمة إشتريلي (قابلة للتعديل من لوحة التحكم)
+    match /eshterili_categories/{docId} {
+      allow list, get: if true;
+      allow create, update, delete: if isCommercialAdmin();
+    }
+
     // خدمة إشتريلي (طلبات الشراء والتوصيل الخاصة)
     match /eshterili_orders/{docId} {
       allow list, get: if isCommercialAdmin() || isDeliveryAgent() || (isSignedIn() && resource.data.userId == request.auth.uid);
@@ -673,8 +679,8 @@ service cloud.firestore {
       allow update: if isCommercialAdmin()
                     || isDeliveryAgent()
                     || (accountActive() && resource.data.userId == request.auth.uid
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-                        && request.resource.data.status in ['cancelled', 'in_progress']);
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancellationReason'])
+                        && request.resource.data.status in ['cancelled', 'in_progress', 'cancel_requested']);
       allow delete: if isCommercialAdmin();
     }
 

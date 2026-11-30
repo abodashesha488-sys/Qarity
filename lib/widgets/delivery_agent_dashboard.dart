@@ -276,6 +276,59 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard> with Si
             Text('المشتريات: ${order.itemsDescription}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 12)),
             if (order.deliveryAddress.isNotEmpty)
               Text('العنوان: ${order.deliveryAddress}', style: const TextStyle(fontFamily: 'Cairo', fontSize: 11, color: Colors.grey)),
+            if (order.imageUrl.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: () => _showImagePreviewDialog(
+                  context,
+                  order.imageUrl,
+                  'صورة طلب العميل / الروشتة 📋',
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF7C3AED).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFF7C3AED).withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: AppImageCache.image(
+                          url: order.imageUrl,
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('صورة الطلب / الروشتة المرفقة 📋',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                    fontFamily: 'Cairo')),
+                            Text('اضغط للتكبير والقراءة بوضوح',
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.grey,
+                                    fontFamily: 'Cairo')),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.zoom_in_rounded,
+                          size: 20, color: Color(0xFF7C3AED)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             if (order.receiptImageUrl.isNotEmpty) ...[
               const SizedBox(height: 8),
               InkWell(
@@ -363,26 +416,70 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard> with Si
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+          if (!order.status.isTerminal) ...[
+            if (!order.arrivedAtCustomer)
+              TextButton(
+                onPressed: () async {
+                  await _eshteriliService.markArrivedAtCustomer(order.id);
+                  if (mounted) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('تم تسجيل وصولك لموقع العميل 📍',
+                            style: TextStyle(fontFamily: 'Cairo')),
+                      ),
+                    );
+                  }
+                },
+                child: const Text('وصلت للعميل 📍',
+                    style: TextStyle(fontFamily: 'Cairo')),
+              ),
+            TextButton(
+              onPressed: () async {
+                await _eshteriliService.markCancelledOnArrival(
+                  orderId: order.id,
+                  reason: 'العميل ألغى الطلب عند وصول المندوب',
+                );
+                if (mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                          'تم توثيق الإلغاء عند الوصول وحفظ رسوم المشوار ⚠️',
+                          style: TextStyle(fontFamily: 'Cairo')),
+                    ),
+                  );
+                }
+              },
+              child: const Text('ألغى عند الوصول ⚠️',
+                  style: TextStyle(color: Colors.red, fontFamily: 'Cairo')),
+            ),
+          ],
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo'))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
             onPressed: order.status == EshteriliStatus.completed
                 ? null
                 : () async {
-                    await ref.update({
-                      'status': EshteriliStatus.completed.code,
-                      'deliveredAt': FieldValue.serverTimestamp(),
-                      'deliveredBy': agentUid,
-                    });
+                    final ok = await _eshteriliService.verifyAndDeliverOrder(
+                      orderId: order.id,
+                      inputCode: _universalCodeCtrl.text.trim(),
+                      agentUid: agentUid,
+                    );
                     if (mounted) {
                       Navigator.pop(context);
-                      _universalCodeCtrl.clear();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          backgroundColor: Color(0xFF16A34A),
-                          content: Text('تم توثيق تسليم طلب إشتريلي بنجاح ✅', style: TextStyle(fontFamily: 'Cairo')),
-                        ),
-                      );
+                      if (ok) {
+                        _universalCodeCtrl.clear();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: const Color(0xFF16A34A),
+                            content: Text(
+                              'تم تسليم الطلب (${order.orderNumber}) للعميل (${order.userName}) ✅',
+                              style: const TextStyle(fontFamily: 'Cairo'),
+                            ),
+                          ),
+                        );
+                      }
                     }
                   },
             child: Text(

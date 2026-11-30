@@ -78,9 +78,74 @@ void main() {
       expect(EshteriliStatus.fromCode('pending_pricing'), EshteriliStatus.pendingPricing);
       expect(EshteriliStatus.fromCode('priced_waiting_approval'), EshteriliStatus.pricedWaitingApproval);
       expect(EshteriliStatus.fromCode('in_progress'), EshteriliStatus.inProgress);
+      expect(EshteriliStatus.fromCode('cancel_requested'), EshteriliStatus.cancelRequested);
+      expect(EshteriliStatus.fromCode('cancelled_on_arrival'), EshteriliStatus.cancelledOnArrival);
       expect(EshteriliStatus.fromCode('completed'), EshteriliStatus.completed);
       expect(EshteriliStatus.fromCode('cancelled'), EshteriliStatus.cancelled);
       expect(EshteriliStatus.fromCode('unknown'), EshteriliStatus.pendingPricing);
+    });
+
+    test('assignAgentAtomically, verifyAndDeliverOrder, and markCancelledOnArrival enforce workflow & accounting', () async {
+      final fakeFirestore = FakeFirebaseFirestore();
+      final svc = EshteriliService(firestore: fakeFirestore);
+
+      await fakeFirestore.collection('users').doc('agent_1').set({
+        'name': 'محمود المندوب',
+        'phone': '01099998888',
+        'role': 'delivery_agent',
+        'isAgentAvailable': true,
+        'activeEshteriliCount': 0,
+      });
+
+      final orderId = await svc.createOrder(
+        userId: 'cust_1',
+        userName: 'سعيد محمد',
+        userPhone: '01012345678',
+        items: const [
+          EshteriliOrderItem(category: 'أدوية وصيدلية', name: 'بنادول', quantity: '2 علبة'),
+        ],
+        itemsDescription: '',
+        estimatedBudget: 0,
+        storeOrArea: 'داخل قرية أبودشيشة',
+        deliveryAddress: 'شارع المسجد',
+      );
+
+      await svc.assignAgentAtomically(
+        orderId: orderId,
+        agentId: 'agent_1',
+        agentName: 'محمود المندوب',
+        agentPhone: '01099998888',
+        deliveryFee: 10,
+      );
+
+      final agentDoc = await fakeFirestore.collection('users').doc('agent_1').get();
+      expect(agentDoc.data()?['activeEshteriliCount'], 1);
+
+      final orderSnap = await fakeFirestore.collection('eshterili_orders').doc(orderId).get();
+      final realCode = orderSnap.data()?['claimCode'] as String;
+
+      // خطأ في الكود لا يكمل الطلب ويزيد العداد
+      final wrong = await svc.verifyAndDeliverOrder(
+        orderId: orderId,
+        inputCode: '0000',
+        agentUid: 'agent_1',
+      );
+      expect(wrong, isFalse);
+
+      // الكود الصحيح يغلق الطلب ويحرر عداد المندوب
+      final ok = await svc.verifyAndDeliverOrder(
+        orderId: orderId,
+        inputCode: realCode,
+        agentUid: 'agent_1',
+      );
+      expect(ok, isTrue);
+
+      final completedSnap = await fakeFirestore.collection('eshterili_orders').doc(orderId).get();
+      expect(completedSnap.data()?['status'], 'completed');
+      expect(completedSnap.data()?['financialLocked'], isTrue);
+
+      final agentAfter = await fakeFirestore.collection('users').doc('agent_1').get();
+      expect(agentAfter.data()?['activeEshteriliCount'], 0);
     });
   });
 

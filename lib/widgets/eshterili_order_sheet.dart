@@ -58,9 +58,20 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
       _currentView; // 0: نبذة وأزرار رئيسية, 1: طلب جديد مبسط, 2: متابعة طلباتي
   late bool _isIntroExpanded;
   final TextEditingController _itemsCtrl = TextEditingController();
+  final TextEditingController _itemNameCtrl = TextEditingController();
+  final TextEditingController _itemQtyCtrl = TextEditingController(text: '1');
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _phoneCtrl = TextEditingController();
   final TextEditingController _addressCtrl = TextEditingController();
+
+  String? _selectedCategory;
+  final List<EshteriliOrderItem> _orderItems = [];
+  String _selectedDestination = 'داخل قرية أبودشيشة';
+  static const Map<String, double> _destinationFees = {
+    'داخل قرية أبودشيشة': 10.0,
+    'القرى المجاورة': 20.0,
+    'بلقاس أو المدينة': 30.0,
+  };
 
   String? _uploadedImageUrl;
   bool _isSubmitting = false;
@@ -101,6 +112,8 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
   @override
   void dispose() {
     _itemsCtrl.dispose();
+    _itemNameCtrl.dispose();
+    _itemQtyCtrl.dispose();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _addressCtrl.dispose();
@@ -138,6 +151,38 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
     );
   }
 
+  void _addStructuredItem() {
+    final category = _selectedCategory;
+    if (category == null || category.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يرجى اختيار فئة الطلب أولاً',
+              style: TextStyle(fontFamily: 'Cairo')),
+        ),
+      );
+      return;
+    }
+    final name = _itemNameCtrl.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يرجى كتابة المطلوب قبل الإضافة',
+              style: TextStyle(fontFamily: 'Cairo')),
+        ),
+      );
+      return;
+    }
+    final qty =
+        _itemQtyCtrl.text.trim().isEmpty ? '1' : _itemQtyCtrl.text.trim();
+    setState(() {
+      _orderItems.add(
+        EshteriliOrderItem(category: category, name: name, quantity: qty),
+      );
+      _itemNameCtrl.clear();
+      _itemQtyCtrl.text = '1';
+    });
+  }
+
   Future<void> _submitOrder() async {
     final uid = _currentUid;
     if (uid.isEmpty) {
@@ -150,13 +195,13 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
       return;
     }
 
-    final items = _itemsCtrl.text.trim();
-    if (items.isEmpty &&
-        (_uploadedImageUrl == null || _uploadedImageUrl!.isEmpty)) {
+    final freeText = _itemsCtrl.text.trim();
+    final hasImage = _uploadedImageUrl != null && _uploadedImageUrl!.isNotEmpty;
+    if (_orderItems.isEmpty && freeText.isEmpty && !hasImage) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-              'يرجى كتابة الطلبات المطلوبة أو إرفاق صورة الروشتة/الورقة',
+              'يرجى إضافة بند واحد على الأقل أو إرفاق صورة الروشتة/الورقة',
               style: TextStyle(fontFamily: 'Cairo')),
         ),
       );
@@ -197,38 +242,68 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
       return;
     }
 
+    final combinedDescription = _orderItems.isNotEmpty
+        ? [
+            EshteriliService.formatItemsDescription(_orderItems),
+            if (freeText.isNotEmpty) freeText,
+          ].join('\n')
+        : (freeText.isNotEmpty ? freeText : 'طلب شراء مرفق بالصورة 📸');
+
     setState(() => _isSubmitting = true);
     try {
-      await _service.createOrder(
+      final orderId = await _service.createOrder(
         userId: uid,
         userName: name,
         userPhone: PhoneValidator.normalize(phone) ?? phone,
-        itemsDescription: items.isNotEmpty ? items : 'طلب شراء مرفق بالصورة 📸',
+        items: List<EshteriliOrderItem>.from(_orderItems),
+        itemsDescription: combinedDescription,
         estimatedBudget: 0.0,
-        storeOrArea: 'حسب الأنسب للمندوب',
+        storeOrArea: _selectedDestination,
         deliveryAddress: address,
         imageUrl: _uploadedImageUrl ?? '',
         imageUrls: _uploadedImageUrl != null ? [_uploadedImageUrl!] : const [],
       );
 
       _itemsCtrl.clear();
+      _itemNameCtrl.clear();
+      _itemQtyCtrl.text = '1';
+      _orderItems.clear();
       _uploadedImageUrl = null;
+
+      // قراءة رقم الطلب وكود التسليم لعرضهما للعميل فوراً
+      String createdOrderNumber = '';
+      String createdClaimCode = '';
+      try {
+        final createdSnap = await _service.watchMyOrders(uid).first;
+        final created = createdSnap.where((o) => o.id == orderId).firstOrNull;
+        if (created != null) {
+          createdOrderNumber = created.orderNumber;
+          createdClaimCode = created.claimCode;
+        }
+      } catch (_) {}
 
       if (mounted) {
         setState(() {
           _isSubmitting = false;
-          _currentView = 2; // الانتقال مباشرة لشاشة متابعة طلباتي
+          _currentView = 2;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFF16A34A),
-            content: Text(
-              'تم إرسال طلبك للمندوب بنجاح! جاري التجهيز والتوصيل والحساب عند الاستلام 🛵',
-              style: TextStyle(fontFamily: 'Cairo'),
+        if (createdOrderNumber.isNotEmpty && createdClaimCode.isNotEmpty) {
+          await _showOrderCreatedConfirmation(
+            orderNumber: createdOrderNumber,
+            claimCode: createdClaimCode,
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              backgroundColor: Color(0xFF16A34A),
+              content: Text(
+                'تم إرسال طلبك للإدارة بنجاح لتوجيهه لأقرب مندوب متفرغ 🛵',
+                style: TextStyle(fontFamily: 'Cairo'),
+              ),
             ),
-          ),
-        );
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -329,14 +404,14 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 15.5,
-                        ),
+                      ),
                     ),
                     Text(
                       'اطلب أي حاجة من أي مكان والدفع عند الاستلام',
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.grey,
-                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -394,7 +469,8 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                     ),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(18),
-                      onTap: () => setState(() => _isIntroExpanded = !_isIntroExpanded),
+                      onTap: () =>
+                          setState(() => _isIntroExpanded = !_isIntroExpanded),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(
@@ -408,7 +484,10 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                                   height: 42,
                                   decoration: BoxDecoration(
                                     gradient: const LinearGradient(
-                                      colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+                                      colors: [
+                                        Color(0xFF2563EB),
+                                        Color(0xFF1D4ED8)
+                                      ],
                                     ),
                                     borderRadius: BorderRadius.circular(12),
                                     boxShadow: [
@@ -429,7 +508,8 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                                 const SizedBox(width: 10),
                                 const Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'مندوب قرية أبودشيشة للشراء والتوصيل',
@@ -452,12 +532,15 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                                 const SizedBox(width: 8),
                                 // كبسولة إشارة الفتح والطي
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                                    color: const Color(0xFF2563EB)
+                                        .withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                                      color: const Color(0xFF2563EB)
+                                          .withValues(alpha: 0.35),
                                     ),
                                   ),
                                   child: Row(
@@ -487,25 +570,28 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
 
                             // المحتوى القابل للطي
                             AnimatedCrossFade(
-                              firstChild: const SizedBox(width: double.infinity, height: 0),
+                              firstChild: const SizedBox(
+                                  width: double.infinity, height: 0),
                               secondChild: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const SizedBox(height: 10),
                                   Divider(
-                                    color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                                    color: const Color(0xFF2563EB)
+                                        .withValues(alpha: 0.25),
                                     height: 1,
                                   ),
                                   const SizedBox(height: 10),
 
-                                  // الفقرة التعريفية المنسقة
+                                  // الفقرة التعريفية المنسقة بخط واضح يناسب كافة الأعمار
                                   Text(
-                                    'خدمة مجتمعية مخصصة لأهالي قرية أبودشيشة لشراء أي مستلزمات أو طلبات من داخل القرية أو من الصيدليات والمحلات والأسواق بالقرى والمراكز المجاورة (بلقاس، المعصرة، الستاموني...). ينطلق المندوب لشرائها فوراً وتوصيلها حتى باب منزلك مع إرفاق فاتورة المحل الورقية الأصلية، والدفع كاش عند المعاينة والاستلام حسب سعر البائع الفعلي دون أي زيادة.',
+                                    'خدمة مجتمعية مخصصة لأهالي قرية أبودشيشة لشراء احتياجاتك من القرية أو المراكز المجاورة (بلقاس، المعصرة، الستاموني) وتوصيلها لباب منزلك مع فاتورة المحل الورقية الأصلية والدفع عند الاستلام.',
                                     style: TextStyle(
-                                      fontSize: 11.5,
-                                      height: 1.5,
+                                      fontSize: 14,
+                                      height: 1.65,
+                                      fontWeight: FontWeight.w600,
                                       color: isDark
-                                          ? Colors.grey.shade300
+                                          ? Colors.grey.shade200
                                           : const Color(0xFF1E3A8A),
                                     ),
                                   ),
@@ -741,107 +827,184 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const ServiceStepHeader(
-                  title: 'خطوات طلب «إشتريلي» السريعة',
+                  title: 'خطوات طلب «إشتريلي» المتسلسلة',
                   accentColor: Color(0xFF2563EB),
                   steps: [
-                    'كتابة الطلبات',
-                    'تأكيد العنوان',
-                    'انطلاق المندوب',
-                    'الدفع بالفاتورة',
+                    'اختر الفئة والمطلوب',
+                    'حدد الوجهة والعنوان',
+                    'توجيه لمندوب متفرغ',
+                    'استلام بالكود السري',
                   ],
                 ),
-                const SizedBox(height: 10),
-                // اختصارات سريعة لتسهيل إدخال الطلبات الشائعة
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final preset in const [
-                      'أدوية / روشتة صيدلية',
-                      'بقالة وسوبر ماركت',
-                      'مخبوزات وفطائر',
-                      'خضار وفواكه طازجة',
-                      'مستلزمات منزلية',
-                    ])
-                      ActionChip(
-                        avatar: const Icon(Icons.add_rounded,
-                            size: 15, color: Color(0xFF2563EB)),
-                        label: Text(
-                          preset,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                const SizedBox(height: 12),
+
+                // 1. اختيار الفئة من القائمة الديناميكية المعدّلة من لوحة التحكم
+                StreamBuilder<List<EshteriliCategory>>(
+                  stream: _service.watchCategories(),
+                  builder: (context, catSnap) {
+                    final cats =
+                        catSnap.data ?? EshteriliService.defaultCategories;
+                    final validNames = cats.map((c) => c.name).toList();
+                    final currentCat = (_selectedCategory != null &&
+                            validNames.contains(_selectedCategory))
+                        ? _selectedCategory
+                        : null;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          initialValue: currentCat,
+                          decoration: InputDecoration(
+                            labelText: '1. اختر فئة الطلب *',
+                            labelStyle: const TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.bold),
+                            prefixIcon: const Icon(Icons.category_rounded,
+                                color: Color(0xFF2563EB)),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12)),
                           ),
+                          hint: const Text(
+                              'اضغط لاختيار الفئة (أدوية، بقالة...)',
+                              style: TextStyle(fontSize: 13)),
+                          items: validNames
+                              .map((name) => DropdownMenuItem<String>(
+                                    value: name,
+                                    child: Text(name,
+                                        style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600)),
+                                  ))
+                              .toList(),
+                          onChanged: (val) =>
+                              setState(() => _selectedCategory = val),
                         ),
-                        onPressed: () {
-                          final cur = _itemsCtrl.text.trim();
-                          _itemsCtrl.text =
-                              cur.isEmpty ? preset : '$cur\n$preset';
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                // بطاقة وضوح التكلفة والضمان لراحة وطمأنينة العميل قبل الطلب
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.25)),
-                  ),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.verified_user_rounded,
-                              color: Color(0xFF2563EB), size: 20),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'وضوح التكلفة والضمان قبل أن تطلب 🛡️',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF1D4ED8),
+                        if (currentCat != null) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: TextField(
+                                  controller: _itemNameCtrl,
+                                  style: const TextStyle(fontSize: 14),
+                                  decoration: InputDecoration(
+                                    labelText: 'المطلوب في ($currentCat) *',
+                                    hintText: 'اكتب اسم الصنف...',
+                                    labelStyle: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12)),
+                                  ),
+                                ),
                               ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: TextField(
+                                  controller: _itemQtyCtrl,
+                                  style: const TextStyle(fontSize: 14),
+                                  decoration: InputDecoration(
+                                    labelText: 'الكمية *',
+                                    hintText: '2 كيلو / علبة',
+                                    labelStyle: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12)),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          FilledButton.tonalIcon(
+                            onPressed: _addStructuredItem,
+                            icon: const Icon(Icons.add_circle_outline_rounded),
+                            label: const Text(
+                              'إضافة البند للقائمة ➕',
+                              style: TextStyle(
+                                  fontSize: 13.5, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ],
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        '• رسوم التوصيل التقريبية: داخل القرية 10 ج · القرى المجاورة 20 ج · بلقاس/المدينة 30 ج.\n'
-                        '• المندوب يحضر لك فاتورة المحل الورقية الأصلية وتدفع عند الاستلام فقط.',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF1E40AF),
-                          height: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    );
+                  },
                 ),
 
-                const SizedBox(height: 16),
+                if (_orderItems.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2563EB).withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.22),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'البنود المضافة (${_orderItems.length}):',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF1D4ED8),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        for (int i = 0; i < _orderItems.length; i++)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    _orderItems[i].formattedLine,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'حذف البند',
+                                  onPressed: () =>
+                                      setState(() => _orderItems.removeAt(i)),
+                                  icon: const Icon(Icons.delete_outline_rounded,
+                                      color: Colors.red, size: 19),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
 
-                // 1. حقل البنود المطلوبة والكمية
+                const SizedBox(height: 12),
+
+                // 1. حقل إضافي أو ملاحظات الطلب العامة
                 TextField(
                   controller: _itemsCtrl,
-                  minLines: 3,
-                  maxLines: 5,
+                  minLines: 2,
+                  maxLines: 4,
+                  style: const TextStyle(fontSize: 14),
                   decoration: InputDecoration(
                     labelText: 'قائمة الطلبات والكميات المطلوبة *',
                     hintText:
-                        'مثال: 2 كيلو طماطم، علبة دواء بنادول أزرق، 3 زجاجات عصير، كيس مسحوق غسيل...',
+                        'يمكنك أيضاً كتابة أي ملاحظات أو بنود إضافية هنا...',
                     labelStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold),
-                    hintStyle: const TextStyle(
-                        fontSize: 11, color: Colors.grey),
+                        fontSize: 13.5, fontWeight: FontWeight.bold),
+                    hintStyle:
+                        const TextStyle(fontSize: 12, color: Colors.grey),
                     alignLabelWithHint: true,
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
@@ -929,8 +1092,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                   controller: _nameCtrl,
                   decoration: InputDecoration(
                     labelText: 'اسم صاحب الطلب *',
-                    labelStyle:
-                        const TextStyle(fontSize: 13),
+                    labelStyle: const TextStyle(fontSize: 13),
                     prefixIcon: const Icon(Icons.person_outline, size: 20),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
@@ -945,8 +1107,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                   keyboardType: TextInputType.phone,
                   decoration: InputDecoration(
                     labelText: 'رقم الهاتف للتواصل *',
-                    labelStyle:
-                        const TextStyle(fontSize: 13),
+                    labelStyle: const TextStyle(fontSize: 13),
                     prefixIcon: const Icon(Icons.phone_outlined, size: 20),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
@@ -955,23 +1116,79 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
 
                 const SizedBox(height: 12),
 
-                // 4. حقل عنوان ومكان التوصيل
+                // 4. حقل عنوان ومكان التوصيل وتحديد الوجهة (تظهر رسوم التوصيل بعد اكتمال الطلب وتحديد الوجهة)
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedDestination,
+                  decoration: InputDecoration(
+                    labelText: 'وجهة الشراء والتوصيل *',
+                    labelStyle: const TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.bold),
+                    prefixIcon: const Icon(Icons.map_outlined, size: 20),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  items: _destinationFees.keys
+                      .map((d) => DropdownMenuItem<String>(
+                            value: d,
+                            child: Text(d,
+                                style: const TextStyle(
+                                    fontSize: 14, fontWeight: FontWeight.w600)),
+                          ))
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) setState(() => _selectedDestination = val);
+                  },
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: _addressCtrl,
+                  style: const TextStyle(fontSize: 14),
                   decoration: InputDecoration(
                     labelText: 'عنوان أو مكان التوصيل بالقرية *',
                     hintText:
                         'مثال: بجوار المسجد الكبير، منزل فلان، شارع كذا...',
-                    labelStyle:
-                        const TextStyle(fontSize: 13),
-                    hintStyle: const TextStyle(
-                        fontSize: 11, color: Colors.grey),
+                    labelStyle: const TextStyle(fontSize: 13.5),
+                    hintStyle:
+                        const TextStyle(fontSize: 12, color: Colors.grey),
                     prefixIcon:
                         const Icon(Icons.location_on_outlined, size: 20),
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
+                if (_orderItems.isNotEmpty ||
+                    _itemsCtrl.text.trim().isNotEmpty ||
+                    (_uploadedImageUrl != null &&
+                        _uploadedImageUrl!.isNotEmpty)) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF16A34A).withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF16A34A).withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.local_shipping_rounded,
+                            color: Color(0xFF16A34A), size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'رسوم التوصيل التقديرية لوجهة ($_selectedDestination): ${(_destinationFees[_selectedDestination] ?? 10).toStringAsFixed(0)} ج.م · والدفع بالفاتورة عند الاستلام.',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF15803D),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
 
                 const SizedBox(height: 20),
 
@@ -1020,8 +1237,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                 size: 48, color: Colors.grey),
             const SizedBox(height: 12),
             const Text('يرجى تسجيل الدخول أولاً لمتابعة طلباتك',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold)),
+                style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             FilledButton.tonal(
               onPressed: () => setState(() => _currentView = 0),
@@ -1059,9 +1275,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text(
                   'طلب جديد',
-                  style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
                 ),
               ),
               IconButton(
@@ -1096,16 +1310,13 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                         const Text(
                           'ليس لديك أي طلبات سابقة في إشتريلي',
                           style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13),
+                              fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                         const SizedBox(height: 6),
                         const Text(
                           'اطلب أي مشتريات وسيقوم مندوب القرية بتلبيتها فوراً.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey),
+                          style: TextStyle(fontSize: 11, color: Colors.grey),
                         ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
@@ -1334,7 +1545,6 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
       BuildContext context, ThemeData theme, EshteriliOrder order) {
     final isCompleted = order.status == EshteriliStatus.completed;
     final isCancelled = order.status == EshteriliStatus.cancelled;
-    final isInProgress = order.status == EshteriliStatus.inProgress;
 
     showModalBottomSheet(
       context: context,
@@ -1428,9 +1638,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                             const SizedBox(height: 6),
                             Text(
                               order.itemsDescription,
-                              style: const TextStyle(
-                                  fontSize: 13,
-                                  height: 1.4),
+                              style: const TextStyle(fontSize: 13, height: 1.4),
                             ),
                             if (order.deliveryAddress.isNotEmpty) ...[
                               const SizedBox(height: 8),
@@ -1443,8 +1651,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                                     child: Text(
                                       'التوصيل إلى: ${order.deliveryAddress}',
                                       style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Colors.grey),
+                                          fontSize: 11, color: Colors.grey),
                                     ),
                                   ),
                                 ],
@@ -1542,8 +1749,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                                       Text(
                                         'انقر لمعاينة صورة فاتورة المشتريات ومطابقة الأسعار',
                                         style: TextStyle(
-                                            fontSize: 10,
-                                            color: Colors.grey),
+                                            fontSize: 10, color: Colors.grey),
                                       ),
                                     ],
                                   ),
@@ -1600,8 +1806,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                                 const Chip(
                                   label: Text('مُستلم ✅',
                                       style: TextStyle(
-                                          fontSize: 10,
-                                          color: Colors.green)),
+                                          fontSize: 10, color: Colors.green)),
                                   backgroundColor: Color(0xFFDCFCE7),
                                 ),
                             ],
@@ -1691,8 +1896,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   const Text('قيمة المشتريات الفعلية:',
-                                      style: TextStyle(
-                                          fontSize: 11.5)),
+                                      style: TextStyle(fontSize: 11.5)),
                                   Text('${order.itemCost.toStringAsFixed(0)} ج',
                                       style: const TextStyle(
                                           fontSize: 12,
@@ -1705,8 +1909,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   const Text('أجرة التوصيل:',
-                                      style: TextStyle(
-                                          fontSize: 11.5)),
+                                      style: TextStyle(fontSize: 11.5)),
                                   Text(
                                       '${(order.deliveryFee + order.serviceFee).toStringAsFixed(0)} ج',
                                       style: const TextStyle(
@@ -1752,8 +1955,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                                 child: Text(
                                   'الدفع كاش عند الاستلام والمعاينة حسب فاتورة المحل الورقية + رسوم التوصيل 🧾',
                                   style: TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.blue),
+                                      fontSize: 11, color: Colors.blue),
                                 ),
                               ),
                             ],
@@ -1779,8 +1981,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                         label: const Text(
                           'إعادة طلب نفس الاحتياجات بنقرة واحدة 🔄',
                           style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.bold),
+                              fontSize: 12.5, fontWeight: FontWeight.bold),
                         ),
                       ),
 
@@ -1797,7 +1998,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                         onPressed: () {
                           final phone = order.assignedAgentPhone.isNotEmpty
                               ? order.assignedAgentPhone
-                              : '01061730076';
+                              : '01032231330';
                           final text =
                               'السلام عليكم، بخصوص طلبي في خدمة إشتريلي رقم (${order.orderNumber})...';
                           final wa = egyptianWhatsAppUrl(phone);
@@ -1810,10 +2011,33 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                         label: Text(
                           order.assignedAgentPhone.isNotEmpty
                               ? 'محادثة المندوب (${order.assignedAgentName.isNotEmpty ? order.assignedAgentName : 'مندوب القرية'}) واتساب 💬'
-                              : 'تواصل واتساب مع إدارة التوصيل 💬',
+                              : 'واتساب الإدارة للشكاوى والتعديلات (01032231330) 💬',
                           style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold),
+                              fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF16A34A),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () {
+                          final wa = egyptianWhatsAppUrl('01032231330');
+                          if (wa != null) {
+                            final text =
+                                'السلام عليكم، لدي شكوى أو تعديل على طلب إشتريلي رقم (${order.orderNumber})';
+                            launchWhatsAppUrl(
+                                '$wa?text=${Uri.encodeComponent(text)}');
+                          }
+                        },
+                        icon: const Icon(Icons.support_agent_rounded, size: 18),
+                        label: const Text(
+                          'شكوى أو تعديل — واتساب الإدارة (01032231330)',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold),
                         ),
                       ),
 
@@ -1836,21 +2060,24 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                         label: const Text(
                           'طباعة ومشاركة فاتورة الطلب 🖨️',
                           style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold),
+                              fontSize: 12, fontWeight: FontWeight.bold),
                         ),
                       ),
 
-                      if (isInProgress) ...[
+                      if (!order.status.isTerminal &&
+                          order.status != EshteriliStatus.cancelRequested) ...[
                         const SizedBox(height: 6),
                         Center(
                           child: TextButton.icon(
                             style: TextButton.styleFrom(
                                 foregroundColor: Colors.red),
                             icon: const Icon(Icons.cancel_outlined, size: 16),
-                            label: const Text('إلغاء الطلب',
-                                style: TextStyle(
-                                    fontSize: 11.5)),
+                            label: Text(
+                              order.status == EshteriliStatus.inProgress
+                                  ? 'طلب إلغاء (بعد التحرك)'
+                                  : 'إلغاء الطلب',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
                             onPressed: () async {
                               Navigator.pop(ctx);
                               await _confirmCancelOrder(order);
@@ -1883,7 +2110,148 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
     );
   }
 
+  Future<void> _showOrderCreatedConfirmation({
+    required String orderNumber,
+    required String claimCode,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.check_circle_rounded,
+                color: Color(0xFF16A34A), size: 26),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'تم إرسال طلبك بنجاح!',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'رقم الطلب: $orderNumber',
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                ),
+              ),
+              child: Column(
+                children: [
+                  const Text(
+                    'كود التسليم السري (احتفظ به)',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF1D4ED8),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    claimCode,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 6,
+                      color: Color(0xFF1E3A8A),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'أعطِ هذا الكود للمندوب فقط عند استلام طلبك والتأكد منه. الكود لا يظهر في الفاتورة المطبوعة.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11.5, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('حسناً، متابعة الطلب'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _confirmCancelOrder(EshteriliOrder order) async {
+    // إذا كان الطلب قد تم توجيهه لمندوب بالفعل (inProgress)، يُمنع الإلغاء الصامت المجاني
+    if (order.status == EshteriliStatus.inProgress) {
+      final reasonCtrl = TextEditingController();
+      final sendLate = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('طلب إلغاء بعد تحرك المندوب',
+              style: TextStyle(fontFamily: 'Cairo')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'تم توجيه طلبك بالفعل للمندوب. في حال الإلغاء بعد التحرك أو عند الوصول قد تُحتسب رسوم مشوار التوصيل.',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reasonCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'سبب الإلغاء *',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 2,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('تراجع')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('إرسال طلب الإلغاء'),
+            ),
+          ],
+        ),
+      );
+      if (sendLate == true && mounted) {
+        final reason = reasonCtrl.text.trim().isEmpty
+            ? 'طلب إلغاء من العميل بعد التحرك'
+            : reasonCtrl.text.trim();
+        await _service.requestLateCancel(order.id, reason: reason);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'تم إرسال طلب الإلغاء للإدارة والمندوب للمراجعة',
+                style: TextStyle(fontFamily: 'Cairo'),
+              ),
+            ),
+          );
+        }
+      }
+      return;
+    }
+
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -1933,8 +2301,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                 children: [
                   Text(title,
                       style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13)),
+                          fontWeight: FontWeight.bold, fontSize: 13)),
                   IconButton(
                     icon: const Icon(Icons.close_rounded, size: 20),
                     onPressed: () => Navigator.pop(context),

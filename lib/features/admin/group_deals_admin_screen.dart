@@ -1114,25 +1114,57 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
             ],
           ),
         ),
-        // شريط تصفية حالات إشتريلي
+        // شريط تصفية حالات إشتريلي + زر إدارة الفئات
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final filter in ['الكل', 'بانتظار التسعير', 'جاري التنفيذ', 'مكتمل', 'ملغي'])
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: ChoiceChip(
-                      selected: _eshteriliFilter == filter,
-                      label: Text(filter, style: const TextStyle(fontFamily: 'Cairo', fontSize: 11)),
-                      onSelected: (_) => setState(() => _eshteriliFilter = filter),
-                    ),
+          child: Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final filter in const [
+                        'الكل',
+                        'بانتظار مندوب',
+                        'جاري التنفيذ',
+                        'طلب إلغاء متأخر',
+                        'ملغي عند الوصول',
+                        'مكتمل',
+                        'ملغي',
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: ChoiceChip(
+                            selected: _eshteriliFilter == filter,
+                            label: Text(filter,
+                                style: const TextStyle(
+                                    fontFamily: 'Cairo', fontSize: 11)),
+                            onSelected: (_) =>
+                                setState(() => _eshteriliFilter = filter),
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              ActionChip(
+                avatar: const Icon(Icons.category_rounded,
+                    size: 16, color: Color(0xFF2563EB)),
+                label: const Text(
+                  'الفئات',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF2563EB),
+                  ),
+                ),
+                onPressed: _openManageEshteriliCategoriesDialog,
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -1144,14 +1176,34 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
               }
 
               var orders = snap.data ?? [];
-              if (_eshteriliFilter == 'بانتظار التسعير') {
-                orders = orders.where((o) => o.status == EshteriliStatus.pendingPricing).toList();
+              if (_eshteriliFilter == 'بانتظار مندوب' ||
+                  _eshteriliFilter == 'بانتظار التسعير') {
+                orders = orders
+                    .where((o) => o.status == EshteriliStatus.pendingPricing)
+                    .toList();
               } else if (_eshteriliFilter == 'جاري التنفيذ') {
-                orders = orders.where((o) => o.status == EshteriliStatus.inProgress || o.status == EshteriliStatus.pricedWaitingApproval).toList();
+                orders = orders
+                    .where((o) =>
+                        o.status == EshteriliStatus.inProgress ||
+                        o.status == EshteriliStatus.pricedWaitingApproval)
+                    .toList();
+              } else if (_eshteriliFilter == 'طلب إلغاء متأخر') {
+                orders = orders
+                    .where((o) => o.status == EshteriliStatus.cancelRequested)
+                    .toList();
+              } else if (_eshteriliFilter == 'ملغي عند الوصول') {
+                orders = orders
+                    .where(
+                        (o) => o.status == EshteriliStatus.cancelledOnArrival)
+                    .toList();
               } else if (_eshteriliFilter == 'مكتمل') {
-                orders = orders.where((o) => o.status == EshteriliStatus.completed).toList();
+                orders = orders
+                    .where((o) => o.status == EshteriliStatus.completed)
+                    .toList();
               } else if (_eshteriliFilter == 'ملغي') {
-                orders = orders.where((o) => o.status == EshteriliStatus.cancelled).toList();
+                orders = orders
+                    .where((o) => o.status == EshteriliStatus.cancelled)
+                    .toList();
               }
 
               if (orders.isEmpty) {
@@ -1190,7 +1242,7 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
     switch (order.status) {
       case EshteriliStatus.pendingPricing:
         statusColor = const Color(0xFFD97706);
-        statusLabel = 'بانتظار التسعير ⏳';
+        statusLabel = 'بانتظار توجيه مندوب ⏳';
         break;
       case EshteriliStatus.pricedWaitingApproval:
         statusColor = const Color(0xFF2563EB);
@@ -1199,6 +1251,14 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
       case EshteriliStatus.inProgress:
         statusColor = const Color(0xFF7C3AED);
         statusLabel = 'جاري الشراء والتوصيل 🛵';
+        break;
+      case EshteriliStatus.cancelRequested:
+        statusColor = const Color(0xFFEA580C);
+        statusLabel = 'طلب إلغاء متأخر ⏳';
+        break;
+      case EshteriliStatus.cancelledOnArrival:
+        statusColor = const Color(0xFFDC2626);
+        statusLabel = 'ملغي عند الوصول ⚠️';
         break;
       case EshteriliStatus.completed:
         statusColor = const Color(0xFF16A34A);
@@ -1333,52 +1393,92 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
               ),
             const SizedBox(height: 12),
 
-            // أزرار الإجراءات حسب الحالة
-            Row(
-              children: [
-                if (order.status == EshteriliStatus.pendingPricing)
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFD97706),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () => _openPriceEshteriliDialog(order),
-                      icon: const Icon(Icons.price_change_outlined, size: 18),
-                      label: const Text('تسعير وتعيين المندوب 💰', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+            // أزرار الإجراءات حسب الحالة (مرتبة داخل Wrap بلا تداخل)
+            if (!order.status.isTerminal && !order.financialLocked)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => _openAssignEshteriliAgentDialog(order),
+                    icon: const Icon(Icons.two_wheeler_rounded, size: 17),
+                    label: Text(
+                      order.assignedAgentId.isEmpty
+                          ? 'توجيه لمندوب متفرغ 🛵'
+                          : 'تغيير المندوب (${order.assignedAgentName})',
+                      style:
+                          const TextStyle(fontFamily: 'Cairo', fontSize: 11.5),
                     ),
                   ),
-                if (order.status == EshteriliStatus.inProgress) ...[
-                  Expanded(
-                    child: FilledButton.icon(
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFD97706),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => _openPriceEshteriliDialog(order),
+                    icon: const Icon(Icons.price_change_outlined, size: 17),
+                    label: const Text('تسعير 💰',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5)),
+                  ),
+                  if (order.status == EshteriliStatus.inProgress ||
+                      order.status == EshteriliStatus.cancelRequested) ...[
+                    FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF16A34A),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        visualDensity: VisualDensity.compact,
                       ),
-                      onPressed: () => _openVerifyEshteriliDeliveryDialog(order),
-                      icon: const Icon(Icons.verified_outlined, size: 18),
-                      label: const Text('تأكيد التسليم برمز العميل 🔑', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                      onPressed: () =>
+                          _openVerifyEshteriliDeliveryDialog(order),
+                      icon: const Icon(Icons.verified_outlined, size: 17),
+                      label: const Text('تأكيد التسليم بالكود 🔑',
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5)),
                     ),
-                  ),
-                ],
-                if (order.status != EshteriliStatus.completed && order.status != EshteriliStatus.cancelled) ...[
-                  const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.red,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: () =>
+                          _openCancelOnArrivalEshteriliDialog(order),
+                      icon: const Icon(Icons.report_problem_outlined, size: 16),
+                      label: const Text('إلغاء عند الوصول ⚠️',
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 11.5)),
+                    ),
+                  ],
                   IconButton.filledTonal(
                     tooltip: 'إلغاء الطلب',
-                    icon: const Icon(Icons.cancel_outlined, color: Colors.red, size: 20),
-                    onPressed: () async {
-                      await _eshteriliService.cancelOrder(order.id);
-                    },
+                    icon: const Icon(Icons.cancel_outlined,
+                        color: Colors.red, size: 20),
+                    onPressed: () => _eshteriliService.cancelOrder(order.id),
+                  ),
+                  IconButton.filledTonal(
+                    tooltip: 'طباعة ومشاركة الفاتورة',
+                    icon: const Icon(Icons.print_rounded,
+                        size: 20, color: Color(0xFF2563EB)),
+                    onPressed: () =>
+                        CommercialReceiptDialog.showEshteriliReceipt(context,
+                            order: order),
                   ),
                 ],
-                const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip: 'طباعة ومشاركة الفاتورة',
-                  icon: const Icon(Icons.print_rounded, size: 20, color: Color(0xFF2563EB)),
-                  onPressed: () => CommercialReceiptDialog.showEshteriliReceipt(context, order: order),
-                ),
-              ],
-            ),
+              )
+            else
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: 'طباعة ومشاركة الفاتورة',
+                    icon: const Icon(Icons.print_rounded,
+                        size: 20, color: Color(0xFF2563EB)),
+                    onPressed: () =>
+                        CommercialReceiptDialog.showEshteriliReceipt(context,
+                            order: order),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -1407,6 +1507,282 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
         ],
       ),
     );
+  }
+
+  /// نافذة إدارة فئات طلبات إشتريلي (إضافة / تعديل / حذف) من لوحة التحكم
+  Future<void> _openManageEshteriliCategoriesDialog() async {
+    final newCatCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إدارة فئات خدمة «إشتريلي»',
+            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: newCatCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'اسم فئة جديدة',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () async {
+                      if (newCatCtrl.text.trim().isEmpty) return;
+                      await _eshteriliService.addCategory(newCatCtrl.text);
+                      newCatCtrl.clear();
+                    },
+                    child: const Text('إضافة'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: StreamBuilder<List<EshteriliCategory>>(
+                  stream: _eshteriliService.watchCategories(),
+                  builder: (context, snap) {
+                    final cats =
+                        snap.data ?? EshteriliService.defaultCategories;
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: cats.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final cat = cats[index];
+                        return ListTile(
+                          dense: true,
+                          title: Text(cat.name,
+                              style: const TextStyle(fontFamily: 'Cairo')),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined, size: 18),
+                                onPressed: () async {
+                                  final editCtrl =
+                                      TextEditingController(text: cat.name);
+                                  final saved = await showDialog<bool>(
+                                    context: context,
+                                    builder: (eCtx) => AlertDialog(
+                                      title: const Text('تعديل الفئة'),
+                                      content: TextField(controller: editCtrl),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(eCtx, false),
+                                          child: const Text('إلغاء'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () =>
+                                              Navigator.pop(eCtx, true),
+                                          child: const Text('حفظ'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (saved == true &&
+                                      editCtrl.text.trim().isNotEmpty) {
+                                    await _eshteriliService.updateCategory(
+                                        cat.id, editCtrl.text);
+                                  }
+                                },
+                              ),
+                              if (!cat.id.startsWith('default_'))
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      size: 18, color: Colors.red),
+                                  onPressed: () =>
+                                      _eshteriliService.deleteCategory(cat.id),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// نافذة التوجيه الذكي لمندوب متفرغ ذرياً عبر Transaction
+  Future<void> _openAssignEshteriliAgentDialog(EshteriliOrder order) async {
+    final deliveryCtrl = TextEditingController(
+      text: order.deliveryFee > 0 ? order.deliveryFee.toStringAsFixed(0) : '15',
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('توجيه الطلب ${order.orderNumber} لمندوب',
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 15)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: deliveryCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'رسوم التوصيل للوجهة (ج.م)',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Flexible(
+                child: StreamBuilder<List<EshteriliAgentOption>>(
+                  stream: _eshteriliService.watchAvailableAgents(),
+                  builder: (context, snap) {
+                    final agents = snap.data ?? [];
+                    if (agents.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text(
+                          'لا يوجد حسابات بدور «مندوب توصيل» حالياً.',
+                          style: TextStyle(fontFamily: 'Cairo'),
+                        ),
+                      );
+                    }
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: agents.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final a = agents[index];
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: (a.isAvailable
+                                    ? const Color(0xFF16A34A)
+                                    : Colors.orange)
+                                .withValues(alpha: 0.15),
+                            child: Icon(
+                              Icons.two_wheeler_rounded,
+                              color: a.isAvailable
+                                  ? const Color(0xFF16A34A)
+                                  : Colors.orange,
+                            ),
+                          ),
+                          title: Text(a.name,
+                              style: const TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontWeight: FontWeight.bold)),
+                          subtitle: Text(
+                            '${a.isAvailable ? 'متفرغ ✅' : 'مشغول'} · طلبات نشطة: ${a.activeOrdersCount}',
+                            style: const TextStyle(
+                                fontFamily: 'Cairo', fontSize: 11.5),
+                          ),
+                          trailing: FilledButton(
+                            onPressed: () async {
+                              final fee =
+                                  double.tryParse(deliveryCtrl.text.trim()) ??
+                                      15.0;
+                              await _eshteriliService.assignAgentAtomically(
+                                orderId: order.id,
+                                agentId: a.uid,
+                                agentName: a.name,
+                                agentPhone: a.phone,
+                                deliveryFee: fee,
+                              );
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                            child: const Text('تعيين'),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openCancelOnArrivalEshteriliDialog(EshteriliOrder order) async {
+    final reasonCtrl = TextEditingController(
+      text: order.cancellationReason.isNotEmpty
+          ? order.cancellationReason
+          : 'العميل ألغى الطلب عند وصول المندوب',
+    );
+    final compCtrl = TextEditingController(
+      text: order.deliveryFee > 0 ? order.deliveryFee.toStringAsFixed(0) : '15',
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('توثيق إلغاء عند الوصول ⚠️',
+            style: TextStyle(fontFamily: 'Cairo')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(
+                labelText: 'سبب الإلغاء عند الوصول *',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: compCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'رسوم مشوار المندوب المحفوظة (ج.م)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('تراجع'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('توثيق وحفظ المشوار'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _eshteriliService.markCancelledOnArrival(
+        orderId: order.id,
+        reason: reasonCtrl.text.trim(),
+        deliveryCompensationFee:
+            double.tryParse(compCtrl.text.trim()) ?? 15.0,
+      );
+    }
   }
 
   // نافذة تسعير طلب إشتريلي

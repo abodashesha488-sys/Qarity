@@ -4,11 +4,13 @@ import '../core/utils/firebase_ts.dart';
 
 /// حالة طلب خدمة «إشتريلي»
 enum EshteriliStatus {
-  pendingPricing, // بانتظار تسعير الإدارة أو المندوب
+  pendingPricing, // بانتظار المراجعة وتوجيه المندوب
   pricedWaitingApproval, // تم التسعير وبانتظار موافقة العميل
   inProgress, // جاري الشراء والتوصيل
+  cancelRequested, // طلب إلغاء متأخر بعد تحرك المندوب
+  cancelledOnArrival, // ملغي عند وصول المندوب (يحتسب مشوار التوصيل)
   completed, // تم التسليم بنجاح
-  cancelled; // ملغي
+  cancelled; // ملغي قبل التحرك
 
   static EshteriliStatus fromCode(String? code) => EshteriliStatusX.fromCode(code);
 }
@@ -22,6 +24,10 @@ extension EshteriliStatusX on EshteriliStatus {
         return 'priced_waiting_approval';
       case EshteriliStatus.inProgress:
         return 'in_progress';
+      case EshteriliStatus.cancelRequested:
+        return 'cancel_requested';
+      case EshteriliStatus.cancelledOnArrival:
+        return 'cancelled_on_arrival';
       case EshteriliStatus.completed:
         return 'completed';
       case EshteriliStatus.cancelled:
@@ -32,11 +38,15 @@ extension EshteriliStatusX on EshteriliStatus {
   String get labelArabic {
     switch (this) {
       case EshteriliStatus.pendingPricing:
-        return 'قيد التسعير ⏳';
+        return 'بانتظار توجيه مندوب ⏳';
       case EshteriliStatus.pricedWaitingApproval:
         return 'بانتظار موافقتك على السعر 💬';
       case EshteriliStatus.inProgress:
         return 'جاري الشراء والتوصيل 🛵';
+      case EshteriliStatus.cancelRequested:
+        return 'طلب إلغاء بعد التحرك ⏳';
+      case EshteriliStatus.cancelledOnArrival:
+        return 'ملغي عند الوصول ⚠️';
       case EshteriliStatus.completed:
         return 'تم التسليم بنجاح ✅';
       case EshteriliStatus.cancelled:
@@ -44,12 +54,21 @@ extension EshteriliStatusX on EshteriliStatus {
     }
   }
 
+  bool get isTerminal =>
+      this == EshteriliStatus.completed ||
+      this == EshteriliStatus.cancelled ||
+      this == EshteriliStatus.cancelledOnArrival;
+
   static EshteriliStatus fromCode(String? code) {
     switch (code) {
       case 'priced_waiting_approval':
         return EshteriliStatus.pricedWaitingApproval;
       case 'in_progress':
         return EshteriliStatus.inProgress;
+      case 'cancel_requested':
+        return EshteriliStatus.cancelRequested;
+      case 'cancelled_on_arrival':
+        return EshteriliStatus.cancelledOnArrival;
       case 'completed':
         return EshteriliStatus.completed;
       case 'cancelled':
@@ -60,6 +79,87 @@ extension EshteriliStatusX on EshteriliStatus {
   }
 }
 
+/// فئة طلبات خدمة «إشتريلي» القابلة للتعديل من لوحة التحكم
+class EshteriliCategory {
+  final String id;
+  final String name;
+  final int sortOrder;
+  final bool isActive;
+
+  const EshteriliCategory({
+    required this.id,
+    required this.name,
+    this.sortOrder = 0,
+    this.isActive = true,
+  });
+
+  factory EshteriliCategory.fromJson(Map<String, dynamic> json, String docId) {
+    return EshteriliCategory(
+      id: docId,
+      name: (json['name'] as String? ?? '').trim(),
+      sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
+      isActive: json['isActive'] as bool? ?? true,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'name': name,
+      'sortOrder': sortOrder,
+      'isActive': isActive,
+    };
+  }
+}
+
+/// بند منظم داخل طلب «إشتريلي» (فئة + المطلوب + الكمية)
+class EshteriliOrderItem {
+  final String category;
+  final String name;
+  final String quantity;
+
+  const EshteriliOrderItem({
+    required this.category,
+    required this.name,
+    required this.quantity,
+  });
+
+  factory EshteriliOrderItem.fromJson(Map<String, dynamic> json) {
+    return EshteriliOrderItem(
+      category: (json['category'] as String? ?? '').trim(),
+      name: (json['name'] as String? ?? '').trim(),
+      quantity: (json['quantity'] as String? ?? '1').trim(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'category': category,
+      'name': name,
+      'quantity': quantity,
+    };
+  }
+
+  String get formattedLine =>
+      '[$category] $name (${quantity.isEmpty ? '1' : quantity})';
+}
+
+/// بيانات المندوب المتاح للتعيين الآلي/اليدوي من لوحة التحكم
+class EshteriliAgentOption {
+  final String uid;
+  final String name;
+  final String phone;
+  final bool isAvailable;
+  final int activeOrdersCount;
+
+  const EshteriliAgentOption({
+    required this.uid,
+    required this.name,
+    required this.phone,
+    this.isAvailable = true,
+    this.activeOrdersCount = 0,
+  });
+}
+
 /// نموذج طلب خدمة «إشتريلي»
 class EshteriliOrder {
   final String id;
@@ -67,9 +167,10 @@ class EshteriliOrder {
   final String userId;
   final String userName;
   final String userPhone;
-  final String itemsDescription; // تفاصيل المشتريات والطلبات
+  final List<EshteriliOrderItem> items; // قائمة البنود المنظمة (فئة + بند + كمية)
+  final String itemsDescription; // تفاصيل المشتريات المنسقة
   final double estimatedBudget; // الميزانية المتوقعة من العميل
-  final String storeOrArea; // المكان المفضل للشراء (محل معين أو منطقة)
+  final String storeOrArea; // المكان المفضل للشراء / الوجهة
   final String deliveryAddress; // عنوان التوصيل بالقرية
   final EshteriliStatus status;
   final double itemCost; // تكلفة البضاعة الفعلية المحددة من المندوب/الأدمن
@@ -79,10 +180,15 @@ class EshteriliOrder {
   final String assignedAgentId;
   final String assignedAgentName;
   final String assignedAgentPhone;
-  final String imageUrl; // صورة ملحقة بالطلب (روشتة، قائمة مكتوبة بخط اليد، صورة المنتج)
+  final String imageUrl; // صورة ملحقة بالطلب (روشتة، قائمة مكتوبة بخط اليد)
   final List<String> imageUrls;
   final String receiptImageUrl; // صورة فاتورة المحل الورقية المرفوعة من المندوب
   final String notes;
+  final bool arrivedAtCustomer; // هل سجل المندوب وصوله لموقع العميل
+  final DateTime? arrivedAt;
+  final String cancellationReason; // سبب الإلغاء أو الرفض عند الوصول
+  final int failedCodeAttempts; // محاولات إدخال الكود الخاطئ لحماية التسليم
+  final bool financialLocked; // قفل التعديلات المالية بعد التسليم أو الإغلاق
   final DateTime createdAt;
   final DateTime? deliveredAt;
 
@@ -92,6 +198,7 @@ class EshteriliOrder {
     required this.userId,
     required this.userName,
     required this.userPhone,
+    this.items = const [],
     required this.itemsDescription,
     required this.estimatedBudget,
     required this.storeOrArea,
@@ -108,6 +215,11 @@ class EshteriliOrder {
     this.imageUrls = const [],
     this.receiptImageUrl = '',
     this.notes = '',
+    this.arrivedAtCustomer = false,
+    this.arrivedAt,
+    this.cancellationReason = '',
+    this.failedCodeAttempts = 0,
+    this.financialLocked = false,
     required this.createdAt,
     this.deliveredAt,
   });
@@ -119,12 +231,20 @@ class EshteriliOrder {
   bool get isPriced => itemCost > 0 || serviceFee > 0 || deliveryFee > 0;
 
   factory EshteriliOrder.fromJson(Map<String, dynamic> json, String docId) {
+    final rawItems = json['items'] as List<dynamic>?;
+    final parsedItems = rawItems
+            ?.whereType<Map>()
+            .map((m) => EshteriliOrderItem.fromJson(Map<String, dynamic>.from(m)))
+            .toList() ??
+        const <EshteriliOrderItem>[];
+
     return EshteriliOrder(
       id: docId,
       orderNumber: json['orderNumber'] as String? ?? 'ESH-$docId',
       userId: json['userId'] as String? ?? '',
       userName: json['userName'] as String? ?? '',
       userPhone: json['userPhone'] as String? ?? '',
+      items: parsedItems,
       itemsDescription: json['itemsDescription'] as String? ?? '',
       estimatedBudget: (json['estimatedBudget'] as num?)?.toDouble() ?? 0.0,
       storeOrArea: json['storeOrArea'] as String? ?? '',
@@ -138,9 +258,17 @@ class EshteriliOrder {
       assignedAgentName: json['assignedAgentName'] as String? ?? '',
       assignedAgentPhone: json['assignedAgentPhone'] as String? ?? '',
       imageUrl: json['imageUrl'] as String? ?? '',
-      imageUrls: (json['imageUrls'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
+      imageUrls: (json['imageUrls'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
       receiptImageUrl: json['receiptImageUrl'] as String? ?? '',
       notes: json['notes'] as String? ?? '',
+      arrivedAtCustomer: json['arrivedAtCustomer'] as bool? ?? false,
+      arrivedAt: tsToDateTime(json['arrivedAt']),
+      cancellationReason: json['cancellationReason'] as String? ?? '',
+      failedCodeAttempts: (json['failedCodeAttempts'] as num?)?.toInt() ?? 0,
+      financialLocked: json['financialLocked'] as bool? ?? false,
       createdAt: tsToDateTime(json['createdAt']) ?? DateTime.now(),
       deliveredAt: tsToDateTime(json['deliveredAt']),
     );
@@ -152,6 +280,7 @@ class EshteriliOrder {
       'userId': userId,
       'userName': userName,
       'userPhone': userPhone,
+      'items': items.map((e) => e.toJson()).toList(),
       'itemsDescription': itemsDescription,
       'estimatedBudget': estimatedBudget,
       'storeOrArea': storeOrArea,
@@ -169,8 +298,14 @@ class EshteriliOrder {
       'imageUrls': imageUrls,
       'receiptImageUrl': receiptImageUrl,
       'notes': notes,
+      'arrivedAtCustomer': arrivedAtCustomer,
+      'arrivedAt': arrivedAt != null ? Timestamp.fromDate(arrivedAt!) : null,
+      'cancellationReason': cancellationReason,
+      'failedCodeAttempts': failedCodeAttempts,
+      'financialLocked': financialLocked,
       'createdAt': Timestamp.fromDate(createdAt),
-      'deliveredAt': deliveredAt != null ? Timestamp.fromDate(deliveredAt!) : null,
+      'deliveredAt':
+          deliveredAt != null ? Timestamp.fromDate(deliveredAt!) : null,
     };
   }
 
@@ -186,6 +321,11 @@ class EshteriliOrder {
     List<String>? imageUrls,
     String? receiptImageUrl,
     String? notes,
+    bool? arrivedAtCustomer,
+    DateTime? arrivedAt,
+    String? cancellationReason,
+    int? failedCodeAttempts,
+    bool? financialLocked,
     DateTime? deliveredAt,
   }) {
     return EshteriliOrder(
@@ -194,6 +334,7 @@ class EshteriliOrder {
       userId: userId,
       userName: userName,
       userPhone: userPhone,
+      items: items,
       itemsDescription: itemsDescription,
       estimatedBudget: estimatedBudget,
       storeOrArea: storeOrArea,
@@ -210,6 +351,11 @@ class EshteriliOrder {
       imageUrls: imageUrls ?? this.imageUrls,
       receiptImageUrl: receiptImageUrl ?? this.receiptImageUrl,
       notes: notes ?? this.notes,
+      arrivedAtCustomer: arrivedAtCustomer ?? this.arrivedAtCustomer,
+      arrivedAt: arrivedAt ?? this.arrivedAt,
+      cancellationReason: cancellationReason ?? this.cancellationReason,
+      failedCodeAttempts: failedCodeAttempts ?? this.failedCodeAttempts,
+      financialLocked: financialLocked ?? this.financialLocked,
       createdAt: createdAt,
       deliveredAt: deliveredAt ?? this.deliveredAt,
     );
