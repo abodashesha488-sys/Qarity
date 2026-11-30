@@ -264,6 +264,7 @@ class CommercialReceiptDialog {
       ..writeln('---------------------------------')
       ..writeln('📌 ملاحظة هامة:')
       ..writeln('"${order.marketNotice}"')
+      ..writeln('📞 للشكاوى أو التعديلات (واتساب الإدارة): 01032231330')
       ..writeln('═════════════════════════════════');
 
     _showReceiptModal(
@@ -342,6 +343,53 @@ class CommercialReceiptDialog {
                 height: 1.4,
                 fontFamily: 'Cairo',
               ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF16A34A).withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: const Color(0xFF16A34A).withValues(alpha: 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'لوجود أي شكوى أو طلب تعديل على الفاتورة تواصل مع إدارة التطبيق:',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    fontFamily: 'Cairo',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF16A34A),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () {
+                    final wa = egyptianWhatsAppUrl('01032231330');
+                    if (wa != null) {
+                      final msg =
+                          'السلام عليكم، لدي استفسار/شكوى بخصوص فاتورة إتسوقلي رقم ($orderNum)';
+                      launchWhatsAppUrl('$wa?text=${Uri.encodeComponent(msg)}');
+                    }
+                  },
+                  icon: const Icon(Icons.chat_rounded, size: 18),
+                  label: const Text(
+                    'واتساب الإدارة: 01032231330',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Cairo',
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

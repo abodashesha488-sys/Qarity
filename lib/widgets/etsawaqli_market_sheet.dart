@@ -290,7 +290,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
 
     setState(() => _isSubmitting = true);
     try {
-      await _service.createOrder(
+      final orderId = await _service.createOrder(
         userId: uid,
         userName: name,
         userPhone: PhoneValidator.normalize(phone) ?? phone,
@@ -310,21 +310,39 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
       _customItems.clear();
       _notesCtrl.clear();
 
+      String createdInvoiceNumber = '';
+      String createdClaimCode = '';
+      try {
+        final createdSnap = await _service.watchMyOrders(uid).first;
+        final created = createdSnap.where((o) => o.id == orderId).firstOrNull;
+        if (created != null) {
+          createdInvoiceNumber = created.invoiceNumber;
+          createdClaimCode = created.claimCode;
+        }
+      } catch (_) {}
+
       if (mounted) {
         setState(() {
           _isSubmitting = false;
           _currentView = 2; // الانتقال مباشرة لسجل العمليات
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFF16A34A),
-            content: Text(
-              'تم تسجيل طلب تسوقك بنجاح! ستتسوق المندوبة وتوصل لك يوم السوق حتى باب بيتك 🧺',
-              style: TextStyle(fontFamily: 'Cairo'),
+        if (createdInvoiceNumber.isNotEmpty && createdClaimCode.isNotEmpty) {
+          await _showOrderCreatedConfirmation(
+            invoiceNumber: createdInvoiceNumber,
+            claimCode: createdClaimCode,
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              backgroundColor: Color(0xFF16A34A),
+              content: Text(
+                'تم تسجيل طلب تسوقك بنجاح! ستتسوق المندوبة وتوصل لك يوم السوق حتى باب بيتك 🧺',
+                style: TextStyle(fontFamily: 'Cairo'),
+              ),
             ),
-          ),
-        );
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -1774,7 +1792,6 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
   // ───────────────────────── 4. شيت تفاصيل العملية بالكامل (بدون كود التسليم) ─────────────────────────
   void _showOrderDetailSheet(BuildContext context, ThemeData theme, EtsawaqliOrder order) {
     final isCancelled = order.status == 'cancelled';
-    final isInProgress = order.status == 'shopping' || order.status == 'delivering' || order.status == 'pending';
 
     showModalBottomSheet(
       context: context,
@@ -2037,13 +2054,42 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
                         ),
                       ),
 
-                      if (isInProgress) ...[
+                      const SizedBox(height: 8),
+
+                      // زر واتساب الإدارة للشكاوى والتعديلات
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF16A34A),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () {
+                          final wa = egyptianWhatsAppUrl('01032231330');
+                          if (wa != null) {
+                            final msg =
+                                'السلام عليكم، لدي شكوى أو تعديل على فاتورة إتسوقلي رقم (${order.invoiceNumber})';
+                            launchWhatsAppUrl('$wa?text=${Uri.encodeComponent(msg)}');
+                          }
+                        },
+                        icon: const Icon(Icons.support_agent_rounded, size: 18),
+                        label: const Text(
+                          'شكوى أو تعديل — واتساب الإدارة (01032231330)',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+
+                      if (!order.isTerminal && order.status != 'cancel_requested') ...[
                         const SizedBox(height: 6),
                         Center(
                           child: TextButton.icon(
                             style: TextButton.styleFrom(foregroundColor: Colors.red),
                             icon: const Icon(Icons.cancel_outlined, size: 16),
-                            label: const Text('إلغاء الطلب', style: TextStyle(fontSize: 11.5)),
+                            label: Text(
+                              (order.status == 'shopping' || order.status == 'delivering')
+                                  ? 'طلب إلغاء (بعد التحرك)'
+                                  : 'إلغاء الطلب',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
                             onPressed: () async {
                               Navigator.pop(ctx);
                               await _confirmCancelOrder(order);
@@ -2081,7 +2127,144 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
     );
   }
 
+  Future<void> _showOrderCreatedConfirmation({
+    required String invoiceNumber,
+    required String claimCode,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.check_circle_rounded,
+                color: Color(0xFF16A34A), size: 26),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'تم تسجيل طلب التسوق بنجاح!',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'رقم الفاتورة: $invoiceNumber',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF16A34A).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFF16A34A).withValues(alpha: 0.3),
+                ),
+              ),
+              child: Column(
+                children: [
+                  const Text(
+                    'كود التسليم السري (احتفظ به)',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF15803D),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    claimCode,
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 6,
+                      color: Color(0xFF14532D),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'أعطِ هذا الكود للمندوب فقط عند استلام المشتريات. الكود لا يظهر في الفاتورة المطبوعة.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11.5, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('حسناً، متابعة الفاتورة'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _confirmCancelOrder(EtsawaqliOrder order) async {
+    if (order.status == 'shopping' || order.status == 'delivering') {
+      final reasonCtrl = TextEditingController();
+      final sendLate = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('طلب إلغاء بعد تحرك المندوب',
+              style: TextStyle(fontFamily: 'Cairo')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'تم توجيه طلبك للمندوب بالفعل. في حال الإلغاء بعد التحرك أو عند الوصول قد تُحتسب رسوم مشوار التوصيل.',
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 12.5),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reasonCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'سبب الإلغاء *',
+                  border: OutlineInputBorder(),
+                ),
+                maxLines: 2,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('تراجع')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('إرسال طلب الإلغاء'),
+            ),
+          ],
+        ),
+      );
+      if (sendLate == true && mounted) {
+        final reason = reasonCtrl.text.trim().isEmpty
+            ? 'طلب إلغاء من العميل بعد التحرك'
+            : reasonCtrl.text.trim();
+        await _service.requestLateCancel(order.id, reason: reason);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'تم إرسال طلب الإلغاء للإدارة والمندوب للمراجعة',
+                style: TextStyle(fontFamily: 'Cairo'),
+              ),
+            ),
+          );
+        }
+      }
+      return;
+    }
+
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(

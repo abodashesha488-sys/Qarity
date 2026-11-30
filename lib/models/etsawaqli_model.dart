@@ -217,12 +217,18 @@ class EtsawaqliOrder {
   final double totalAmount; // الإجمالي النهائي
   final String claimCode; // كود الاستلام السري 4 أرقام
   final String
-      status; // pending / shopping / delivering / completed / cancelled
+      status; // pending / shopping / delivering / cancel_requested / cancelled_on_arrival / completed / cancelled
+  final String assignedAgentId;
   final String shopperName; // اسم مندوبة/مندوب التسوق
   final String shopperPhone;
   final String deliveryAddress;
   final DateTime createdAt;
   final DateTime? deliveredAt;
+  final bool arrivedAtCustomer;
+  final DateTime? arrivedAt;
+  final String cancellationReason;
+  final int failedCodeAttempts;
+  final bool financialLocked;
   final bool isRecurringWeekly; // اشتراك أسبوعي تلقائي
   final String notes;
 
@@ -242,14 +248,25 @@ class EtsawaqliOrder {
     required this.totalAmount,
     required this.claimCode,
     this.status = 'pending',
+    this.assignedAgentId = '',
     this.shopperName = '',
     this.shopperPhone = '',
     required this.deliveryAddress,
     required this.createdAt,
     this.deliveredAt,
+    this.arrivedAtCustomer = false,
+    this.arrivedAt,
+    this.cancellationReason = '',
+    this.failedCodeAttempts = 0,
+    this.financialLocked = false,
     this.isRecurringWeekly = false,
     this.notes = '',
   });
+
+  bool get isTerminal =>
+      status == 'completed' ||
+      status == 'cancelled' ||
+      status == 'cancelled_on_arrival';
 
   /// نص الملاحظة الإلزامية في نهاية فاتورة التسوق
   static const String marketNoticeText =
@@ -263,6 +280,10 @@ class EtsawaqliOrder {
         return 'المندوبة تتسوق لك الآن 🧺';
       case 'delivering':
         return 'جاري التوصيل لباب بيتك 🛵';
+      case 'cancel_requested':
+        return 'طلب إلغاء بعد التحرك ⏳';
+      case 'cancelled_on_arrival':
+        return 'ملغي عند الوصول ⚠️';
       case 'completed':
         return 'تم التسليم بنجاح ✅';
       case 'cancelled':
@@ -294,11 +315,17 @@ class EtsawaqliOrder {
       totalAmount: (json['totalAmount'] as num?)?.toDouble() ?? 0.0,
       claimCode: json['claimCode'] as String? ?? '0000',
       status: json['status'] as String? ?? 'pending',
+      assignedAgentId: json['assignedAgentId'] as String? ?? '',
       shopperName: json['shopperName'] as String? ?? '',
       shopperPhone: json['shopperPhone'] as String? ?? '',
       deliveryAddress: json['deliveryAddress'] as String? ?? '',
       createdAt: tsToDateTime(json['createdAt']) ?? DateTime.now(),
       deliveredAt: tsToDateTime(json['deliveredAt']),
+      arrivedAtCustomer: json['arrivedAtCustomer'] as bool? ?? false,
+      arrivedAt: tsToDateTime(json['arrivedAt']),
+      cancellationReason: json['cancellationReason'] as String? ?? '',
+      failedCodeAttempts: (json['failedCodeAttempts'] as num?)?.toInt() ?? 0,
+      financialLocked: json['financialLocked'] as bool? ?? false,
       isRecurringWeekly: json['isRecurringWeekly'] as bool? ?? false,
       notes: json['notes'] as String? ?? '',
     );
@@ -320,9 +347,15 @@ class EtsawaqliOrder {
       'totalAmount': totalAmount,
       'claimCode': claimCode,
       'status': status,
+      'assignedAgentId': assignedAgentId,
       'shopperName': shopperName,
       'shopperPhone': shopperPhone,
       'deliveryAddress': deliveryAddress,
+      'arrivedAtCustomer': arrivedAtCustomer,
+      'arrivedAt': arrivedAt != null ? Timestamp.fromDate(arrivedAt!) : null,
+      'cancellationReason': cancellationReason,
+      'failedCodeAttempts': failedCodeAttempts,
+      'financialLocked': financialLocked,
       'isRecurringWeekly': isRecurringWeekly,
       'createdAt': Timestamp.fromDate(createdAt),
       'deliveredAt':

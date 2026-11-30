@@ -2228,48 +2228,99 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (order.status != 'completed') ...[
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF16A34A),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    if (!order.isTerminal && !order.financialLocked) ...[
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF16A34A),
+                          visualDensity: VisualDensity.compact,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () =>
+                            _openVerifyEtsawaqliDeliveryDialog(order),
+                        icon: const Icon(Icons.verified_outlined, size: 17),
+                        label: const Text('تأكيد التسليم بالكود 🔑',
+                            style: TextStyle(
+                                fontFamily: 'Cairo', fontSize: 11.5)),
+                      ),
+                      ActionChip(
+                        avatar: const Icon(Icons.two_wheeler_rounded,
+                            size: 16, color: Color(0xFF16A34A)),
+                        label: Text(
+                          order.assignedAgentId.isEmpty
+                              ? 'توجيه لمندوب 🧺'
+                              : 'المندوب: ${order.shopperName}',
+                          style: const TextStyle(
+                              fontFamily: 'Cairo', fontSize: 11),
+                        ),
+                        onPressed: () =>
+                            _openAssignEtsawaqliAgentDialog(order),
+                      ),
+                      if (order.status == 'shopping' ||
+                          order.status == 'delivering' ||
+                          order.status == 'cancel_requested')
+                        ActionChip(
+                          avatar: const Icon(Icons.report_problem_outlined,
+                              size: 15, color: Colors.red),
+                          label: const Text('إلغاء عند الوصول',
+                              style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 11,
+                                  color: Colors.red)),
+                          onPressed: () =>
+                              _openCancelOnArrivalEtsawaqliDialog(order),
+                        ),
+                      PopupMenuButton<String>(
+                        tooltip: 'تغيير حالة الفاتورة',
+                        onSelected: (val) async {
+                          await _etsawaqliService.updateOrderStatus(
+                              order.id, val);
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                              value: 'pending',
+                              child: Text('قيد الانتظار ⏳',
+                                  style: TextStyle(
+                                      fontFamily: 'Cairo', fontSize: 11))),
+                          PopupMenuItem(
+                              value: 'shopping',
+                              child: Text('جاري التسوق 🧺',
+                                  style: TextStyle(
+                                      fontFamily: 'Cairo', fontSize: 11))),
+                          PopupMenuItem(
+                              value: 'delivering',
+                              child: Text('في طريق التوصيل 🛵',
+                                  style: TextStyle(
+                                      fontFamily: 'Cairo', fontSize: 11))),
+                          PopupMenuItem(
+                              value: 'cancelled',
+                              child: Text('ملغي ❌',
+                                  style: TextStyle(
+                                      fontFamily: 'Cairo', fontSize: 11))),
+                        ],
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          onPressed: () => _openVerifyEtsawaqliDeliveryDialog(order),
-                          icon: const Icon(Icons.verified_outlined, size: 18),
-                          label: const Text('تأكيد التسليم برمز العميل 🔑', style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                          child: const Icon(Icons.more_horiz),
                         ),
                       ),
-                      const SizedBox(width: 8),
                     ],
-                    PopupMenuButton<String>(
-                      tooltip: 'تغيير حالة الفاتورة',
-                      onSelected: (val) async {
-                        await _etsawaqliService.updateOrderStatus(order.id, val);
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'pending', child: Text('قيد الانتظار ⏳', style: TextStyle(fontFamily: 'Cairo', fontSize: 11))),
-                        PopupMenuItem(value: 'in_preparation', child: Text('جاري الشراء 🧺', style: TextStyle(fontFamily: 'Cairo', fontSize: 11))),
-                        PopupMenuItem(value: 'delivering', child: Text('في طريق التوصيل 🛵', style: TextStyle(fontFamily: 'Cairo', fontSize: 11))),
-                        PopupMenuItem(value: 'completed', child: Text('مكتمل ✅', style: TextStyle(fontFamily: 'Cairo', fontSize: 11))),
-                        PopupMenuItem(value: 'cancelled', child: Text('ملغي ❌', style: TextStyle(fontFamily: 'Cairo', fontSize: 11))),
-                      ],
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.more_horiz),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
                     IconButton.filledTonal(
                       tooltip: 'طباعة ومشاركة فاتورة الكاشير',
-                      icon: const Icon(Icons.print_rounded, size: 20, color: Color(0xFF16A34A)),
-                      onPressed: () => CommercialReceiptDialog.showEtsawaqliReceipt(context, order: order),
+                      icon: const Icon(Icons.print_rounded,
+                          size: 20, color: Color(0xFF16A34A)),
+                      onPressed: () =>
+                          CommercialReceiptDialog.showEtsawaqliReceipt(context,
+                              order: order),
                     ),
                   ],
                 ),
@@ -2279,6 +2330,135 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _openAssignEtsawaqliAgentDialog(EtsawaqliOrder order) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('توجيه فاتورة ${order.invoiceNumber} لمندوب',
+            style: const TextStyle(fontFamily: 'Cairo', fontSize: 15)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: StreamBuilder<List<EshteriliAgentOption>>(
+            stream: _etsawaqliService.watchAvailableAgents(),
+            builder: (context, snap) {
+              final agents = snap.data ?? [];
+              if (agents.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('لا يوجد حسابات بدور «مندوب توصيل» حالياً.',
+                      style: TextStyle(fontFamily: 'Cairo')),
+                );
+              }
+              return ListView.separated(
+                shrinkWrap: true,
+                itemCount: agents.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final a = agents[index];
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: (a.isAvailable
+                              ? const Color(0xFF16A34A)
+                              : Colors.orange)
+                          .withValues(alpha: 0.15),
+                      child: Icon(Icons.two_wheeler_rounded,
+                          color: a.isAvailable
+                              ? const Color(0xFF16A34A)
+                              : Colors.orange),
+                    ),
+                    title: Text(a.name,
+                        style: const TextStyle(
+                            fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
+                    subtitle: Text(
+                      '${a.isAvailable ? 'متفرغ ✅' : 'مشغول'} · طلبات نشطة: ${a.activeOrdersCount}',
+                      style:
+                          const TextStyle(fontFamily: 'Cairo', fontSize: 11.5),
+                    ),
+                    trailing: FilledButton(
+                      onPressed: () async {
+                        await _etsawaqliService.assignAgentAtomically(
+                          orderId: order.id,
+                          agentId: a.uid,
+                          agentName: a.name,
+                          agentPhone: a.phone,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      child: const Text('تعيين'),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openCancelOnArrivalEtsawaqliDialog(
+      EtsawaqliOrder order) async {
+    final reasonCtrl = TextEditingController(
+      text: order.cancellationReason.isNotEmpty
+          ? order.cancellationReason
+          : 'العميل ألغى الفاتورة عند وصول المندوب',
+    );
+    final compCtrl = TextEditingController(
+      text: order.deliveryFee > 0 ? order.deliveryFee.toStringAsFixed(0) : '15',
+    );
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('توثيق إلغاء عند الوصول ⚠️',
+            style: TextStyle(fontFamily: 'Cairo')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(
+                labelText: 'سبب الإلغاء عند الوصول *',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: compCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'رسوم مشوار المندوب المحفوظة (ج.م)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('تراجع')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('توثيق وحفظ المشوار'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _etsawaqliService.markCancelledOnArrival(
+        orderId: order.id,
+        reason: reasonCtrl.text.trim(),
+        deliveryCompensationFee:
+            double.tryParse(compCtrl.text.trim()) ?? 15.0,
+      );
+    }
   }
 
   // نافذة تأكيد تسليم فاتورة إتسوقلي
@@ -2378,13 +2558,18 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
         ),
         Expanded(
           child: StreamBuilder<List<EtsawaqliProductItem>>(
-            stream: _etsawaqliService.watchProducts(category: _etsawaqliCategoryFilter),
+            stream: _etsawaqliService.watchAllProductsForAdmin(),
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
 
-              final products = snap.data ?? [];
+              var products = snap.data ?? [];
+              if (_etsawaqliCategoryFilter != 'الكل') {
+                products = products
+                    .where((p) => p.category == _etsawaqliCategoryFilter)
+                    .toList();
+              }
               if (products.isEmpty) {
                 return Center(
                   child: Column(

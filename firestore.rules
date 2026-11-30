@@ -713,8 +713,8 @@ service cloud.firestore {
       allow update: if isCommercialAdmin()
                     || isDeliveryAgent()
                     || (accountActive() && resource.data.userId == request.auth.uid
-                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-                        && request.resource.data.status == 'cancelled');
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancellationReason'])
+                        && request.resource.data.status in ['cancelled', 'cancel_requested']);
       allow delete: if isCommercialAdmin();
     }
 

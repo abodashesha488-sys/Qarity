@@ -137,6 +137,95 @@ void main() {
     });
   });
 
+  group('EtsawaqliService Catalog Merge & Atomic Workflow Tests', () {
+    test('adding custom product keeps defaultProducts intact', () async {
+      final fakeFirestore = FakeFirebaseFirestore();
+      final svc = EtsawaqliService(firestore: fakeFirestore);
+
+      await svc.upsertProduct(
+        const EtsawaqliProductItem(
+          id: 'custom_mango_1',
+          name: 'مانجو عويس بلدي',
+          category: 'فواكه',
+          unit: 'كيلو',
+          estimatedPrice: 65.0,
+        ),
+      );
+
+      final list = await svc.watchProducts().first;
+      expect(list.length, greaterThan(EtsawaqliService.defaultProducts.length));
+      expect(list.any((p) => p.id == 'veg_tomato'), isTrue);
+      expect(list.any((p) => p.id == 'custom_mango_1'), isTrue);
+    });
+
+    test('assignAgentAtomically and verifyAndDeliverOrder enforce code & accounting', () async {
+      final fakeFirestore = FakeFirebaseFirestore();
+      final svc = EtsawaqliService(firestore: fakeFirestore);
+
+      await fakeFirestore.collection('users').doc('agent_ts_1').set({
+        'name': 'سلمى المندوبة',
+        'phone': '01055556666',
+        'role': 'delivery_agent',
+        'isAgentAvailable': true,
+        'activeEtsawaqliCount': 0,
+      });
+
+      final orderId = await svc.createOrder(
+        userId: 'cust_ts_1',
+        userName: 'أحمد حسن',
+        userPhone: '01022223333',
+        marketId: 'market_friday_abudshisha',
+        marketName: 'سوق الجمعة',
+        marketDay: 'الجمعة',
+        items: const [
+          EtsawaqliCartItem(
+            productId: 'veg_tomato',
+            productName: 'طماطم بلدي طازة',
+            category: 'خضروات',
+            unit: 'كيلو',
+            quantity: 2,
+            unitPrice: 15,
+          ),
+        ],
+        itemsSubtotal: 30,
+        serviceFee: 25,
+        deliveryFee: 15,
+        deliveryAddress: 'وسط القرية',
+      );
+
+      await svc.assignAgentAtomically(
+        orderId: orderId,
+        agentId: 'agent_ts_1',
+        agentName: 'سلمى المندوبة',
+        agentPhone: '01055556666',
+      );
+
+      final snap = await fakeFirestore.collection('etsawaqli_orders').doc(orderId).get();
+      final code = snap.data()?['claimCode'] as String;
+
+      expect(
+        await svc.verifyAndDeliverOrder(
+          orderId: orderId,
+          inputCode: '0000',
+          shopperUid: 'agent_ts_1',
+        ),
+        isFalse,
+      );
+      expect(
+        await svc.verifyAndDeliverOrder(
+          orderId: orderId,
+          inputCode: code,
+          shopperUid: 'agent_ts_1',
+        ),
+        isTrue,
+      );
+
+      final done = await fakeFirestore.collection('etsawaqli_orders').doc(orderId).get();
+      expect(done.data()?['status'], 'completed');
+      expect(done.data()?['financialLocked'], isTrue);
+    });
+  });
+
   group('EtsawaqliMarketSheet UI & Workflow Tests', () {
     testWidgets('renders landing view with intro hero card and two main buttons', (tester) async {
       final fakeFirestore = FakeFirebaseFirestore();

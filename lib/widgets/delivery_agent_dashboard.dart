@@ -539,26 +539,70 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard> with Si
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo'))),
+          if (!order.isTerminal) ...[
+            if (!order.arrivedAtCustomer)
+              TextButton(
+                onPressed: () async {
+                  await _etsawaqliService.markArrivedAtCustomer(order.id);
+                  if (mounted) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('تم تسجيل وصولك لموقع العميل 📍',
+                            style: TextStyle(fontFamily: 'Cairo')),
+                      ),
+                    );
+                  }
+                },
+                child: const Text('وصلت للعميل 📍',
+                    style: TextStyle(fontFamily: 'Cairo')),
+              ),
+            TextButton(
+              onPressed: () async {
+                await _etsawaqliService.markCancelledOnArrival(
+                  orderId: order.id,
+                  reason: 'العميل ألغى الفاتورة عند وصول المندوب',
+                );
+                if (mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                          'تم توثيق الإلغاء عند الوصول وحفظ رسوم المشوار ⚠️',
+                          style: TextStyle(fontFamily: 'Cairo')),
+                    ),
+                  );
+                }
+              },
+              child: const Text('ألغى عند الوصول ⚠️',
+                  style: TextStyle(color: Colors.red, fontFamily: 'Cairo')),
+            ),
+          ],
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo'))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
             onPressed: order.status == 'completed'
                 ? null
                 : () async {
-                    await ref.update({
-                      'status': 'completed',
-                      'deliveredAt': FieldValue.serverTimestamp(),
-                      'deliveredBy': agentUid,
-                    });
+                    final ok = await _etsawaqliService.verifyAndDeliverOrder(
+                      orderId: order.id,
+                      inputCode: _universalCodeCtrl.text.trim(),
+                      shopperUid: agentUid,
+                    );
                     if (mounted) {
                       Navigator.pop(context);
-                      _universalCodeCtrl.clear();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          backgroundColor: Color(0xFF16A34A),
-                          content: Text('تم توثيق تسليم فاتورة إتسوقلي بنجاح ✅', style: TextStyle(fontFamily: 'Cairo')),
-                        ),
-                      );
+                      if (ok) {
+                        _universalCodeCtrl.clear();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: const Color(0xFF16A34A),
+                            content: Text(
+                              'تم تسليم الطلب (${order.invoiceNumber}) للعميل (${order.userName}) ✅',
+                              style: const TextStyle(fontFamily: 'Cairo'),
+                            ),
+                          ),
+                        );
+                      }
                     }
                   },
             child: Text(
