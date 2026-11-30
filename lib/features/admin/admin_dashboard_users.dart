@@ -456,13 +456,8 @@ class _UsersPageState extends State<_UsersPage> {
                         _miniStat(
                             theme, 'النساء', '$women', const Color(0xFFAD1457)),
                         const SizedBox(width: 8),
-                        _miniStat(
-                            theme,
-                            'بلا نوع',
-                            '$noGender',
-                            noGender > 0
-                                ? Colors.orange
-                                : Colors.grey.shade400),
+                        _miniStat(theme, 'بلا نوع', '$noGender',
+                            noGender > 0 ? Colors.orange : Colors.grey.shade400),
                         const SizedBox(width: 8),
                         _miniStat(theme, 'الظاهر', '${filtered.length}',
                             Colors.brown),
