@@ -1,6 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+class QuickServiceDisabledException implements Exception {
+  final String message;
+  QuickServiceDisabledException(this.message);
+  @override
+  String toString() => message;
+}
+
 class QuickServiceKeys {
   static const String groupDeals = 'group_deals';
   static const String eshterili = 'eshterili';
@@ -129,13 +136,21 @@ class QuickServiceStatusService {
   Future<void> ensureEnabled(String serviceKey) async {
     final db = _db;
     if (db == null) return;
-    final snap =
-        await db.collection('quick_services_status').doc(serviceKey).get();
-    if (snap.exists && snap.data() != null) {
-      final status = QuickServiceStatusModel.fromJson(snap.data()!, serviceKey);
-      if (!status.isEnabled) {
-        throw Exception(status.statusMessage);
+    try {
+      final snap =
+          await db.collection('quick_services_status').doc(serviceKey).get();
+      if (snap.exists && snap.data() != null) {
+        final status =
+            QuickServiceStatusModel.fromJson(snap.data()!, serviceKey);
+        if (!status.isEnabled) {
+          throw QuickServiceDisabledException(status.statusMessage);
+        }
       }
+    } on QuickServiceDisabledException {
+      rethrow;
+    } on FirebaseException {
+      // في حال عدم نشر قواعد قراءة quick_services_status بعد أو انقطاع الشبكة، لا نعطل الطلبات
+      return;
     }
   }
 }

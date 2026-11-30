@@ -30,6 +30,10 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
   final GroupDealService _service = GroupDealService();
   final UserService _userService = UserService();
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+  ScaffoldMessengerState get _messenger =>
+      _messengerKey.currentState ?? ScaffoldMessenger.of(context);
 
   String? _activeDealId;
   int _selectedQuantity = 1;
@@ -104,7 +108,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
       BuildContext context, GroupDealModel deal) async {
     final uid = _auth.currentUser?.uid;
     if (uid == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messenger.showSnackBar(
         const SnackBar(
             content: Text('يرجى تسجيل الدخول أولاً لطلب فتح الصفقة',
                 style: TextStyle(fontFamily: 'Cairo'))),
@@ -124,7 +128,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
 
     if (context.mounted) {
       if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        _messenger.showSnackBar(
           const SnackBar(
             backgroundColor: Color(0xFF16A34A),
             content: Text(
@@ -133,7 +137,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
           ),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
+        _messenger.showSnackBar(
           const SnackBar(
             content: Text(
                 'لقد قمت بطلب فتح هذه الصفقة مسبقاً، طلبك مسجل لدى الإدارة ⏳',
@@ -149,49 +153,55 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     final theme = Theme.of(context);
     final uid = _auth.currentUser?.uid ?? '';
 
-    return ServiceMaintenanceGate(
-      serviceKey: QuickServiceKeys.groupDeals,
-      serviceTitle: 'صفقات اليوم بسعر الجملة 🔥',
-      child: StreamBuilder<List<GroupDealModel>>(
-      stream: _service.watchActiveDeals(),
-      builder: (context, snapshot) {
-        final deals = snapshot.data ?? [];
-        if (deals.isEmpty) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: const Center(child: CircularProgressIndicator()),
-            );
-          }
+    return ScaffoldMessenger(
+      key: _messengerKey,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: ServiceMaintenanceGate(
+          serviceKey: QuickServiceKeys.groupDeals,
+          serviceTitle: 'صفقات اليوم بسعر الجملة 🔥',
+          child: StreamBuilder<List<GroupDealModel>>(
+            stream: _service.watchActiveDeals(),
+            builder: (context, snapshot) {
+              final deals = snapshot.data ?? [];
+              if (deals.isEmpty) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      borderRadius:
+                          const BorderRadius.vertical(top: Radius.circular(24)),
+                    ),
+                    child: const Center(child: CircularProgressIndicator()),
+                  );
+                }
 
-          final fallbackId =
-              _activeDealId ?? widget.dealId ?? widget.initialDealId;
-          if (fallbackId != null && fallbackId.isNotEmpty) {
-            return StreamBuilder<GroupDealModel?>(
-              stream: _service.watchDeal(fallbackId),
-              builder: (ctx, singleSnap) {
-                final d = singleSnap.data;
-                if (d == null) return _buildEmptySheet(context, theme);
-                return _buildSheetBody(context, theme, uid, d, [d]);
-              },
-            );
-          }
-          return _buildEmptySheet(context, theme);
-        }
+                final fallbackId =
+                    _activeDealId ?? widget.dealId ?? widget.initialDealId;
+                if (fallbackId != null && fallbackId.isNotEmpty) {
+                  return StreamBuilder<GroupDealModel?>(
+                    stream: _service.watchDeal(fallbackId),
+                    builder: (ctx, singleSnap) {
+                      final d = singleSnap.data;
+                      if (d == null) return _buildEmptySheet(context, theme);
+                      return _buildSheetBody(context, theme, uid, d, [d]);
+                    },
+                  );
+                }
+                return _buildEmptySheet(context, theme);
+              }
 
-        final selectedDeal = _activeDealId != null
-            ? deals.firstWhere((d) => d.id == _activeDealId,
-                orElse: () => deals.first)
-            : deals.first;
+              final selectedDeal = _activeDealId != null
+                  ? deals.firstWhere((d) => d.id == _activeDealId,
+                      orElse: () => deals.first)
+                  : deals.first;
 
-        return _buildSheetBody(context, theme, uid, selectedDeal, deals);
-      },
-    ),
+              return _buildSheetBody(context, theme, uid, selectedDeal, deals);
+            },
+          ),
+        ),
+      ),
     );
   }
 
@@ -1340,7 +1350,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                           _isSubmitting = false;
                         });
                         if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          _messenger.showSnackBar(
                             const SnackBar(
                               content: Text('تم تعديل كمية الحجز بنجاح ✅',
                                   style: TextStyle(fontFamily: 'Cairo')),
@@ -1350,7 +1360,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
                       } catch (e) {
                         setState(() => _isSubmitting = false);
                         if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          _messenger.showSnackBar(
                             SnackBar(
                                 content: Text('تعذر تعديل الكمية: $e',
                                     style:
@@ -1435,7 +1445,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
               : reasonCtrl.text.trim(),
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          _messenger.showSnackBar(
             const SnackBar(
                 content: Text('تم إرسال طلب الإلغاء للإدارة بنجاح',
                     style: TextStyle(fontFamily: 'Cairo'))),
@@ -1480,7 +1490,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
           _isBookingOpen = false;
         });
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          _messenger.showSnackBar(
             const SnackBar(
                 content: Text('تم إلغاء حجزك بنجاح',
                     style: TextStyle(fontFamily: 'Cairo'))),
@@ -1489,7 +1499,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
       } catch (e) {
         setState(() => _isSubmitting = false);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          _messenger.showSnackBar(
             SnackBar(
                 content: Text('تعذر إلغاء الحجز: $e',
                     style: const TextStyle(fontFamily: 'Cairo'))),
@@ -1769,7 +1779,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     final phone = _phoneCtrl.text.trim();
 
     if (name.isEmpty || phone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messenger.showSnackBar(
         const SnackBar(
             content: Text('يرجى إدخال الاسم ورقم الهاتف لتأكيد الحجز')),
       );
@@ -1777,7 +1787,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     }
 
     if (_deliveryOption == 'home' && _deliveryAddressCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messenger.showSnackBar(
         const SnackBar(content: Text('يرجى إدخال عنوان المنزل للتوصيل')),
       );
       return;
@@ -1805,7 +1815,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
           _isBookingOpen = false;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
+        _messenger.showSnackBar(
           SnackBar(
             backgroundColor: const Color(0xFF16A34A),
             content: Text('تم تسجيل حجزك بنجاح! كود استلامك هو: $code'),
@@ -1815,7 +1825,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSubmitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
+        _messenger.showSnackBar(
           SnackBar(content: Text('حدث خطأ أثناء الحجز: $e')),
         );
       }

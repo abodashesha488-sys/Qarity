@@ -56,6 +56,10 @@ class EtsawaqliMarketSheet extends StatefulWidget {
 
 class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
   late final EtsawaqliService _service;
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+  ScaffoldMessengerState get _messenger =>
+      _messengerKey.currentState ?? ScaffoldMessenger.of(context);
 
   late int _currentView; // 0: نبذة وأزرار رئيسية, 1: قائمة المشتريات, 2: سجل العمليات
   late bool _isIntroExpanded;
@@ -182,7 +186,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
   void _addCustomItemDirectly() {
     final name = _customItemNameCtrl.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messenger.showSnackBar(
         const SnackBar(
           content: Text('يرجى كتابة اسم الصنف المراد إضافته', style: TextStyle(fontFamily: 'Cairo')),
         ),
@@ -206,7 +210,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
       _customItemQty = 1.0;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    _messenger.showSnackBar(
       SnackBar(
         backgroundColor: const Color(0xFF16A34A),
         content: Text('تمت إضافة "$name" إلى قائمة مشترياتك بنجاح ✅', style: const TextStyle(fontFamily: 'Cairo')),
@@ -232,7 +236,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
       _currentView = 1;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    _messenger.showSnackBar(
       const SnackBar(
         backgroundColor: Color(0xFF16A34A),
         content: Text(
@@ -246,7 +250,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
   Future<void> _submitMarketOrder(List<EtsawaqliProductItem> allProducts) async {
     final uid = _currentUid;
     if (uid.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messenger.showSnackBar(
         const SnackBar(
           content: Text('يرجى تسجيل الدخول أولاً لإرسال طلب التسوق', style: TextStyle(fontFamily: 'Cairo')),
         ),
@@ -256,7 +260,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
 
     final cartItems = _buildCartItems(allProducts);
     if (cartItems.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messenger.showSnackBar(
         const SnackBar(
           content: Text('يرجى اختيار أو إضافة صنف واحد على الأقل في قائمة المشتريات', style: TextStyle(fontFamily: 'Cairo')),
         ),
@@ -266,7 +270,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
 
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messenger.showSnackBar(
         const SnackBar(content: Text('يرجى إدخال اسم صاحب الطلب', style: TextStyle(fontFamily: 'Cairo'))),
       );
       return;
@@ -274,7 +278,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
 
     final phone = _phoneCtrl.text.trim();
     if (phone.isEmpty || !PhoneValidator.isValidEgyptianPhone(phone)) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messenger.showSnackBar(
         const SnackBar(
             content: Text(
                 'يرجى إدخال رقم محمول مصري صحيح (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015)',
@@ -285,7 +289,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
 
     final address = _addressCtrl.text.trim();
     if (address.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      _messenger.showSnackBar(
         const SnackBar(content: Text('يرجى إدخال عنوان أو مكان التوصيل بالقرية', style: TextStyle(fontFamily: 'Cairo'))),
       );
       return;
@@ -339,7 +343,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
             claimCode: createdClaimCode,
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
+          _messenger.showSnackBar(
             const SnackBar(
               backgroundColor: Color(0xFF16A34A),
               content: Text(
@@ -353,7 +357,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => _isSubmitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
+        _messenger.showSnackBar(
           SnackBar(
             content: Text('حدث خطأ أثناء تسجيل الطلب: $e', style: const TextStyle(fontFamily: 'Cairo')),
           ),
@@ -375,35 +379,43 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
         color: theme.colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: Column(
-        children: [
-          // مقبض النافذة العلوي
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(top: 10, bottom: 6),
-              width: 44,
-              height: 4.5,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(4),
+      clipBehavior: Clip.antiAlias,
+      child: ScaffoldMessenger(
+        key: _messengerKey,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Column(
+            children: [
+              // مقبض النافذة العلوي
+              Center(
+                child: Container(
+                  margin: const EdgeInsets.only(top: 10, bottom: 6),
+                  width: 44,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
               ),
-            ),
-          ),
 
-          // المحتوى التفاعلي حسب الشاشة الحالية
-          Expanded(
-            child: ServiceMaintenanceGate(
-              serviceKey: QuickServiceKeys.etsawaqli,
-              serviceTitle: 'خدمة «إتسوقلي» 🧺',
-              statusService: widget.statusService,
-              accentColor: const Color(0xFF16A34A),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                child: _buildCurrentViewContent(theme, uid),
+              // المحتوى التفاعلي حسب الشاشة الحالية
+              Expanded(
+                child: ServiceMaintenanceGate(
+                  serviceKey: QuickServiceKeys.etsawaqli,
+                  serviceTitle: 'خدمة «إتسوقلي» 🧺',
+                  statusService: widget.statusService,
+                  accentColor: const Color(0xFF16A34A),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: _buildCurrentViewContent(theme, uid),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -2264,7 +2276,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
             : reasonCtrl.text.trim();
         await _service.requestLateCancel(order.id, reason: reason);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          _messenger.showSnackBar(
             const SnackBar(
               content: Text(
                 'تم إرسال طلب الإلغاء للإدارة والمندوب للمراجعة',
@@ -2295,7 +2307,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
     if (ok == true && mounted) {
       await _service.cancelOrder(order.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        _messenger.showSnackBar(
           const SnackBar(content: Text('تم إلغاء الطلب بنجاح', style: TextStyle(fontFamily: 'Cairo'))),
         );
       }

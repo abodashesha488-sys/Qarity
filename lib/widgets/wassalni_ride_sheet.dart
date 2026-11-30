@@ -48,6 +48,8 @@ class WassalniRideSheet extends StatefulWidget {
 class _WassalniRideSheetState extends State<WassalniRideSheet> {
   late final WassalniService _service = widget.service ?? WassalniService();
   late final UserService _userService = widget.userService ?? UserService();
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
 
   late int _currentView = widget.initialView;
   late bool _isIntroExpanded = widget.initialExpandIntro;
@@ -108,7 +110,7 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
 
   void _showMsg(String msg, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    (_messengerKey.currentState ?? ScaffoldMessenger.of(context)).showSnackBar(
       SnackBar(
         content: Text(msg),
         backgroundColor: isError ? Colors.red.shade700 : _kWassalniAccent,
@@ -277,32 +279,38 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         height: MediaQuery.of(context).size.height * 0.89,
-        child: Column(
-          children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 4.5,
-                margin: const EdgeInsets.only(top: 10, bottom: 4),
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(3),
+        child: ScaffoldMessenger(
+          key: _messengerKey,
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: Column(
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4.5,
+                    margin: const EdgeInsets.only(top: 10, bottom: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Expanded(
-              child: ServiceMaintenanceGate(
-                serviceKey: QuickServiceKeys.wassalni,
-                serviceTitle: 'خدمة «وصّلني» 🚖',
-                statusService: widget.statusService,
-                accentColor: _kWassalniAccent,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  child: _buildCurrentView(theme, uid),
+                Expanded(
+                  child: ServiceMaintenanceGate(
+                    serviceKey: QuickServiceKeys.wassalni,
+                    serviceTitle: 'خدمة «وصّلني» 🚖',
+                    statusService: widget.statusService,
+                    accentColor: _kWassalniAccent,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      child: _buildCurrentView(theme, uid),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
