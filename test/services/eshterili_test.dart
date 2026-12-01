@@ -216,7 +216,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('طلب شراء جديد 📝'), findsOneWidget);
-      expect(find.text('قائمة الطلبات والكميات المطلوبة *'), findsOneWidget);
+      expect(find.text('1. أضف طلباتك للقائمة'), findsOneWidget);
+      expect(find.text('ملاحظات إضافية أو طلب مكتوب (اختياري)'), findsOneWidget);
       expect(find.text('اسم صاحب الطلب *'), findsOneWidget);
       expect(find.text('رقم الهاتف للتواصل *'), findsOneWidget);
       expect(find.text('عنوان أو مكان التوصيل بالقرية *'), findsOneWidget);

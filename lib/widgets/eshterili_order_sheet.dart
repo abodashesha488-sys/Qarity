@@ -86,6 +86,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
 
   String? _uploadedImageUrl;
   bool _isSubmitting = false;
+  String? _submitError;
 
   String get _currentUid {
     if (widget.currentUserId != null && widget.currentUserId!.isNotEmpty) {
@@ -195,13 +196,13 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
   }
 
   Future<void> _submitOrder() async {
+    setState(() => _submitError = null);
     final uid = _currentUid;
     if (uid.isEmpty) {
+      const msg = 'يرجى تسجيل الدخول أولاً لإرسال الطلب';
+      setState(() => _submitError = msg);
       _messenger.showSnackBar(
-        const SnackBar(
-          content: Text('يرجى تسجيل الدخول أولاً لإرسال الطلب',
-              style: TextStyle(fontFamily: 'Cairo')),
-        ),
+        const SnackBar(content: Text(msg, style: TextStyle(fontFamily: 'Cairo'))),
       );
       return;
     }
@@ -209,46 +210,41 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
     final freeText = _itemsCtrl.text.trim();
     final hasImage = _uploadedImageUrl != null && _uploadedImageUrl!.isNotEmpty;
     if (_orderItems.isEmpty && freeText.isEmpty && !hasImage) {
+      const msg = 'يرجى إضافة بند واحد على الأقل أو إرفاق صورة الروشتة/الورقة';
+      setState(() => _submitError = msg);
       _messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-              'يرجى إضافة بند واحد على الأقل أو إرفاق صورة الروشتة/الورقة',
-              style: TextStyle(fontFamily: 'Cairo')),
-        ),
+        const SnackBar(content: Text(msg, style: TextStyle(fontFamily: 'Cairo'))),
       );
       return;
     }
 
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
+      const msg = 'يرجى إدخال اسم صاحب الطلب';
+      setState(() => _submitError = msg);
       _messenger.showSnackBar(
-        const SnackBar(
-          content: Text('يرجى إدخال اسم صاحب الطلب',
-              style: TextStyle(fontFamily: 'Cairo')),
-        ),
+        const SnackBar(content: Text(msg, style: TextStyle(fontFamily: 'Cairo'))),
       );
       return;
     }
 
     final phone = _phoneCtrl.text.trim();
     if (phone.isEmpty || !PhoneValidator.isValidEgyptianPhone(phone)) {
+      const msg =
+          'يرجى إدخال رقم محمول مصري صحيح (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015)';
+      setState(() => _submitError = msg);
       _messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-              'يرجى إدخال رقم محمول مصري صحيح (11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015)',
-              style: TextStyle(fontFamily: 'Cairo')),
-        ),
+        const SnackBar(content: Text(msg, style: TextStyle(fontFamily: 'Cairo'))),
       );
       return;
     }
 
     final address = _addressCtrl.text.trim();
     if (address.isEmpty) {
+      const msg = 'يرجى كتابة عنوان أو مكان التوصيل بالقرية';
+      setState(() => _submitError = msg);
       _messenger.showSnackBar(
-        const SnackBar(
-          content: Text('يرجى كتابة عنوان أو مكان التوصيل بالقرية',
-              style: TextStyle(fontFamily: 'Cairo')),
-        ),
+        const SnackBar(content: Text(msg, style: TextStyle(fontFamily: 'Cairo'))),
       );
       return;
     }
@@ -285,7 +281,10 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
       String createdOrderNumber = '';
       String createdClaimCode = '';
       try {
-        final createdSnap = await _service.watchMyOrders(uid).first;
+        final createdSnap = await _service
+            .watchMyOrders(uid)
+            .first
+            .timeout(const Duration(seconds: 2));
         final created = createdSnap.where((o) => o.id == orderId).firstOrNull;
         if (created != null) {
           createdOrderNumber = created.orderNumber;
@@ -318,11 +317,15 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isSubmitting = false);
+        final errMsg = 'تعذر إرسال الطلب: $e';
+        setState(() {
+          _isSubmitting = false;
+          _submitError = errMsg;
+        });
         _messenger.showSnackBar(
           SnackBar(
-            content: Text('حدث خطأ أثناء إرسال الطلب: $e',
-                style: const TextStyle(fontFamily: 'Cairo')),
+            content: Text(errMsg, style: const TextStyle(fontFamily: 'Cairo')),
+            backgroundColor: Colors.red.shade700,
           ),
         );
       }
@@ -803,7 +806,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                 ),
                 const SizedBox(height: 12),
 
-                // 1. اختيار الفئة من القائمة الديناميكية المعدّلة من لوحة التحكم
+                // 1. كارت اختيار الفئة وإضافة البنود بشكل منسق
                 StreamBuilder<List<EshteriliCategory>>(
                   stream: _service.watchCategories(),
                   builder: (context, catSnap) {
@@ -815,132 +818,248 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                         ? _selectedCategory
                         : null;
 
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        DropdownButtonFormField<String>(
-                          initialValue: currentCat,
-                          decoration: InputDecoration(
-                            labelText: '1. اختر فئة الطلب *',
-                            labelStyle: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.bold),
-                            prefixIcon: const Icon(Icons.category_rounded,
-                                color: Color(0xFF2563EB)),
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
-                          hint: const Text(
-                              'اضغط لاختيار الفئة (أدوية، بقالة...)',
-                              style: TextStyle(fontSize: 13)),
-                          items: validNames
-                              .map((name) => DropdownMenuItem<String>(
-                                    value: name,
-                                    child: Text(name,
-                                        style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600)),
-                                  ))
-                              .toList(),
-                          onChanged: (val) =>
-                              setState(() => _selectedCategory = val),
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFF2563EB).withValues(alpha: 0.28),
                         ),
-                        if (currentCat != null) ...[
-                          const SizedBox(height: 10),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Row(
                             children: [
-                              Expanded(
-                                flex: 3,
-                                child: TextField(
-                                  controller: _itemNameCtrl,
-                                  style: const TextStyle(fontSize: 14),
-                                  decoration: InputDecoration(
-                                    labelText: 'المطلوب في ($currentCat) *',
-                                    hintText: 'اكتب اسم الصنف...',
-                                    labelStyle: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold),
-                                    border: OutlineInputBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(12)),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                flex: 2,
-                                child: TextField(
-                                  controller: _itemQtyCtrl,
-                                  style: const TextStyle(fontSize: 14),
-                                  decoration: InputDecoration(
-                                    labelText: 'الكمية *',
-                                    hintText: '2 كيلو / علبة',
-                                    labelStyle: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold),
-                                    border: OutlineInputBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(12)),
-                                  ),
+                              Icon(Icons.add_shopping_cart_rounded,
+                                  size: 19, color: Color(0xFF2563EB)),
+                              SizedBox(width: 8),
+                              Text(
+                                '1. أضف طلباتك للقائمة',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF1D4ED8),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          FilledButton.tonalIcon(
-                            onPressed: _addStructuredItem,
-                            icon: const Icon(Icons.add_circle_outline_rounded),
-                            label: const Text(
-                              'إضافة البند للقائمة ➕',
-                              style: TextStyle(
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            initialValue: currentCat,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: 'اختر فئة الطلب *',
+                              labelStyle: const TextStyle(
                                   fontSize: 13.5, fontWeight: FontWeight.bold),
+                              prefixIcon: const Icon(Icons.category_rounded,
+                                  color: Color(0xFF2563EB)),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12)),
                             ),
+                            hint: const Text(
+                                'اضغط لاختيار الفئة (أدوية، بقالة...)',
+                                style: TextStyle(fontSize: 13)),
+                            items: validNames
+                                .map((name) => DropdownMenuItem<String>(
+                                      value: name,
+                                      child: Text(name,
+                                          style: const TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600)),
+                                    ))
+                                .toList(),
+                            onChanged: (val) =>
+                                setState(() => _selectedCategory = val),
                           ),
+                          if (currentCat != null) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: TextField(
+                                    controller: _itemNameCtrl,
+                                    style: const TextStyle(fontSize: 14),
+                                    decoration: InputDecoration(
+                                      labelText: 'المطلوب في ($currentCat) *',
+                                      hintText: 'اكتب اسم الصنف...',
+                                      labelStyle: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12)),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  flex: 2,
+                                  child: TextField(
+                                    controller: _itemQtyCtrl,
+                                    style: const TextStyle(fontSize: 14),
+                                    decoration: InputDecoration(
+                                      labelText: 'الكمية *',
+                                      hintText: '2 كيلو / علبة',
+                                      labelStyle: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold),
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12)),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF2563EB),
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                              ),
+                              onPressed: _addStructuredItem,
+                              icon: const Icon(Icons.add_circle_outline_rounded),
+                              label: const Text(
+                                'إضافة البند للفاتورة ➕',
+                                style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     );
                   },
                 ),
 
                 if (_orderItems.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
+                  const SizedBox(height: 12),
+                  // كارت الفاتورة المنسقة لبنود العميل المضافة
+                  DecoratedBox(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(12),
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.22),
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.32),
                       ),
                     ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          'البنود المضافة (${_orderItems.length}):',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF1D4ED8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color:
+                                const Color(0xFF2563EB).withValues(alpha: 0.08),
+                            borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(15)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.receipt_long_rounded,
+                                  size: 18, color: Color(0xFF1D4ED8)),
+                              const SizedBox(width: 8),
+                              Text(
+                                'فاتورة طلباتك (${_orderItems.length} بند)',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF1D4ED8),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        for (int i = 0; i < _orderItems.length; i++)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(14, 10, 14, 4),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: Text('الصنف / الفئة',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.grey)),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: Text('الكمية',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.grey)),
+                              ),
+                              SizedBox(width: 34),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1),
+                        for (int i = 0; i < _orderItems.length; i++) ...[
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 6),
                             child: Row(
                               children: [
                                 Expanded(
-                                  child: Text(
-                                    _orderItems[i].formattedLine,
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
+                                  flex: 3,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _orderItems[i].name,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      Text(
+                                        _orderItems[i].category,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color:
+                                              theme.colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 2,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF2563EB)
+                                          .withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      _orderItems[i].quantity,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF1D4ED8),
+                                      ),
                                     ),
                                   ),
                                 ),
                                 IconButton(
                                   tooltip: 'حذف البند',
+                                  visualDensity: VisualDensity.compact,
                                   onPressed: () =>
                                       setState(() => _orderItems.removeAt(i)),
                                   icon: const Icon(Icons.delete_outline_rounded,
@@ -949,6 +1068,9 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                               ],
                             ),
                           ),
+                          if (i < _orderItems.length - 1)
+                            const Divider(height: 1, indent: 14, endIndent: 14),
+                        ],
                       ],
                     ),
                   ),
@@ -956,21 +1078,19 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
 
                 const SizedBox(height: 12),
 
-                // 1. حقل إضافي أو ملاحظات الطلب العامة
+                // ملاحظات إضافية اختيارية
                 TextField(
                   controller: _itemsCtrl,
-                  minLines: 2,
-                  maxLines: 4,
-                  style: const TextStyle(fontSize: 14),
+                  minLines: 1,
+                  maxLines: 3,
+                  style: const TextStyle(fontSize: 13.5),
                   decoration: InputDecoration(
-                    labelText: 'قائمة الطلبات والكميات المطلوبة *',
-                    hintText:
-                        'يمكنك أيضاً كتابة أي ملاحظات أو بنود إضافية هنا...',
+                    labelText: 'ملاحظات إضافية أو طلب مكتوب (اختياري)',
+                    hintText: 'أي تفاصيل إضافية للمندوب...',
                     labelStyle: const TextStyle(
-                        fontSize: 13.5, fontWeight: FontWeight.bold),
+                        fontSize: 13, fontWeight: FontWeight.w700),
                     hintStyle:
                         const TextStyle(fontSize: 12, color: Colors.grey),
-                    alignLabelWithHint: true,
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
                   ),
@@ -1155,7 +1275,37 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                   ),
                 ],
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
+
+                if (_submitError != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: Colors.red.withValues(alpha: 0.45)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error_outline_rounded,
+                            color: Colors.red, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _submitError!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.red,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
 
                 // زر تأكيد وإرسال الطلب
                 FilledButton.icon(
