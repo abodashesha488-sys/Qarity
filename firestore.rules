@@ -1058,5 +1058,29 @@ service cloud.firestore {
                     && request.resource.data.status == 'pending';
       allow update, delete: if isGeneralAdmin();
     }
+
+    // ───────────────────────── مركز الشباب وحجز ملعب كرة القدم ─────────────────────────
+    match /pitch_settings/{docId} {
+      allow list, get: if true;
+      allow write: if isAdmin();
+    }
+
+    match /pitch_bookings/{docId} {
+      allow list, get: if true;
+      allow create: if accountActive()
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.status == 'confirmed';
+      allow update: if isAdmin()
+                    || (accountActive()
+                        && resource.data.userId == request.auth.uid
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                            .hasOnly(['status', 'cancellationReason', 'cancelledAt'])
+                        && request.resource.data.status == 'cancelled')
+                    || (accountActive()
+                        && resource.data.status == 'cancelled'
+                        && request.resource.data.userId == request.auth.uid
+                        && request.resource.data.status == 'confirmed');
+      allow delete: if isAdmin();
+    }
   }
 }
