@@ -10,6 +10,7 @@ import '../../models/village_content_models.dart';
 import '../../services/share_service.dart';
 import '../../services/village_content_service.dart';
 import '../../widgets/qurity_app_bar.dart';
+import 'educational_institution_screen.dart';
 import 'village_content_admin.dart';
 import 'youth_center_screen.dart';
 
@@ -337,9 +338,12 @@ class _FacilityGridTile extends StatelessWidget {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => facility.id == 'youth_center'
-                  ? const YouthCenterScreen()
-                  : FacilityDetailScreen(facility: facility),
+              builder: (context) => switch (facility.id) {
+                'youth_center' => const YouthCenterScreen(),
+                'schools' || 'azhar_institutes' =>
+                  EducationalInstitutionScreen(facility: facility),
+                _ => FacilityDetailScreen(facility: facility),
+              },
             ),
           );
         },

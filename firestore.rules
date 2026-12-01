@@ -904,6 +904,11 @@ service cloud.firestore {
       allow write: if isHeritageAdmin();
     }
 
+    match /institution_archives/{docId} {
+      allow list, get: if true;
+      allow write: if isHeritageAdmin();
+    }
+
     // ── أقسام المرجع الموسّع (كلها: قراءة عامة / كتابة لأدمن التراث والإدارة) ──
     match /village_families/{docId} {
       allow list, get: if true;
