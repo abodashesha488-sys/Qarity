@@ -175,7 +175,7 @@ void main() {
       await tester.pumpWidget(const MaterialApp(
         home: Directionality(
           textDirection: TextDirection.rtl,
-          child: AddObituaryScreen(),
+          child: AddObituaryScreen(initialStep: 2),
         ),
       ));
       await tester.pump();

@@ -187,7 +187,7 @@ void main() {
       await tester.pumpWidget(const MaterialApp(
         home: Directionality(
           textDirection: TextDirection.rtl,
-          child: AddObituaryScreen(),
+          child: AddObituaryScreen(initialStep: 1),
         ),
       ));
       // أقسام النموذج تدخل بحركات `flutter_animate` فكل حركة تؤجّل مهمة.

@@ -344,10 +344,14 @@ void main() {
   });
 
   group('نموذج إضافة التعزية', () {
-    Widget formScreen() => const MaterialApp(
+    Widget formScreen({int initialStep = 0, Obituary? existing}) => MaterialApp(
           home: Directionality(
             textDirection: TextDirection.rtl,
-            child: AddObituaryScreen(),
+            child: AddObituaryScreen(
+              key: ValueKey('form-$initialStep-${existing?.id ?? "new"}'),
+              initialStep: initialStep,
+              existing: existing,
+            ),
           ),
         );
 
@@ -362,9 +366,14 @@ void main() {
 
     // أقسام النموذج تدخل بحركات `flutter_animate`، وكل حركة تؤجّل
     // `Future.delayed`؛ بلا ضخّ زمن يبقى المؤجل معلّقًا وتفشل نهاية الاختبار.
-    Future<void> openForm(WidgetTester tester) async {
+    Future<void> openForm(
+      WidgetTester tester, {
+      int initialStep = 0,
+      Obituary? existing,
+    }) async {
       useTallView(tester);
-      await tester.pumpWidget(formScreen());
+      await tester
+          .pumpWidget(formScreen(initialStep: initialStep, existing: existing));
       await tester.pump();
       await tester.pump(const Duration(seconds: 2));
     }
@@ -394,20 +403,26 @@ void main() {
       expect(find.text('نوع المتوفى *'), findsOne);
       expect(find.byKey(const Key('obituary-gender-رجل')), findsOne);
       expect(find.byKey(const Key('obituary-gender-امرأة')), findsOne);
+
+      await openForm(tester, initialStep: 1);
       expect(find.text('صلاة الجنازة'), findsOne);
       expect(find.text('مكان الدفن'), findsOne);
       expect(find.text('مكان العزاء'), findsOne);
+
+      await openForm(tester, initialStep: 2);
+      // بلا نوع محدد بعد: المجموعات تنتظر الاختيار.
+      expect(find.textContaining('اختر نوع المتوفى أولًا'), findsOne);
+
+      await openForm(tester, initialStep: 3);
       expect(find.text('خلفية بطاقة المشاركة'), findsOne);
       for (final key in kObituaryCardBackgroundKeys) {
         expect(find.byKey(Key('card-bg-$key')), findsOne);
       }
-      // بلا نوع محدد بعد: المجموعات تنتظر الاختيار.
-      expect(find.textContaining('اختر نوع المتوفى أولًا'), findsOne);
     });
 
     testWidgets('موعد صلاة الجنازة بعد مكانها، وموعد العزاء بعد مكانه',
         (tester) async {
-      await openForm(tester);
+      await openForm(tester, initialStep: 1);
 
       expect(find.byKey(const Key('funeral-time-field')), findsOne);
       expect(find.byKey(const Key('condolence-time-field')), findsOne);
@@ -434,9 +449,17 @@ void main() {
 
     testWidgets('اختيار امرأة يصرف عناوين المجموعات الاثنتي عشرة فورًا',
         (tester) async {
-      await openForm(tester);
-
-      await tapAndWait(tester, find.byKey(const Key('obituary-gender-رجل')));
+      await openForm(
+        tester,
+        initialStep: 2,
+        existing: const Obituary(
+          id: 'seed_1',
+          name: 'فلان',
+          age: '',
+          dateOfDeath: '2026/01/01',
+          gender: 'رجل',
+        ),
+      );
       expect(find.text('أقارب المتوفى'), findsOne);
       for (final group in kObituaryRelativeGroups) {
         expect(find.byKey(Key('relative-name-${group.name}')), findsOne);
@@ -444,7 +467,17 @@ void main() {
         expect(find.text(group.feminineLabel!), findsNothing);
       }
 
-      await tapAndWait(tester, find.byKey(const Key('obituary-gender-امرأة')));
+      await openForm(
+        tester,
+        initialStep: 2,
+        existing: const Obituary(
+          id: 'seed_2',
+          name: 'فلانة',
+          age: '',
+          dateOfDeath: '2026/01/01',
+          gender: 'امرأة',
+        ),
+      );
       expect(find.text('قريبات المتوفاة'), findsOne);
       for (final group in kObituaryRelativeGroups) {
         expect(find.text(group.feminineLabel!), findsOne, reason: group.name);
@@ -453,8 +486,17 @@ void main() {
     });
 
     testWidgets('إضافة أسماء متعددة ومنع المكرر', (tester) async {
-      await openForm(tester);
-      await tapAndWait(tester, find.byKey(const Key('obituary-gender-رجل')));
+      await openForm(
+        tester,
+        initialStep: 2,
+        existing: const Obituary(
+          id: 'seed_3',
+          name: 'فلان',
+          age: '',
+          dateOfDeath: '2026/01/01',
+          gender: 'رجل',
+        ),
+      );
 
       final addBtn = find.byKey(const Key('relative-add-children'));
       final nameField = find.byKey(const Key('relative-name-children'));
@@ -493,7 +535,7 @@ void main() {
     });
 
     testWidgets('اختيار الخلفية يحددها بلا تجميد الباقي', (tester) async {
-      await openForm(tester);
+      await openForm(tester, initialStep: 3);
 
       double borderWidth(String key) {
         final container = tester.widgetList<AnimatedContainer>(
@@ -514,7 +556,7 @@ void main() {
 
     testWidgets('نص زر الإرسال أبيض لا لون الثيم، فالخلفية بنية',
         (tester) async {
-      await openForm(tester);
+      await openForm(tester, initialStep: 3);
 
       final button = tester.widget<FilledButton>(
           find.ancestor(of: find.text('إرسال التعزية للمراجعة'),
@@ -545,7 +587,7 @@ void main() {
 
     testWidgets('بلاطة «أضف صورة» في قائمة الخلفيات، و«خلفيتي» بعد الرفع فقط',
         (tester) async {
-      await openForm(tester);
+      await openForm(tester, initialStep: 3);
 
       expect(find.byKey(const Key('card-bg-add')), findsOne);
       // أيقونة «أضف صورة» تستعملها دائرة صورة المتوفى أيضًا، فتُقرأ داخل البلاطة.

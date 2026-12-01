@@ -15,9 +15,15 @@ import '../../services/obituary_service.dart';
 import '../../services/share_service.dart';
 import '../../widgets/obituary_share_card.dart';
 import '../../widgets/qurity_app_bar.dart';
+import '../../widgets/service_step_header.dart';
 
 class AddObituaryScreen extends StatefulWidget {
-  const AddObituaryScreen({super.key, this.service, this.existing});
+  const AddObituaryScreen({
+    super.key,
+    this.service,
+    this.existing,
+    this.initialStep = 0,
+  });
 
   /// حقن اختياري وفق نمط المشروع: فتح النموذج في اختبار بلا Firebase
   /// لا يجب أن يهيّئFirestore عند بناء الشاشة.
@@ -26,6 +32,9 @@ class AddObituaryScreen extends StatefulWidget {
   /// سجل القائمة نفسه عند تعديله من صاحبه — النموذج يمتلئ به ويُحفظ بالمسار
   /// المالك (البند ٨) بدل إنشاء سجل جديد.
   final Obituary? existing;
+
+  /// الخطوة الابتدائية عند فتح النموذج (0..3).
+  final int initialStep;
 
   @override
   State<AddObituaryScreen> createState() => _AddObituaryScreenState();
@@ -71,6 +80,8 @@ class _AddObituaryScreenState extends State<AddObituaryScreen> {
   bool _isUploading = false;
   bool _isSaving = false;
   String? _submittedBy;
+  late int _currentStep = widget.initialStep.clamp(0, 3);
+  String? _stepError;
 
   /// نوع المتوفى: يحسم تسميات مجموعات القرابة («عم كلاً من» مقابل «عمّة كلاً من»).
   String _gender = '';
@@ -463,6 +474,41 @@ class _AddObituaryScreenState extends State<AddObituaryScreen> {
     );
   }
 
+  void _handleNextStep() {
+    if (_currentStep == 0) {
+      if (!_formKey.currentState!.validate()) return;
+      if (_gender.isEmpty) {
+        setState(() {
+          _genderError = 'يجب اختيار نوع المتوفى (رجل أو امرأة)';
+          _stepError = 'يجب اختيار نوع المتوفى (رجل أو امرأة)';
+        });
+        return;
+      }
+      if (_selectedDeathDate == null) {
+        setState(() {
+          _genderError = null;
+          _stepError = 'يرجى اختيار تاريخ الوفاة قبل المتابعة';
+        });
+        return;
+      }
+      if (_isUploading) {
+        setState(() =>
+            _stepError = 'الصورة ما زالت تُرفع… انتظر ثوانٍ ثم انتقل للخطوة التالية');
+        return;
+      }
+    } else if (_currentStep == 1) {
+      if (!_formKey.currentState!.validate()) return;
+    }
+
+    setState(() {
+      _genderError = null;
+      _stepError = null;
+      if (_currentStep < 3) {
+        _currentStep++;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -474,47 +520,128 @@ class _AddObituaryScreenState extends State<AddObituaryScreen> {
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
           children: [
-            _buildReviewNotice(theme),
-            const SizedBox(height: 16),
-            _buildImageSection(theme)
-                .animate()
-                .fadeIn(delay: 100.ms)
-                .slideY(begin: 0.2),
-            const SizedBox(height: 16),
-            _buildDeceasedInfoCard(theme)
-                .animate()
-                .fadeIn(delay: 200.ms)
-                .slideY(begin: 0.2),
-            const SizedBox(height: 16),
-            _buildLocationsCard(theme)
-                .animate()
-                .fadeIn(delay: 300.ms)
-                .slideY(begin: 0.2),
-            const SizedBox(height: 16),
-            _buildRelativesSection(theme)
-                .animate()
-                .fadeIn(delay: 400.ms)
-                .slideY(begin: 0.2),
-            const SizedBox(height: 16),
-            _buildBackgroundCard(theme)
-                .animate()
-                .fadeIn(delay: 450.ms)
-                .slideY(begin: 0.2),
-            const SizedBox(height: 16),
-            _buildDescriptionCard(theme)
-                .animate()
-                .fadeIn(delay: 500.ms)
-                .slideY(begin: 0.2),
-            const SizedBox(height: 16),
-            _buildPreviewCard(theme)
-                .animate()
-                .fadeIn(delay: 600.ms)
-                .slideY(begin: 0.2),
-            const SizedBox(height: 16),
-            _buildSubmitButton(theme)
-                .animate()
-                .fadeIn(delay: 700.ms)
-                .scale(delay: 700.ms),
+            ServiceStepHeader(
+              title: 'خطوات إدراج التعزية (${_currentStep + 1} من 4)',
+              accentColor: theme.colorScheme.primary,
+              activeStep: _currentStep,
+              steps: const [
+                'بيانات المتوفى',
+                'الجنازة والعزاء',
+                'الأقارب والأهل',
+                'المعاينة والإرسال',
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (_currentStep == 0) ...[
+              _buildReviewNotice(theme),
+              const SizedBox(height: 16),
+              _buildImageSection(theme)
+                  .animate()
+                  .fadeIn(delay: 100.ms)
+                  .slideY(begin: 0.2),
+              const SizedBox(height: 16),
+              _buildDeceasedInfoCard(theme)
+                  .animate()
+                  .fadeIn(delay: 200.ms)
+                  .slideY(begin: 0.2),
+            ] else if (_currentStep == 1) ...[
+              _buildLocationsCard(theme)
+                  .animate()
+                  .fadeIn(delay: 100.ms)
+                  .slideY(begin: 0.15),
+            ] else if (_currentStep == 2) ...[
+              _buildRelativesSection(theme)
+                  .animate()
+                  .fadeIn(delay: 100.ms)
+                  .slideY(begin: 0.15),
+            ] else ...[
+              _buildBackgroundCard(theme)
+                  .animate()
+                  .fadeIn(delay: 100.ms)
+                  .slideY(begin: 0.15),
+              const SizedBox(height: 16),
+              _buildDescriptionCard(theme)
+                  .animate()
+                  .fadeIn(delay: 150.ms)
+                  .slideY(begin: 0.15),
+              const SizedBox(height: 16),
+              _buildPreviewCard(theme)
+                  .animate()
+                  .fadeIn(delay: 200.ms)
+                  .slideY(begin: 0.15),
+            ],
+            const SizedBox(height: 18),
+            if (_currentStep == 3) ...[
+              if (_stepError != null && _stepError!.isNotEmpty) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border:
+                        Border.all(color: Colors.red.withValues(alpha: 0.45)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline_rounded,
+                          color: Colors.red, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _stepError!,
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 16),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: _isSaving
+                        ? null
+                        : () => setState(() {
+                              _stepError = null;
+                              _currentStep = 2;
+                            }),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    label: const Text('السابق',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildSubmitButton(theme)),
+                ],
+              ),
+            ] else
+              ServiceStepNavBar(
+                currentStep: _currentStep,
+                totalSteps: 4,
+                accentColor: theme.colorScheme.primary,
+                submitLabel:
+                    _isEdit ? 'حفظ التعديلات' : 'إرسال التعزية للمراجعة',
+                submitIcon: Icons.send_rounded,
+                isSubmitting: _isSaving,
+                errorMessage: _stepError,
+                onBack: () => setState(() {
+                  _stepError = null;
+                  _currentStep = (_currentStep - 1).clamp(0, 3);
+                }),
+                onNext: _handleNextStep,
+                onSubmit: _submit,
+              ),
           ],
         ),
       ),
