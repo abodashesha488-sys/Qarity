@@ -12,6 +12,7 @@ import '../services/quick_service_status_service.dart';
 import '../services/user_service.dart';
 import 'commercial_receipt_dialog.dart';
 import 'order_progress_stepper.dart';
+import 'quick_service_features_grid.dart';
 import 'service_maintenance_gate.dart';
 import 'service_step_header.dart';
 
@@ -622,37 +623,31 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                                   const SizedBox(height: 12),
 
                                   // رقائق المزايا
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      _buildLandingPill(
+                                  const QuickServiceFeaturesGrid(
+                                    items: [
+                                      QuickServiceFeatureItem(
                                         icon: Icons.bolt_rounded,
                                         title: 'توصيل فوري',
-                                        subtitle: 'بدون انتظار تسعير',
-                                        color: const Color(0xFF2563EB),
-                                        isDark: isDark,
+                                        subtitle: 'تنفيذ مباشر دون انتظار تسعير',
+                                        color: Color(0xFF2563EB),
                                       ),
-                                      _buildLandingPill(
+                                      QuickServiceFeatureItem(
                                         icon: Icons.receipt_long_rounded,
                                         title: 'فاتورة المحل الأصلية',
-                                        subtitle: 'مطابقة الأسعار الفعلية',
-                                        color: const Color(0xFF16A34A),
-                                        isDark: isDark,
+                                        subtitle: 'مطابقة الأسعار الفعلية بشفافية',
+                                        color: Color(0xFF16A34A),
                                       ),
-                                      _buildLandingPill(
+                                      QuickServiceFeatureItem(
                                         icon: Icons.home_rounded,
                                         title: 'لباب منزلك',
                                         subtitle: 'معاينة ودفع عند الاستلام',
-                                        color: const Color(0xFFD97706),
-                                        isDark: isDark,
+                                        color: Color(0xFFD97706),
                                       ),
-                                      _buildLandingPill(
+                                      QuickServiceFeatureItem(
                                         icon: Icons.vpn_key_rounded,
                                         title: 'كود تسليم آمن',
-                                        subtitle: 'حماية وأمان لطلبك',
-                                        color: const Color(0xFF7C3AED),
-                                        isDark: isDark,
+                                        subtitle: 'حماية وأمان كامل لطلبك',
+                                        color: Color(0xFF7C3AED),
                                       ),
                                     ],
                                   ),
@@ -754,59 +749,6 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildLandingPill({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required bool isDark,
-  }) {
-    return Container(
-      width: (MediaQuery.of(context).size.width - 64) / 2,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.15 : 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: color.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 

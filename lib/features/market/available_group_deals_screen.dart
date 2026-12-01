@@ -8,6 +8,7 @@ import '../../services/group_deal_service.dart';
 import '../../services/quick_service_status_service.dart';
 import '../../services/share_service.dart';
 import '../../widgets/group_deal_detail_dialog.dart';
+import '../../widgets/quick_service_features_grid.dart';
 import '../../widgets/service_maintenance_gate.dart';
 
 /// 🛒 شاشة صفقات الشراء الجماعي بسعر الجملة والتكلفة
@@ -323,37 +324,31 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                       const SizedBox(height: 12),
 
                       // شبكة مميزات الخدمة الأربعة
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _buildFeaturePill(
+                      const QuickServiceFeaturesGrid(
+                        items: [
+                          QuickServiceFeatureItem(
                             icon: Icons.price_check_rounded,
                             title: 'سعر جملة وتكلفة',
-                            subtitle: 'وفر يصل إلى 35%',
-                            color: const Color(0xFFD97706),
-                            isDark: isDark,
+                            subtitle: 'وفر يصل إلى 35% من سعر السوق',
+                            color: Color(0xFFD97706),
                           ),
-                          _buildFeaturePill(
+                          QuickServiceFeatureItem(
                             icon: Icons.how_to_reg_rounded,
                             title: 'حجز مجاني بدون عربون',
-                            subtitle: 'الدفع عند الاستلام',
-                            color: const Color(0xFF16A34A),
-                            isDark: isDark,
+                            subtitle: 'الدفع بالكامل عند الاستلام',
+                            color: Color(0xFF16A34A),
                           ),
-                          _buildFeaturePill(
+                          QuickServiceFeatureItem(
                             icon: Icons.local_shipping_rounded,
                             title: 'استلام مقر أو منزلي',
-                            subtitle: 'مقر مجاناً / بيت +10ج',
-                            color: const Color(0xFF2563EB),
-                            isDark: isDark,
+                            subtitle: 'من المقر مجاناً أو للبيت +10 ج.م',
+                            color: Color(0xFF2563EB),
                           ),
-                          _buildFeaturePill(
+                          QuickServiceFeatureItem(
                             icon: Icons.verified_user_rounded,
                             title: 'جودة ومعاينة مسبقة',
-                            subtitle: 'حق الفحص قبل الدفع',
-                            color: const Color(0xFF7C3AED),
-                            isDark: isDark,
+                            subtitle: 'حق الفحص الكامل قبل الدفع',
+                            color: Color(0xFF7C3AED),
                           ),
                         ],
                       ),
@@ -403,61 +398,6 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildFeaturePill({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required bool isDark,
-  }) {
-    return Container(
-      width: (MediaQuery.of(context).size.width - 60) / 2,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.15 : 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: color.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 9.5,
-                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

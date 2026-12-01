@@ -10,6 +10,7 @@ import '../services/quick_service_status_service.dart';
 import '../services/user_service.dart';
 import '../services/wassalni_service.dart';
 import 'order_progress_stepper.dart';
+import 'quick_service_features_grid.dart';
 import 'service_maintenance_gate.dart';
 import 'service_step_header.dart';
 
@@ -491,24 +492,33 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                                     color: theme.colorScheme.onSurface,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
-                                const Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    _FeatureChip(
-                                        icon: Icons.electric_rickshaw_rounded,
-                                        label: 'توك توك فوري داخل القرية'),
-                                    _FeatureChip(
-                                        icon: Icons.directions_car_rounded,
-                                        label: 'سيارة خاصة للمشاوير الطويلة'),
-                                    _FeatureChip(
-                                        icon: Icons.verified_user_rounded,
-                                        label:
-                                            'سائقون موثوقون من أبناء القرية'),
-                                    _FeatureChip(
-                                        icon: Icons.schedule_rounded,
-                                        label: 'حجز فوري أو لموعد مسبق'),
+                                const SizedBox(height: 12),
+                                const QuickServiceFeaturesGrid(
+                                  items: [
+                                    QuickServiceFeatureItem(
+                                      icon: Icons.electric_rickshaw_rounded,
+                                      title: 'توك توك فوري',
+                                      subtitle: 'سريع للمشاوير داخل القرية',
+                                      color: Color(0xFFD97706),
+                                    ),
+                                    QuickServiceFeatureItem(
+                                      icon: Icons.directions_car_rounded,
+                                      title: 'سيارة خاصة',
+                                      subtitle: 'مريحة للمشاوير الطويلة والسفر',
+                                      color: Color(0xFF2563EB),
+                                    ),
+                                    QuickServiceFeatureItem(
+                                      icon: Icons.verified_user_rounded,
+                                      title: 'سائقون موثوقون',
+                                      subtitle: 'من أبناء القرية وبأمان تام',
+                                      color: Color(0xFF16A34A),
+                                    ),
+                                    QuickServiceFeatureItem(
+                                      icon: Icons.schedule_rounded,
+                                      title: 'حجز مرن ودقيق',
+                                      subtitle: 'الآن فوراً أو بموعد محدد',
+                                      color: _kWassalniAccent,
+                                    ),
                                   ],
                                 ),
                               ],
@@ -1628,40 +1638,6 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
       );
       _showMsg('تم إرسال طلب الإلغاء للإدارة والسائق');
     }
-  }
-}
-
-class _FeatureChip extends StatelessWidget {
-  const _FeatureChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: _kWassalniAccent.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _kWassalniAccent.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: _kWassalniAccent),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: _kWassalniAccent,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
