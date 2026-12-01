@@ -636,9 +636,10 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
                                   Text(
                                     'خدمتك المخصصة لتسوق الخضار والفواكه واللحوم والأسماك والدواجن والتموين الطازج من سوق الجمعة بأبودشيشة وأسواق المراكز المجاورة (بلقاس، المعصرة، الستاموني...). نوفر عليك عناء وتعب ومصاريف المشوار، مع انتقاء أجود البضائع الطازجة وتوصيلها حتى باب منزلك في مواعيد الأسواق أو فوراً، والدفع عند المعاينة والاستلام.',
                                     style: TextStyle(
-                                      fontSize: 11.5,
-                                      height: 1.5,
-                                      color: isDark ? Colors.grey.shade300 : const Color(0xFF14532D),
+                                      fontSize: 14,
+                                      height: 1.65,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark ? Colors.grey.shade200 : const Color(0xFF14532D),
                                     ),
                                   ),
 

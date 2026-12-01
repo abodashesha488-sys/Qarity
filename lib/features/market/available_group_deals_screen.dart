@@ -313,10 +313,11 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                         'مبادرة مجتمعية تنظمها القرية للتفاوض والتعاقد المباشر مع كبار الموردين والمصانع على سلع تموينية وغذائية أساسية عالية الجودة، لتصل لكل بيت بالقرية بسعر التكلفة الحقيقي بدون أي وسيط تجاري أو هوامش ربح، مع توفير مالي حقيقي لكل أسرة.',
                         style: TextStyle(
                           fontFamily: 'Cairo',
-                          fontSize: 11.5,
-                          height: 1.5,
+                          fontSize: 14,
+                          height: 1.65,
+                          fontWeight: FontWeight.w600,
                           color: isDark
-                              ? Colors.grey.shade300
+                              ? Colors.grey.shade200
                               : const Color(0xFF451A03),
                         ),
                       ),

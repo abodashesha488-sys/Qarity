@@ -459,13 +459,14 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      _isIntroExpanded ? 'إخفاء' : 'التفاصيل',
+                                      _isIntroExpanded ? 'طي' : 'تفاصيل',
                                       style: const TextStyle(
                                         fontSize: 10,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w900,
                                         color: _kWassalniAccent,
                                       ),
                                     ),
+                                    const SizedBox(width: 2),
                                     Icon(
                                       _isIntroExpanded
                                           ? Icons.keyboard_arrow_up_rounded
@@ -479,17 +480,27 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                             ],
                           ),
                           AnimatedCrossFade(
-                            firstChild: const SizedBox(width: double.infinity),
+                            firstChild: const SizedBox(
+                                width: double.infinity, height: 0),
                             secondChild: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 10),
+                                Divider(
+                                  color:
+                                      _kWassalniAccent.withValues(alpha: 0.25),
+                                  height: 1,
+                                ),
+                                const SizedBox(height: 10),
                                 Text(
                                   'احجز سيارة ملاكي خاصة أو توك توك في ثوانٍ مع متابعة فورية لحالة الرحلة وبيانات السائق:',
                                   style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.55,
-                                    color: theme.colorScheme.onSurface,
+                                    fontSize: 14,
+                                    height: 1.65,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? Colors.grey.shade200
+                                        : _kWassalniDark,
                                   ),
                                 ),
                                 const SizedBox(height: 12),
