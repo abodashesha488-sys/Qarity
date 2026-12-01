@@ -116,7 +116,7 @@ service cloud.firestore {
       // القراءة الفردية مسموحة للمسجّلين (عرض اسم/هاتف البائع في الطلبات والمراجعات)
       // أما سرد القائمة كلها فلصلاحيات الأدمن فقط (لوحة التحكم ← المستخدمون).
       allow get: if isSignedIn();
-      allow list: if isAdmin();
+      allow list: if isAdmin() || isCommercialAdmin();
 
       // الإنشاء للمالك نفسه فقط، بحساب عادي، ولا يُنشئ نفسه أدمن/أدمن مساعد/مدير طبي/معطّلاً.
       allow create: if isSignedIn() && request.auth.uid == userId
@@ -139,10 +139,13 @@ service cloud.firestore {
       allow update: if isGeneralAdmin()
                     || (isAdmin() && resource.data.role != 'admin'
                         && !request.resource.data.diff(resource.data)
-                             .affectedKeys().hasAny(['role', 'sellerType']))
+                             .affectedKeys().hasAny(['role', 'roles', 'sellerType']))
+                    || (isCommercialAdmin()
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['isAdminPaused', 'lastSettledAt', 'activeEshteriliCount', 'activeEtsawaqliCount', 'activeWassalniCount', 'activeDealsCount']))
                     || (isOwner(userId)
                         && !request.resource.data.diff(resource.data)
-                             .affectedKeys().hasAny(['role', 'sellerType', 'isActive'])
+                             .affectedKeys().hasAny(['role', 'roles', 'sellerType', 'isActive', 'isAdminPaused', 'lastSettledAt'])
                         && (!('role' in request.resource.data)
                             || request.resource.data.role == resource.data.role)
                         && (!('isActive' in request.resource.data)
@@ -655,6 +658,18 @@ service cloud.firestore {
 
     match /quick_services_status/{serviceKey} {
       allow list, get: if true;
+      allow create, update, delete: if isCommercialAdmin();
+    }
+
+    // إعدادات عمولات المنصة وتسويات حسابات المناديب
+    match /quick_services_config/{docId} {
+      allow list, get: if isSignedIn();
+      allow create, update, delete: if isCommercialAdmin();
+    }
+
+    match /agent_settlements/{settlementId} {
+      allow list, get: if isCommercialAdmin()
+                       || (isDeliveryAgent() && resource.data.agentId == request.auth.uid);
       allow create, update, delete: if isCommercialAdmin();
     }
 

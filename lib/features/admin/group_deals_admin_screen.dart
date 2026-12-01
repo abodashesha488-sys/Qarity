@@ -20,6 +20,7 @@ import '../../widgets/delivery_agent_dashboard.dart';
 import '../../widgets/group_deal_delivery_screen.dart';
 import '../../widgets/service_step_header.dart';
 import '../village/village_content_admin.dart';
+import 'agent_management_screen.dart';
 
 /// شاشة الإدارة الشاملة للمنظومة التجارية والتسوق في لوحة تحكم القرية:
 /// 1- صفقات الجملة (الصفقات الجارية + طلبات إعادة الطرح + أرشيف الوفورات)
@@ -125,6 +126,18 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                           color: const Color(0xFF7C3AED),
                           onTap: _openQuickServicesStatusDialog,
                         ),
+                        const SizedBox(width: 8),
+                        _buildTopQuickActionChip(
+                          icon: Icons.account_balance_wallet_rounded,
+                          label: 'حسابات وسجلات المناديب',
+                          color: const Color(0xFF0F766E),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const AgentManagementScreen(),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -176,6 +189,17 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'إدارة وسجلات المناديب والعمولات 📊',
+              icon: const Icon(Icons.account_balance_wallet_rounded,
+                  size: 24, color: Color(0xFF0F766E)),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AgentManagementScreen(),
+                ),
+              ),
+            ),
             IconButton(
               tooltip: 'تشغيل/إيقاف الخدمات السريعة',
               icon: const Icon(Icons.tune_rounded, size: 24, color: Color(0xFF7C3AED)),

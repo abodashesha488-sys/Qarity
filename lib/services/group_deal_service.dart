@@ -401,7 +401,9 @@ class GroupDealService {
         .map((snap) {
       final list = snap.docs.where((doc) {
         final data = doc.data();
-        if (data['isActive'] == false) return false;
+        if (data['isActive'] == false || data['isAdminPaused'] == true) {
+          return false;
+        }
         final role = (data['role'] as String?) ?? '';
         final roles = (data['roles'] as List<dynamic>?)
                 ?.map((e) => e.toString())

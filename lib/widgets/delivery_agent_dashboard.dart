@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../core/utils/contact_links.dart';
 import '../core/utils/launch_link.dart';
+import '../models/agent_accounting_model.dart';
 import '../models/eshterili_model.dart';
 import '../models/etsawaqli_model.dart';
 import '../models/group_deal_model.dart';
 import '../models/wassalni_model.dart';
+import '../services/agent_accounting_service.dart';
 import '../services/eshterili_service.dart';
 import '../services/etsawaqli_service.dart';
 import '../services/group_deal_service.dart';
@@ -31,6 +33,7 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard>
   final EtsawaqliService _etsawaqliService = EtsawaqliService();
   final WassalniService _wassalniService = WassalniService();
   final GroupDealService _dealService = GroupDealService();
+  final AgentAccountingService _accountingService = AgentAccountingService();
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   bool _isSearchingCode = false;
@@ -38,7 +41,7 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -243,6 +246,7 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard>
               Tab(text: 'إتسوقلي 🧺'),
               Tab(text: 'وصّلني 🚖'),
               Tab(text: 'صفقة اليوم 🔥'),
+              Tab(text: 'حسابي وسجلي 💰'),
             ],
           ),
         ),
@@ -342,6 +346,7 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard>
                   _buildEtsawaqliTab(theme),
                   _buildWassalniTab(theme),
                   _buildGroupDealsTab(theme),
+                  _buildMyLedgerTab(theme),
                 ],
               ),
             ),
@@ -748,6 +753,254 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard>
           },
         );
       },
+    );
+  }
+
+  // ───────────────────────── 5. حسابي وسجلي (للمراجعة والشفافية) ─────────────────────────
+  Widget _buildMyLedgerTab(ThemeData theme) {
+    final cs = theme.colorScheme;
+    if (_uid.isEmpty) {
+      return _emptyBox('يرجى تسجيل الدخول لعرض حسابك وسجلك', theme);
+    }
+
+    return FutureBuilder<AgentLedgerSummary>(
+      future: _accountingService.fetchAgentLedger(_uid),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final s = snap.data;
+        if (s == null) {
+          return _emptyBox('تعذر تحميل السجل المالي حالياً', theme);
+        }
+
+        return RefreshIndicator(
+          onRefresh: () async => setState(() {}),
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: [
+              // بطاقة ملخص الحساب الحالي غير المسوى
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                      color: const Color(0xFF0F766E).withValues(alpha: 0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.account_balance_wallet_rounded,
+                            color: Color(0xFF0F766E)),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'ملخص حسابك الحالي مع المنصة',
+                            style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontWeight: FontWeight.w900,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'تحديث',
+                          icon: const Icon(Icons.refresh_rounded, size: 20),
+                          onPressed: () => setState(() {}),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _ledgerMetric('قيد التسوية',
+                            '${s.unsettledCount} عملية', cs.onSurface),
+                        _ledgerMetric(
+                            'صافي أرباحك',
+                            '${s.unsettledAgentNet.toStringAsFixed(0)} ج',
+                            const Color(0xFF16A34A)),
+                        _ledgerMetric(
+                            'عمولة المنصة',
+                            '${s.unsettledPlatformCommission.toStringAsFixed(0)} ج',
+                            const Color(0xFFEA580C)),
+                      ],
+                    ),
+                    const Divider(height: 18),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        _miniBadge('إشتريلي: ${s.eshteriliCount}',
+                            const Color(0xFF2563EB)),
+                        _miniBadge('إتسوقلي: ${s.etsawaqliCount}',
+                            const Color(0xFF16A34A)),
+                        _miniBadge('وصّلني: ${s.wassalniCount}',
+                            const Color(0xFF7C3AED)),
+                        _miniBadge('صفقة اليوم: ${s.groupDealsCount}',
+                            const Color(0xFFD97706)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'سجل العمليات المنفذة (${s.entries.length})',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  color: cs.onSurface,
+                ),
+              ),
+              const SizedBox(height: 6),
+              if (s.entries.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: Text(
+                      'لا توجد عمليات مكتملة مسجلة في حسابك بعد.',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                for (final e in s.entries)
+                  Card(
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    color: cs.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                          color: cs.outlineVariant.withValues(alpha: 0.45)),
+                    ),
+                    child: ListTile(
+                      dense: true,
+                      title: Text(
+                        '${e.serviceLabel} · ${e.referenceNumber}',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'العميل: ${e.customerName} · الأجرة: ${e.deliveryOrFareAmount.toStringAsFixed(0)} ج · عمولة المنصة: ${e.platformCommission.toStringAsFixed(1)} ج · صافيك: ${e.agentNetEarnings.toStringAsFixed(1)} ج',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: (e.isSettled
+                                  ? const Color(0xFF16A34A)
+                                  : Colors.orange)
+                              .withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          e.isSettled ? 'مُسوّى ✅' : 'قيد الحساب ⏳',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: e.isSettled
+                                ? const Color(0xFF16A34A)
+                                : Colors.orange.shade800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              if (s.settlements.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'التسويات السابقة (${s.settlements.length})',
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                    color: cs.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final st in s.settlements)
+                  Card(
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    color: cs.surface,
+                    child: ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.verified_rounded,
+                          color: Color(0xFF16A34A)),
+                      title: Text(
+                        'تسوية ${st.totalOrdersCount} عملية · عمولة مسددة: ${st.platformCommissionPaid.toStringAsFixed(0)} ج.م',
+                        style: const TextStyle(
+                            fontFamily: 'Cairo',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12),
+                      ),
+                      subtitle: Text(
+                        'صافي أرباحك: ${st.agentNetEarned.toStringAsFixed(0)} ج.م${st.notes.isNotEmpty ? ' · ${st.notes}' : ''}',
+                        style:
+                            const TextStyle(fontFamily: 'Cairo', fontSize: 11),
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _ledgerMetric(String label, String val, Color color) {
+    return Column(
+      children: [
+        Text(label,
+            style: const TextStyle(
+                fontFamily: 'Cairo', fontSize: 10.5, color: Colors.grey)),
+        const SizedBox(height: 2),
+        Text(val,
+            style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                color: color)),
+      ],
+    );
+  }
+
+  Widget _miniBadge(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontFamily: 'Cairo',
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
     );
   }
 

@@ -100,7 +100,7 @@ class WassalniService {
         .map((snap) {
       final list = snap.docs.where((doc) {
         final d = doc.data();
-        if (d['isActive'] == false) return false;
+        if (d['isActive'] == false || d['isAdminPaused'] == true) return false;
         final role = (d['role'] as String?) ?? '';
         final roles = (d['roles'] as List<dynamic>?)
                 ?.map((e) => e.toString())
