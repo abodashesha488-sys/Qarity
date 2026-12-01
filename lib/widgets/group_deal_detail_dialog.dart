@@ -15,6 +15,7 @@ import '../services/user_service.dart';
 import 'commercial_receipt_dialog.dart';
 import 'group_deal_delivery_screen.dart';
 import 'service_maintenance_gate.dart';
+import 'service_step_header.dart';
 
 class GroupDealDetailSheet extends StatefulWidget {
   const GroupDealDetailSheet({super.key, this.dealId, this.initialDealId});
@@ -49,6 +50,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
   bool _isSubmitting = false;
   bool _isBookingOpen = false;
   bool _isAdminOrAgent = false;
+  int _bookingStep = 0;
+  String? _submitError;
 
   @override
   void initState() {
@@ -1542,81 +1545,27 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
               const Spacer(),
               IconButton(
                 icon: const Icon(Icons.close_rounded, size: 20),
-                onPressed: () => setState(() => _isBookingOpen = false),
+                onPressed: () => setState(() {
+                  _isBookingOpen = false;
+                  _bookingStep = 0;
+                  _submitError = null;
+                }),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-
-          // الاسم
-          TextField(
-            controller: _nameCtrl,
-            decoration: InputDecoration(
-              labelText: 'الاسم ثلاثي',
-              labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // رقم الهاتف
-          TextField(
-            controller: _phoneCtrl,
-            keyboardType: TextInputType.phone,
-            decoration: InputDecoration(
-              labelText: 'رقم الهاتف للتواصل وتأكيد الحجز',
-              labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // طريقة الاستلام والتوصيل
-          const Text(
-            'طريقة الاستلام والتوصيل:',
-            style: TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 12, fontFamily: 'Cairo'),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                label: const Text('مقر التوزيع بالقرية (مجاناً)',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
-                selected: _deliveryOption == 'hub',
-                onSelected: (_) => setState(() => _deliveryOption = 'hub'),
-              ),
-              ChoiceChip(
-                label: const Text('توصيل للمنزل (+10 جنيه)',
-                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
-                selected: _deliveryOption == 'home',
-                onSelected: (_) => setState(() => _deliveryOption = 'home'),
-              ),
+          const SizedBox(height: 8),
+          ServiceStepHeader(
+            title: 'خطوات حجز الصفقة (${_bookingStep + 1} من 2)',
+            accentColor: const Color(0xFFD97706),
+            activeStep: _bookingStep,
+            steps: const [
+              'الحجز والاستلام',
+              'البيانات والتأكيد',
             ],
           ),
-          if (_deliveryOption == 'home') ...[
-            const SizedBox(height: 10),
-            TextField(
-              controller: _deliveryAddressCtrl,
-              decoration: InputDecoration(
-                labelText: 'عنوان المنزل / علامة مميزة بالقرية',
-                labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              ),
-            ),
-          ],
           const SizedBox(height: 12),
 
+          if (_bookingStep == 0) ...[
           // عداد الكمية
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1673,6 +1622,80 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
           ],
           const SizedBox(height: 12),
 
+          // طريقة الاستلام والتوصيل
+          const Text(
+            'طريقة الاستلام والتوصيل:',
+            style: TextStyle(
+                fontWeight: FontWeight.bold, fontSize: 12, fontFamily: 'Cairo'),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('مقر التوزيع بالقرية (مجاناً)',
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                selected: _deliveryOption == 'hub',
+                onSelected: (_) => setState(() {
+                  _deliveryOption = 'hub';
+                  _submitError = null;
+                }),
+              ),
+              ChoiceChip(
+                label: const Text('توصيل للمنزل (+10 جنيه)',
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 11)),
+                selected: _deliveryOption == 'home',
+                onSelected: (_) => setState(() {
+                  _deliveryOption = 'home';
+                  _submitError = null;
+                }),
+              ),
+            ],
+          ),
+          if (_deliveryOption == 'home') ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: _deliveryAddressCtrl,
+              decoration: InputDecoration(
+                labelText: 'عنوان المنزل / علامة مميزة بالقرية',
+                labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              ),
+            ),
+          ],
+          ] else ...[
+          // الاسم
+          TextField(
+            controller: _nameCtrl,
+            decoration: InputDecoration(
+              labelText: 'الاسم ثلاثي',
+              labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // رقم الهاتف
+          TextField(
+            controller: _phoneCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: 'رقم الهاتف للتواصل وتأكيد الحجز',
+              labelStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 12),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+          ),
+          const SizedBox(height: 12),
+
           // تأكيد الدفع عند الاستلام بدون عربون
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1714,6 +1737,19 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
             ),
             child: Column(
               children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('الحصة المحجوزة:',
+                        style: TextStyle(fontSize: 11, fontFamily: 'Cairo')),
+                    Text('$_selectedQuantity ${deal.unitName}',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 11.5,
+                            fontFamily: 'Cairo')),
+                  ],
+                ),
+                const SizedBox(height: 4),
                 if (_deliveryOption == 'home') ...[
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1748,26 +1784,34 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
               ],
             ),
           ),
+          ],
           const SizedBox(height: 14),
 
-          // زر تأكيد الحجز
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF16A34A),
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: _isSubmitting ? null : () => _submitBooking(deal, uid),
-            child: _isSubmitting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                        color: Colors.white, strokeWidth: 2))
-                : const Text('تأكيد الحجز وتوليد كود الاستلام 🔑',
-                    style: TextStyle(
-                        fontWeight: FontWeight.bold, fontFamily: 'Cairo')),
+          ServiceStepNavBar(
+            currentStep: _bookingStep,
+            totalSteps: 2,
+            accentColor: const Color(0xFF16A34A),
+            submitLabel: 'تأكيد الحجز وتوليد كود الاستلام 🔑',
+            submitIcon: Icons.vpn_key_rounded,
+            isSubmitting: _isSubmitting,
+            errorMessage: _submitError,
+            onBack: () => setState(() {
+              _submitError = null;
+              _bookingStep = 0;
+            }),
+            onNext: () {
+              if (_deliveryOption == 'home' &&
+                  _deliveryAddressCtrl.text.trim().isEmpty) {
+                setState(() =>
+                    _submitError = 'يرجى إدخال عنوان المنزل للتوصيل قبل المتابعة');
+                return;
+              }
+              setState(() {
+                _submitError = null;
+                _bookingStep = 1;
+              });
+            },
+            onSubmit: () => _submitBooking(deal, uid),
           ),
         ],
       ),
@@ -1779,6 +1823,7 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     final phone = _phoneCtrl.text.trim();
 
     if (name.isEmpty || phone.isEmpty) {
+      setState(() => _submitError = 'يرجى إدخال الاسم ورقم الهاتف لتأكيد الحجز');
       _messenger.showSnackBar(
         const SnackBar(
             content: Text('يرجى إدخال الاسم ورقم الهاتف لتأكيد الحجز')),
@@ -1787,13 +1832,17 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
     }
 
     if (_deliveryOption == 'home' && _deliveryAddressCtrl.text.trim().isEmpty) {
+      setState(() => _submitError = 'يرجى إدخال عنوان المنزل للتوصيل');
       _messenger.showSnackBar(
         const SnackBar(content: Text('يرجى إدخال عنوان المنزل للتوصيل')),
       );
       return;
     }
 
-    setState(() => _isSubmitting = true);
+    setState(() {
+      _isSubmitting = true;
+      _submitError = null;
+    });
     try {
       final code = await _service.bookDeal(
         dealId: deal.id,
@@ -1813,6 +1862,8 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
         setState(() {
           _isSubmitting = false;
           _isBookingOpen = false;
+          _bookingStep = 0;
+          _submitError = null;
         });
 
         _messenger.showSnackBar(
@@ -1824,7 +1875,10 @@ class _GroupDealDetailSheetState extends State<GroupDealDetailSheet> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _isSubmitting = false);
+        setState(() {
+          _isSubmitting = false;
+          _submitError = 'حدث خطأ أثناء الحجز: $e';
+        });
         _messenger.showSnackBar(
           SnackBar(content: Text('حدث خطأ أثناء الحجز: $e')),
         );

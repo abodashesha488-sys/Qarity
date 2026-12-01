@@ -87,6 +87,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
   String? _uploadedImageUrl;
   bool _isSubmitting = false;
   String? _submitError;
+  int _formStep = 0;
 
   String get _currentUid {
     if (widget.currentUserId != null && widget.currentUserId!.isNotEmpty) {
@@ -794,18 +795,19 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const ServiceStepHeader(
-                  title: 'خطوات طلب «إشتريلي» المتسلسلة',
-                  accentColor: Color(0xFF2563EB),
-                  steps: [
-                    'اختر الفئة والمطلوب',
-                    'حدد الوجهة والعنوان',
-                    'توجيه لمندوب متفرغ',
-                    'استلام بالكود السري',
+                ServiceStepHeader(
+                  title: 'خطوات طلب «إشتريلي» (${_formStep + 1} من 3)',
+                  accentColor: const Color(0xFF2563EB),
+                  activeStep: _formStep,
+                  steps: const [
+                    'طلباتك',
+                    'بيانات التوصيل',
+                    'المراجعة والإرسال',
                   ],
                 ),
                 const SizedBox(height: 12),
 
+                if (_formStep == 0) ...[
                 // 1. كارت اختيار الفئة وإضافة البنود بشكل منسق
                 StreamBuilder<List<EshteriliCategory>>(
                   stream: _service.watchCategories(),
@@ -1170,7 +1172,7 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                   ),
                 ],
 
-                const SizedBox(height: 16),
+                ] else if (_formStep == 1) ...[
 
                 // 2. حقل الاسم (مملوء تلقائياً وقابل للتعديل)
                 TextField(
@@ -1241,10 +1243,85 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                         borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
-                if (_orderItems.isNotEmpty ||
-                    _itemsCtrl.text.trim().isNotEmpty ||
-                    (_uploadedImageUrl != null &&
-                        _uploadedImageUrl!.isNotEmpty)) ...[
+
+                ] else ...[
+                  // الخطوة 3: مراجعة ملخص الطلب والتوصيل قبل الإرسال
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.fact_check_rounded,
+                                color: Color(0xFF2563EB), size: 20),
+                            SizedBox(width: 8),
+                            Text(
+                              'مراجعة تفاصيل طلبك',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF1D4ED8),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 16),
+                        if (_orderItems.isNotEmpty) ...[
+                          Text(
+                            'البنود المضافة (${_orderItems.length}):',
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 6),
+                          ..._orderItems.map((it) => Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(
+                                  '• [${it.category}] ${it.name} (${it.quantity})',
+                                  style: const TextStyle(fontSize: 12.5),
+                                ),
+                              )),
+                        ],
+                        if (_itemsCtrl.text.trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'ملاحظات: ${_itemsCtrl.text.trim()}',
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey),
+                          ),
+                        ],
+                        if (_uploadedImageUrl != null &&
+                            _uploadedImageUrl!.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          const Text(
+                            '📸 مرفق صورة للطلب / الروشتة',
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF16A34A),
+                                fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                        const Divider(height: 16),
+                        Text('العميل: ${_nameCtrl.text.trim()}',
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 3),
+                        Text('الهاتف: ${_phoneCtrl.text.trim()}',
+                            style: const TextStyle(fontSize: 12.5)),
+                        const SizedBox(height: 3),
+                        Text(
+                            'التوصيل: $_selectedDestination — ${_addressCtrl.text.trim()}',
+                            style: const TextStyle(fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -1277,61 +1354,44 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
 
                 const SizedBox(height: 16),
 
-                if (_submitError != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                          color: Colors.red.withValues(alpha: 0.45)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.error_outline_rounded,
-                            color: Colors.red, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _submitError!,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.red,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
-                // زر تأكيد وإرسال الطلب
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: _isSubmitting ? null : _submitOrder,
-                  icon: _isSubmitting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                              color: Colors.white, strokeWidth: 2),
-                        )
-                      : const Icon(Icons.send_rounded),
-                  label: const Text(
-                    'إرسال الطلب للمندوب الآن 🛵',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14.5,
-                    ),
-                  ),
+                ServiceStepNavBar(
+                  currentStep: _formStep,
+                  totalSteps: 3,
+                  accentColor: const Color(0xFF2563EB),
+                  submitLabel: 'إرسال الطلب للمندوب الآن 🛵',
+                  submitIcon: Icons.send_rounded,
+                  isSubmitting: _isSubmitting,
+                  errorMessage: _submitError,
+                  onBack: () => setState(() {
+                    _submitError = null;
+                    _formStep = (_formStep - 1).clamp(0, 2);
+                  }),
+                  onNext: () {
+                    if (_formStep == 0) {
+                      final hasContent = _orderItems.isNotEmpty ||
+                          _itemsCtrl.text.trim().isNotEmpty ||
+                          (_uploadedImageUrl != null &&
+                              _uploadedImageUrl!.isNotEmpty);
+                      if (!hasContent) {
+                        setState(() => _submitError =
+                            'يرجى إضافة صنف واحد على الأقل أو كتابة الطلب أو تصوير الورقة قبل الانتقال');
+                        return;
+                      }
+                    } else if (_formStep == 1) {
+                      if (_nameCtrl.text.trim().isEmpty ||
+                          _phoneCtrl.text.trim().isEmpty ||
+                          _addressCtrl.text.trim().isEmpty) {
+                        setState(() => _submitError =
+                            'يرجى إدخال الاسم ورقم الهاتف وعنوان التوصيل قبل المتابعة');
+                        return;
+                      }
+                    }
+                    setState(() {
+                      _submitError = null;
+                      _formStep = (_formStep + 1).clamp(0, 2);
+                    });
+                  },
+                  onSubmit: _submitOrder,
                 ),
               ],
             ),

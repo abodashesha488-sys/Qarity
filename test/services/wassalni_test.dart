@@ -215,9 +215,22 @@ void main() {
       expect(find.text('بلقاس'), findsNothing);
       expect(find.text('المعصرة'), findsNothing);
 
-      // تأكيد وجود نوع الرحلة وغرض الرحلة
+      // تأكيد وجود نوع الرحلة في الخطوة 1 والانتقال للخطوة 2 لغرض الرحلة
       expect(find.text('ذهاب فقط'), findsOneWidget);
       expect(find.text('ذهاب وعودة'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'من أين تتحرك؟ (نقطة الانطلاق) *'),
+        'أمام المسجد',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'إلى أين تتجه؟ (الوجهة المطلوبة) *'),
+        'موقف بلقاس',
+      );
+      await tester.ensureVisible(find.text('التالي'));
+      await tester.tap(find.text('التالي'));
+      await tester.pumpAndSettle();
+
       expect(find.text('مناسبة / غرض الرحلة *'), findsOneWidget);
     });
   });

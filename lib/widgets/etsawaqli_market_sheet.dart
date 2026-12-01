@@ -76,6 +76,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
 
   bool _isSubmitting = false;
   String? _submitError;
+  int _formStep = 0;
   EtsawaqliProductItem? _pickedCatalogProduct;
   double _pickedCatalogQty = 1.0;
 
@@ -832,15 +833,16 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
                     ],
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(12, 2, 12, 6),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
                   child: ServiceStepHeader(
-                    accentColor: Color(0xFF16A34A),
-                    activeStep: 1,
-                    steps: [
-                      'اختيار السوق',
-                      'تجهيز السلة',
-                      'العنوان والتأكيد',
+                    title: 'خطوات طلب «إتسوقلي» (${_formStep + 1} من 3)',
+                    accentColor: const Color(0xFF16A34A),
+                    activeStep: _formStep,
+                    steps: const [
+                      'السوق والمشتريات',
+                      'بيانات التوصيل',
+                      'المراجعة والإرسال',
                     ],
                   ),
                 ),
@@ -851,6 +853,7 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
                     children: [
+                      if (_formStep == 0) ...[
                       // 0. شريط ضمان الشفافية والثقة
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -941,8 +944,9 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
                       if (cartCount > 0) ...[
                         _buildLiveInvoiceCard(
                             theme, allProducts, cartCount, subtotal),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                       ],
+                      ] else if (_formStep == 1) ...[
 
                       // 7. بيانات التوصيل الأساسية
                       const Text(
@@ -993,62 +997,100 @@ class _EtsawaqliMarketSheetState extends State<EtsawaqliMarketSheet> {
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
-
-                      const SizedBox(height: 14),
-
-                      if (_submitError != null) ...[
+                      ] else ...[
+                        // الخطوة 3: مراجعة الفاتورة وبيانات التوصيل قبل الإرسال
                         Container(
-                          padding: const EdgeInsets.all(10),
-                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: Colors.red.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
+                            color: theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(16),
                             border: Border.all(
-                                color: Colors.red.withValues(alpha: 0.45)),
+                              color: const Color(0xFF16A34A).withValues(alpha: 0.3),
+                            ),
                           ),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Icon(Icons.error_outline_rounded,
-                                  color: Colors.red, size: 18),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _submitError!,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.red,
+                              const Row(
+                                children: [
+                                  Icon(Icons.fact_check_rounded,
+                                      color: Color(0xFF16A34A), size: 20),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'مراجعة بيانات التوصيل والسوق',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFF15803D),
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
+                              const Divider(height: 14),
+                              Text(
+                                'السوق: ${_selectedMarket?.name ?? markets.first.name}',
+                                style: const TextStyle(
+                                    fontSize: 12.5, fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 4),
+                              Text('العميل: ${_nameCtrl.text.trim()}',
+                                  style: const TextStyle(fontSize: 12.5)),
+                              const SizedBox(height: 3),
+                              Text('الهاتف: ${_phoneCtrl.text.trim()}',
+                                  style: const TextStyle(fontSize: 12.5)),
+                              const SizedBox(height: 3),
+                              Text('العنوان: ${_addressCtrl.text.trim()}',
+                                  style: const TextStyle(fontSize: 12.5)),
+                              if (_notesCtrl.text.trim().isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Text('ملاحظات: ${_notesCtrl.text.trim()}',
+                                    style: const TextStyle(
+                                        fontSize: 12, color: Colors.grey)),
+                              ],
                             ],
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        _buildLiveInvoiceCard(
+                            theme, allProducts, cartCount, subtotal),
                       ],
 
-                      // زر تأكيد وإرسال الطلب
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        onPressed: _isSubmitting ? null : () => _submitMarketOrder(allProducts),
-                        icon: _isSubmitting
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                              )
-                            : const Icon(Icons.send_rounded),
-                        label: const Text(
-                          'تأكيد وإرسال طلب التسوق 🧺',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14.5,
-                          ),
-                        ),
+                      const SizedBox(height: 14),
+
+                      ServiceStepNavBar(
+                        currentStep: _formStep,
+                        totalSteps: 3,
+                        accentColor: const Color(0xFF16A34A),
+                        submitLabel: 'تأكيد وإرسال طلب التسوق 🧺',
+                        submitIcon: Icons.send_rounded,
+                        isSubmitting: _isSubmitting,
+                        errorMessage: _submitError,
+                        onBack: () => setState(() {
+                          _submitError = null;
+                          _formStep = (_formStep - 1).clamp(0, 2);
+                        }),
+                        onNext: () {
+                          if (_formStep == 0) {
+                            if (cartCount <= 0) {
+                              setState(() => _submitError =
+                                  'يرجى اختيار سلعة واحدة على الأقل أو إضافة صنف خاص قبل الانتقال');
+                              return;
+                            }
+                          } else if (_formStep == 1) {
+                            if (_nameCtrl.text.trim().isEmpty ||
+                                _phoneCtrl.text.trim().isEmpty ||
+                                _addressCtrl.text.trim().isEmpty) {
+                              setState(() => _submitError =
+                                  'يرجى إدخال الاسم ورقم الهاتف وعنوان التوصيل قبل المتابعة');
+                              return;
+                            }
+                          }
+                          setState(() {
+                            _submitError = null;
+                            _formStep = (_formStep + 1).clamp(0, 2);
+                          });
+                        },
+                        onSubmit: () => _submitMarketOrder(allProducts),
                       ),
                     ],
                   ),

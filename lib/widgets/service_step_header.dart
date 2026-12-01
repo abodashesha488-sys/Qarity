@@ -141,3 +141,124 @@ class _StepPill extends StatelessWidget {
     );
   }
 }
+
+/// شريط تنقل موحّد بين خطوات إدخال الطلب في الخدمات السريعة الأربع
+/// مع عرض أي خطأ تحقق مباشرة أعلى أزرار التنقل.
+class ServiceStepNavBar extends StatelessWidget {
+  const ServiceStepNavBar({
+    super.key,
+    required this.currentStep,
+    required this.totalSteps,
+    required this.accentColor,
+    required this.submitLabel,
+    required this.onNext,
+    required this.onSubmit,
+    this.submitIcon = Icons.check_circle_outline_rounded,
+    this.isSubmitting = false,
+    this.errorMessage,
+    this.onBack,
+  });
+
+  final int currentStep;
+  final int totalSteps;
+  final Color accentColor;
+  final String submitLabel;
+  final IconData submitIcon;
+  final bool isSubmitting;
+  final String? errorMessage;
+  final VoidCallback? onBack;
+  final VoidCallback onNext;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final isLast = currentStep >= totalSteps - 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (errorMessage != null && errorMessage!.isNotEmpty) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.red.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline_rounded,
+                    color: Colors.red, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    errorMessage!,
+                    style: const TextStyle(
+                      color: Colors.red,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        Row(
+          children: [
+            if (currentStep > 0) ...[
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: isSubmitting ? null : onBack,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: const Text(
+                  'السابق',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: SizedBox(
+                height: 50,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: accentColor,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed:
+                      isSubmitting ? null : (isLast ? onSubmit : onNext),
+                  icon: isSubmitting && isLast
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2.5),
+                        )
+                      : Icon(
+                          isLast ? submitIcon : Icons.arrow_back_rounded,
+                          size: 20,
+                        ),
+                  label: Text(
+                    isSubmitting && isLast
+                        ? 'جاري التنفيذ...'
+                        : (isLast ? submitLabel : 'التالي'),
+                    style: const TextStyle(
+                        fontSize: 14.5, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

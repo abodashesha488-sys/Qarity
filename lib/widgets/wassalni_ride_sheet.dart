@@ -55,6 +55,8 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
   late int _currentView = widget.initialView;
   late bool _isIntroExpanded = widget.initialExpandIntro;
   bool _isSubmitting = false;
+  String? _submitError;
+  int _formStep = 0;
 
   WassalniVehicleType _vehicleType = WassalniVehicleType.tuktuk;
   bool _isRoundTrip = false;
@@ -111,6 +113,9 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
 
   void _showMsg(String msg, {bool isError = false}) {
     if (!mounted) return;
+    if (isError) {
+      setState(() => _submitError = msg);
+    }
     (_messengerKey.currentState ?? ScaffoldMessenger.of(context)).showSnackBar(
       SnackBar(
         content: Text(msg),
@@ -177,6 +182,8 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
         _notesCtrl.clear();
         setState(() {
           _isSubmitting = false;
+          _submitError = null;
+          _formStep = 0;
           _scheduledDate = null;
           _scheduledTime = null;
           _isImmediate = true;
@@ -669,16 +676,18 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const ServiceStepHeader(
-                  title: 'خطوات حجز رحلة «وصّلني»',
+                ServiceStepHeader(
+                  title: 'خطوات حجز رحلة «وصّلني» (${_formStep + 1} من 3)',
                   accentColor: _kWassalniAccent,
-                  steps: [
+                  activeStep: _formStep,
+                  steps: const [
                     'المركبة والمسار',
                     'الموعد والركاب',
-                    'تأكيد وتعيين سائق',
+                    'البيانات والتأكيد',
                   ],
                 ),
                 const SizedBox(height: 10),
+                if (_formStep == 0) ...[
                 // بطاقة وضوح التكلفة والضمان
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -929,7 +938,7 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                   ],
                 ),
 
-                const SizedBox(height: 14),
+                ] else if (_formStep == 1) ...[
 
                 // مناسبة / غرض الرحلة
                 DropdownButtonFormField<String>(
@@ -1087,6 +1096,19 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
 
                 const SizedBox(height: 10),
 
+                TextField(
+                  controller: _notesCtrl,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    labelText: 'ملاحظات إضافية (اختياري)',
+                    hintText: 'مثال: يوجد شنط سفر / بجوار محل كذا...',
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+
+                ] else ...[
+
                 // بيانات التواصل
                 Row(
                   children: [
@@ -1119,50 +1141,100 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
 
                 const SizedBox(height: 12),
 
-                TextField(
-                  controller: _notesCtrl,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    labelText: 'ملاحظات إضافية (اختياري)',
-                    hintText: 'مثال: يوجد شنط سفر / بجوار محل كذا...',
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                // ملخص الرحلة قبل التأكيد
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: _kWassalniAccent.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                        color: _kWassalniAccent.withValues(alpha: 0.28)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.fact_check_rounded,
+                              color: _kWassalniAccent, size: 19),
+                          SizedBox(width: 8),
+                          Text(
+                            'ملخص رحلتك',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w900,
+                              color: _kWassalniDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 14),
+                      Text(
+                        'المركبة: ${_vehicleType.labelArabic} (${_isRoundTrip ? 'ذهاب وعودة' : 'ذهاب فقط'})',
+                        style: const TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text('من: ${_pickupCtrl.text.trim()}',
+                          style: const TextStyle(fontSize: 12.5)),
+                      const SizedBox(height: 3),
+                      Text('إلى: ${_dropoffCtrl.text.trim()}',
+                          style: const TextStyle(fontSize: 12.5)),
+                      const SizedBox(height: 3),
+                      Text('الغرض: $_tripPurpose · الركاب: $_passengersCount',
+                          style: const TextStyle(fontSize: 12)),
+                      const SizedBox(height: 3),
+                      Text(
+                        'التوقيت: ${_isImmediate ? 'الآن فوراً ⚡' : _scheduleCtrl.text.trim()}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      if (_notesCtrl.text.trim().isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text('ملاحظات: ${_notesCtrl.text.trim()}',
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey)),
+                      ],
+                    ],
                   ),
                 ),
 
+                ],
+
                 const SizedBox(height: 18),
 
-                SizedBox(
-                  height: 50,
-                  child: FilledButton.icon(
-                    onPressed: _isSubmitting ? null : _submitRide,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _kWassalniAccent,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    icon: _isSubmitting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.check_circle_rounded),
-                    label: Text(
-                      _isSubmitting
-                          ? 'جاري إرسال طلب الرحلة...'
-                          : 'تأكيد طلب «وصّلني» 🚖',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
+                ServiceStepNavBar(
+                  currentStep: _formStep,
+                  totalSteps: 3,
+                  accentColor: _kWassalniAccent,
+                  submitLabel: 'تأكيد طلب «وصّلني» 🚖',
+                  submitIcon: Icons.check_circle_rounded,
+                  isSubmitting: _isSubmitting,
+                  errorMessage: _submitError,
+                  onBack: () => setState(() {
+                    _submitError = null;
+                    _formStep = (_formStep - 1).clamp(0, 2);
+                  }),
+                  onNext: () {
+                    if (_formStep == 0) {
+                      if (_pickupCtrl.text.trim().isEmpty ||
+                          _dropoffCtrl.text.trim().isEmpty) {
+                        setState(() => _submitError =
+                            'يرجى كتابة نقطة الانطلاق والوجهة المطلوبة قبل الانتقال');
+                        return;
+                      }
+                    } else if (_formStep == 1) {
+                      if (!_isImmediate && _scheduleCtrl.text.trim().isEmpty) {
+                        setState(() => _submitError =
+                            'يرجى تحديد تاريخ وساعة الرحلة المسبقة');
+                        return;
+                      }
+                    }
+                    setState(() {
+                      _submitError = null;
+                      _formStep = (_formStep + 1).clamp(0, 2);
+                    });
+                  },
+                  onSubmit: _submitRide,
                 ),
               ],
             ),

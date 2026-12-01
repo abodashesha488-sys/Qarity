@@ -218,9 +218,34 @@ void main() {
       expect(find.text('طلب شراء جديد 📝'), findsOneWidget);
       expect(find.text('1. أضف طلباتك للقائمة'), findsOneWidget);
       expect(find.text('ملاحظات إضافية أو طلب مكتوب (اختياري)'), findsOneWidget);
+      expect(find.text('التالي'), findsOneWidget);
+
+      // إدخال طلب والانتقال للخطوة 2 (بيانات التوصيل)
+      await tester.enterText(
+        find.widgetWithText(
+            TextField, 'ملاحظات إضافية أو طلب مكتوب (اختياري)'),
+        '2 كيلو طماطم',
+      );
+      await tester.ensureVisible(find.text('التالي'));
+      await tester.tap(find.text('التالي'));
+      await tester.pumpAndSettle();
+
       expect(find.text('اسم صاحب الطلب *'), findsOneWidget);
       expect(find.text('رقم الهاتف للتواصل *'), findsOneWidget);
       expect(find.text('عنوان أو مكان التوصيل بالقرية *'), findsOneWidget);
+
+      await tester.enterText(
+          find.widgetWithText(TextField, 'اسم صاحب الطلب *'), 'أحمد علي');
+      await tester.enterText(
+          find.widgetWithText(TextField, 'رقم الهاتف للتواصل *'), '01012345678');
+      await tester.enterText(
+          find.widgetWithText(TextField, 'عنوان أو مكان التوصيل بالقرية *'),
+          'بجوار المسجد');
+      await tester.ensureVisible(find.text('التالي'));
+      await tester.tap(find.text('التالي'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('مراجعة تفاصيل طلبك'), findsOneWidget);
       expect(find.text('إرسال الطلب للمندوب الآن 🛵'), findsOneWidget);
     });
 
