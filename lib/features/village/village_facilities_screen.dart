@@ -3,13 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/utils/helpers.dart';
 import '../../core/utils/launch_link.dart';
 import '../../models/village_content_models.dart';
-import '../../services/image_upload_service.dart';
 import '../../services/share_service.dart';
 import '../../services/village_content_service.dart';
 import '../../widgets/qurity_app_bar.dart';
@@ -440,14 +438,10 @@ class _FacilityCoverPhotosAdminSheetState
   String? _uploadingId;
 
   Future<void> _pickAndUpload(FacilityInfo facility) async {
-    final picked = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (picked == null) return;
     setState(() => _uploadingId = facility.id);
     try {
-      final bytes = await picked.readAsBytes();
-      final url = await ImageUploadService().uploadImage(bytes);
-      if (url.isNotEmpty) {
+      final url = await pickAndUploadImage(context);
+      if (url != null && url.isNotEmpty) {
         await widget.firestore
             .collection('village_institutions')
             .doc('facility_meta_${facility.id}')

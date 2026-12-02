@@ -1,13 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../core/utils/helpers.dart';
 import '../../core/utils/launch_link.dart';
 import '../../models/institution_archive_model.dart';
 import '../../models/village_content_models.dart';
-import '../../services/image_upload_service.dart';
 import '../../services/institution_archive_service.dart';
 import '../../services/share_service.dart';
 import '../../services/village_content_service.dart';
@@ -1431,14 +1429,12 @@ class _ArchiveUploadSheetState extends State<_ArchiveUploadSheet> {
   }
 
   Future<void> _pickImage() async {
-    final picked = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, imageQuality: 82);
-    if (picked == null) return;
     setState(() => _uploading = true);
     try {
-      final bytes = await picked.readAsBytes();
-      final url = await ImageUploadService().uploadImage(bytes);
-      if (url.isNotEmpty && mounted) setState(() => _imageUrl = url);
+      final url = await pickAndUploadImage(context, current: _imageUrl);
+      if (url != null && url.isNotEmpty && mounted) {
+        setState(() => _imageUrl = url);
+      }
     } finally {
       if (mounted) setState(() => _uploading = false);
     }

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qurity/features/medical/medical_home_screen.dart';
 import 'package:qurity/features/services/farmer_services_screen.dart';
 import 'package:qurity/features/village/village_facilities_screen.dart';
+import 'package:qurity/features/village/youth_center_screen.dart';
 
 void main() {
   group('شبكة 2*4 لبوابات الخدمات والمنشآت', () {
@@ -119,11 +120,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
 
-      // التأكد من فتح شاشة التفاصيل وعرض النبذة
-      expect(find.byType(FacilityDetailScreen), findsOneWidget);
-      expect(find.text('نبذة عن المنشأة'), findsOneWidget);
-      expect(find.text('بيانات الخدمة والموقع'), findsOneWidget);
-      expect(find.text('أبرز الخدمات والأنشطة'), findsOneWidget);
+      // التأكد من فتح شاشة مركز الشباب المتكاملة
+      expect(find.byType(YouthCenterScreen), findsOneWidget);
+      expect(find.text('مركز شباب قرية أبودشيشة'), findsOneWidget);
+      expect(find.text('حجز الملعب ⚽'), findsOneWidget);
     });
   });
 }
