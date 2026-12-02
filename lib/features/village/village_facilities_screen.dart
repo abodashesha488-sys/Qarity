@@ -1,16 +1,20 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/utils/helpers.dart';
 import '../../core/utils/launch_link.dart';
 import '../../models/village_content_models.dart';
+import '../../services/image_upload_service.dart';
 import '../../services/share_service.dart';
 import '../../services/village_content_service.dart';
 import '../../widgets/qurity_app_bar.dart';
 import 'educational_institution_screen.dart';
+import 'specialized_facility_screen.dart';
 import 'village_content_admin.dart';
 import 'youth_center_screen.dart';
 
@@ -203,137 +207,435 @@ const List<FacilityInfo> kVillageFacilities = [
   ),
 ];
 
-/// بوابة «منشأة القرية» — شبكة أيقونات 2×4 تضم المنشآت الـ 8 الرئيسية بالقرية
-class VillageFacilitiesScreen extends StatelessWidget {
-  const VillageFacilitiesScreen({super.key});
+/// بوابة «منشأة القرية» — شبكة أيقونات عصرية 2×4 بخلفيات صور المنشآت المرفوعة من لوحة التحكم
+class VillageFacilitiesScreen extends StatefulWidget {
+  const VillageFacilitiesScreen({
+    super.key,
+    this.firestoreOverride,
+    this.isAdminOverride,
+  });
+
+  final FirebaseFirestore? firestoreOverride;
+  final bool? isAdminOverride;
+
+  @override
+  State<VillageFacilitiesScreen> createState() =>
+      _VillageFacilitiesScreenState();
+}
+
+class _VillageFacilitiesScreenState extends State<VillageFacilitiesScreen> {
+  late final FirebaseFirestore? _db = _initFirestore();
+  bool _isAdmin = false;
+
+  FirebaseFirestore? _initFirestore() {
+    if (widget.firestoreOverride != null) return widget.firestoreOverride;
+    try {
+      if (Firebase.apps.isNotEmpty) return FirebaseFirestore.instance;
+    } catch (_) {}
+    return null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAdmin();
+  }
+
+  Future<void> _checkAdmin() async {
+    if (widget.isAdminOverride != null) {
+      setState(() => _isAdmin = widget.isAdminOverride!);
+      return;
+    }
+    try {
+      final ok = await canManageVillageContent();
+      if (mounted) setState(() => _isAdmin = ok);
+    } catch (_) {}
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      appBar: const QurityAppBar(
-        title: 'منشأة القرية',
-      ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        const spacing = 10.0;
-        const hPadding = 16.0;
-        const childAspectRatio = 0.89;
+    final metaStream = _db?.collection('village_institutions').snapshots();
 
-        return CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? theme.colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.35)
-                        : theme.colorScheme.primary.withValues(alpha: 0.07),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.2),
-                      width: 1.1,
+    return Scaffold(
+      appBar: QurityAppBar(
+        title: 'منشأة القرية',
+        actions: [
+          if (_isAdmin)
+            IconButton(
+              tooltip: 'إدارة صور خلفيات المنشآت',
+              icon: const Icon(Icons.add_photo_alternate_rounded),
+              onPressed: () =>
+                  openFacilityCoverPhotosSheet(context, firestore: _db),
+            ),
+        ],
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: metaStream,
+        builder: (context, snap) {
+          final coverByFacilityId = <String, String>{};
+          if (snap.hasData) {
+            for (final doc in snap.data!.docs) {
+              if (doc.id.startsWith('facility_meta_')) {
+                final fid = doc.id.substring('facility_meta_'.length);
+                final url = (doc.data()['imageUrl'] as String? ?? '').trim();
+                if (url.isNotEmpty) {
+                  coverByFacilityId[fid] = url;
+                }
+              }
+            }
+          }
+
+          return CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? theme.colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.35)
+                          : theme.colorScheme.primary.withValues(alpha: 0.07),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.2),
+                        width: 1.1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(9),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.domain_rounded,
+                            color: theme.colorScheme.primary,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'صروح ومنشآت قرية أبودشيشة',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w900,
+                                  color: theme.colorScheme.primary,
+                                  fontSize: 14.5,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'المرافق الخدمية والتعليمية والصحية والشبابية والدينية',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_isAdmin)
+                          IconButton(
+                            tooltip: 'تعديل صور المنشآت',
+                            icon: Icon(Icons.photo_library_rounded,
+                                color: theme.colorScheme.primary, size: 21),
+                            onPressed: () => openFacilityCoverPhotosSheet(
+                              context,
+                              firestore: _db,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(9),
-                        decoration: BoxDecoration(
-                          color:
-                              theme.colorScheme.primary.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          Icons.domain_rounded,
-                          color: theme.colorScheme.primary,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'صروح ومنشآت قرية أبودشيشة',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w900,
-                                color: theme.colorScheme.primary,
-                                fontSize: 14.5,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'المرافق الخدمية والتعليمية والصحية والشبابية والدينية',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                sliver: SliverGrid(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final item = kVillageFacilities[index];
+                      return _FacilityGridTile(
+                        facility: item,
+                        index: index,
+                        coverImageUrl: coverByFacilityId[item.id] ?? '',
+                        isAdmin: _isAdmin,
+                        onEditCover: _isAdmin
+                            ? () => openFacilityCoverPhotosSheet(
+                                  context,
+                                  firestore: _db,
+                                  focusFacilityId: item.id,
+                                )
+                            : null,
+                      );
+                    },
+                    childCount: kVillageFacilities.length,
+                  ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.86,
                   ),
                 ),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(hPadding, 8, hPadding, 24),
-              sliver: SliverGrid(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final item = kVillageFacilities[index];
-                    return _FacilityGridTile(
-                      facility: item,
-                      index: index,
-                    );
-                  },
-                  childCount: kVillageFacilities.length,
-                ),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: spacing,
-                  crossAxisSpacing: spacing,
-                  childAspectRatio: childAspectRatio,
-                ),
-              ),
-            ),
-          ],
-        );
-      }),
+            ],
+          );
+        },
+      ),
     );
   }
 }
 
-/// بطاقة المنشأة في الشبكة 2×4
+/// نافذة إدارة صور خلفيات منشآت القرية الثماني من لوحة التحكم أو صفحة المنشآت.
+Future<void> openFacilityCoverPhotosSheet(
+  BuildContext context, {
+  FirebaseFirestore? firestore,
+  String? focusFacilityId,
+}) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => _FacilityCoverPhotosAdminSheet(
+      firestore: firestore ?? FirebaseFirestore.instance,
+      focusFacilityId: focusFacilityId,
+    ),
+  );
+}
+
+class _FacilityCoverPhotosAdminSheet extends StatefulWidget {
+  const _FacilityCoverPhotosAdminSheet({
+    required this.firestore,
+    this.focusFacilityId,
+  });
+
+  final FirebaseFirestore firestore;
+  final String? focusFacilityId;
+
+  @override
+  State<_FacilityCoverPhotosAdminSheet> createState() =>
+      _FacilityCoverPhotosAdminSheetState();
+}
+
+class _FacilityCoverPhotosAdminSheetState
+    extends State<_FacilityCoverPhotosAdminSheet> {
+  String? _uploadingId;
+
+  Future<void> _pickAndUpload(FacilityInfo facility) async {
+    final picked = await ImagePicker()
+        .pickImage(source: ImageSource.gallery, imageQuality: 85);
+    if (picked == null) return;
+    setState(() => _uploadingId = facility.id);
+    try {
+      final bytes = await picked.readAsBytes();
+      final url = await ImageUploadService().uploadImage(bytes);
+      if (url.isNotEmpty) {
+        await widget.firestore
+            .collection('village_institutions')
+            .doc('facility_meta_${facility.id}')
+            .set({
+          'imageUrl': url,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        if (mounted) AppHelpers.showToast('تم تحديث صورة ${facility.title} ✅');
+      }
+    } catch (e) {
+      if (mounted) AppHelpers.showToast('تعذر رفع الصورة: $e');
+    } finally {
+      if (mounted) setState(() => _uploadingId = null);
+    }
+  }
+
+  Future<void> _removePhoto(FacilityInfo facility) async {
+    await widget.firestore
+        .collection('village_institutions')
+        .doc('facility_meta_${facility.id}')
+        .set({
+      'imageUrl': '',
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+    if (mounted) AppHelpers.showToast('تمت إزالة صورة ${facility.title}');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ordered = [...kVillageFacilities];
+    if (widget.focusFacilityId != null) {
+      ordered.sort((a, b) {
+        if (a.id == widget.focusFacilityId) return -1;
+        if (b.id == widget.focusFacilityId) return 1;
+        return 0;
+      });
+    }
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.78,
+      minChildSize: 0.5,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (_, scrollCtrl) => StreamBuilder<
+          QuerySnapshot<Map<String, dynamic>>>(
+        stream: widget.firestore.collection('village_institutions').snapshots(),
+        builder: (context, snap) {
+          final urls = <String, String>{};
+          if (snap.hasData) {
+            for (final d in snap.data!.docs) {
+              if (d.id.startsWith('facility_meta_')) {
+                final fid = d.id.substring('facility_meta_'.length);
+                final u = (d.data()['imageUrl'] as String? ?? '').trim();
+                if (u.isNotEmpty) urls[fid] = u;
+              }
+            }
+          }
+
+          return ListView(
+            controller: scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.photo_library_rounded,
+                      color: Color(0xFF15803D)),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'إدارة صور خلفيات منشآت القرية',
+                      style:
+                          TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'تظهر الصورة المرفوعة كخلفية عصرية لزر المنشأة في صفحة «منشآت القرية».',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 12),
+              ...ordered.map((f) {
+                final url = urls[f.id] ?? '';
+                final busy = _uploadingId == f.id;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: url.isNotEmpty
+                          ? CachedNetworkImage(
+                              imageUrl: url,
+                              width: 52,
+                              height: 52,
+                              fit: BoxFit.cover,
+                            )
+                          : Container(
+                              width: 52,
+                              height: 52,
+                              color: f.color.withValues(alpha: 0.14),
+                              child: Icon(f.icon, color: f.color),
+                            ),
+                    ),
+                    title: Text(f.title,
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(
+                      url.isNotEmpty ? 'صورة مرفوعة ✅' : 'بدون صورة خلفية',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: url.isNotEmpty
+                            ? const Color(0xFF16A34A)
+                            : Colors.grey,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (url.isNotEmpty)
+                          IconButton(
+                            tooltip: 'إزالة الصورة',
+                            icon: const Icon(Icons.delete_outline,
+                                color: Colors.red, size: 20),
+                            onPressed: busy ? null : () => _removePhoto(f),
+                          ),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: f.color,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                          ),
+                          onPressed: busy ? null : () => _pickAndUpload(f),
+                          icon: busy
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.upload_rounded, size: 16),
+                          label: Text(url.isNotEmpty ? 'تغيير' : 'رفع صورة',
+                              style: const TextStyle(fontSize: 11.5)),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// بطاقة المنشأة العصرية في الشبكة 2×4 (تدعم خلفية الصورة المدخلة من لوحة التحكم)
 class _FacilityGridTile extends StatelessWidget {
   const _FacilityGridTile({
     required this.facility,
     required this.index,
+    required this.coverImageUrl,
+    required this.isAdmin,
+    this.onEditCover,
   });
 
   final FacilityInfo facility;
   final int index;
+  final String coverImageUrl;
+  final bool isAdmin;
+  final VoidCallback? onEditCover;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final color = facility.color;
+    final hasPhoto = coverImageUrl.isNotEmpty;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        key: Key('facility-tile-${facility.id}'),
+        borderRadius: BorderRadius.circular(20),
         onTap: () {
           Navigator.push(
             context,
@@ -342,127 +644,163 @@ class _FacilityGridTile extends StatelessWidget {
                 'youth_center' => const YouthCenterScreen(),
                 'schools' || 'azhar_institutes' =>
                   EducationalInstitutionScreen(facility: facility),
-                _ => FacilityDetailScreen(facility: facility),
+                _ => SpecializedFacilityScreen(facility: facility),
               },
             ),
           );
         },
-        child: Ink(
+        child: Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: isDark
-                  ? [
-                      color.withValues(alpha: 0.16),
-                      theme.colorScheme.surfaceContainerHighest
-                          .withValues(alpha: 0.4),
-                    ]
-                  : [
-                      color.withValues(alpha: 0.10),
-                      Colors.white,
-                    ],
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: color.withValues(alpha: isDark ? 0.35 : 0.25),
-              width: 1.2,
-            ),
+            borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: color.withValues(alpha: isDark ? 0.18 : 0.08),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+                color: color.withValues(alpha: hasPhoto ? 0.28 : 0.16),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (hasPhoto)
+                CachedNetworkImage(
+                  imageUrl: coverImageUrl,
+                  fit: BoxFit.cover,
+                )
+              else
                 Container(
-                  width: 58,
-                  height: 58,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
                       colors: [
-                        color.withValues(alpha: 0.95),
                         color,
+                        Color.lerp(color, Colors.black, 0.34) ?? color,
                       ],
                     ),
-                    borderRadius: BorderRadius.circular(17),
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.4),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
+                  ),
+                ),
+              // تدرج سينمائي يضمن وضوح النص فوق أي صورة أو خلفية
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: hasPhoto ? 0.14 : 0.04),
+                      Colors.black.withValues(alpha: hasPhoto ? 0.84 : 0.42),
                     ],
                   ),
+                ),
+              ),
+              if (!hasPhoto)
+                Positioned(
+                  left: -14,
+                  bottom: 18,
                   child: Icon(
                     facility.icon,
-                    size: 30,
-                    color: Colors.white,
+                    size: 92,
+                    color: Colors.white.withValues(alpha: 0.12),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  facility.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14.5,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  facility.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: isDark
-                        ? theme.colorScheme.onSurfaceVariant
-                        : color.withValues(alpha: 0.9),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'عرض التفاصيل',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: color,
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Icon(
+                            facility.icon,
+                            size: 22,
+                            color: Colors.white,
+                          ),
                         ),
+                        const Spacer(),
+                        if (isAdmin && onEditCover != null)
+                          Material(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: onEditCover,
+                              child: const Padding(
+                                padding: EdgeInsets.all(6),
+                                child: Icon(
+                                  Icons.camera_alt_rounded,
+                                  size: 15,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Text(
+                      facility.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
                       ),
-                      const SizedBox(width: 3),
-                      Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 9,
-                        color: color,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      facility.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.86),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'استكشف المنشأة',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(width: 4),
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 9,
+                            color: Colors.white,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
