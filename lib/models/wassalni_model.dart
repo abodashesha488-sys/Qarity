@@ -125,6 +125,7 @@ class WassalniRide {
     this.isRoundTrip = false,
     this.tripPurpose = 'مشوار عادي / شخصي',
     this.scheduledTimeText = 'الآن فوراً',
+    this.scheduledAt,
     this.passengersCount = 1,
     this.estimatedFare = 0.0,
     this.finalFare = 0.0,
@@ -155,6 +156,7 @@ class WassalniRide {
   final bool isRoundTrip;
   final String tripPurpose; // مناسبة أو غرض الرحلة
   final String scheduledTimeText;
+  final DateTime? scheduledAt;
   final int passengersCount;
   final double estimatedFare;
   final double finalFare;
@@ -176,6 +178,12 @@ class WassalniRide {
   double get effectiveFare => finalFare > 0 ? finalFare : estimatedFare;
   String get tripTypeLabel => isRoundTrip ? 'ذهاب وعودة' : 'ذهاب فقط';
 
+  /// هل الرحلة مجدولة لموعد مستقبلي لم يحن بعد؟
+  bool isBeforeScheduledStart([DateTime? now]) {
+    if (scheduledAt == null) return false;
+    return (now ?? DateTime.now()).isBefore(scheduledAt!);
+  }
+
   factory WassalniRide.fromJson(Map<String, dynamic> json, String docId) {
     return WassalniRide(
       id: docId,
@@ -191,6 +199,8 @@ class WassalniRide {
           (json['tripPurpose'] as String?) ?? 'مشوار عادي / شخصي',
       scheduledTimeText:
           (json['scheduledTimeText'] as String?) ?? 'الآن فوراً',
+      scheduledAt:
+          json['scheduledAt'] != null ? tsOrNow(json['scheduledAt']) : null,
       passengersCount:
           ((json['passengersCount'] as num?)?.toInt() ?? 1).clamp(1, 8),
       estimatedFare: (json['estimatedFare'] as num?)?.toDouble() ?? 0.0,
@@ -225,6 +235,7 @@ class WassalniRide {
       'isRoundTrip': isRoundTrip,
       'tripPurpose': tripPurpose,
       'scheduledTimeText': scheduledTimeText,
+      if (scheduledAt != null) 'scheduledAt': Timestamp.fromDate(scheduledAt!),
       'passengersCount': passengersCount,
       'estimatedFare': estimatedFare,
       'finalFare': finalFare,

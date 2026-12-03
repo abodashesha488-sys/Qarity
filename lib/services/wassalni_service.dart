@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/eshterili_model.dart';
 import '../models/wassalni_model.dart';
+import 'agent_application_service.dart';
 import 'group_deal_service.dart';
 import 'notification_inbox_service.dart';
 import 'quick_service_status_service.dart';
@@ -57,6 +58,7 @@ class WassalniService {
     bool isRoundTrip = false,
     String tripPurpose = 'مشوار عادي / شخصي',
     String scheduledTimeText = 'الآن فوراً',
+    DateTime? scheduledAt,
     int passengersCount = 1,
     double estimatedFare = 0.0,
     String notes = '',
@@ -80,6 +82,7 @@ class WassalniService {
       scheduledTimeText: scheduledTimeText.trim().isEmpty
           ? 'الآن فوراً'
           : scheduledTimeText.trim(),
+      scheduledAt: scheduledAt,
       passengersCount: passengersCount.clamp(1, 8),
       estimatedFare: estimatedFare,
       claimCode: generateClaimCode(),
@@ -109,11 +112,9 @@ class WassalniService {
         return role == 'delivery_agent' || roles.contains('delivery_agent');
       }).map((doc) {
         final d = doc.data();
-        return EshteriliAgentOption(
-          uid: doc.id,
-          name: (d['name'] as String? ?? 'سائق').trim(),
-          phone: (d['phone'] as String? ?? '').trim(),
-          isAvailable: d['isAgentAvailable'] as bool? ?? true,
+        return EshteriliAgentOption.fromUserDoc(
+          d,
+          doc.id,
           activeOrdersCount: (d['activeWassalniCount'] as num?)?.toInt() ?? 0,
         );
       }).toList();
@@ -204,6 +205,16 @@ class WassalniService {
         title: 'رحلة «وصّلني» جديدة مُوجَّهة إليك 🚖',
         body: 'تم تكليفك بالرحلة ($rideNumber) للعميل $customerName.',
         kind: 'wassalni_assigned',
+      );
+      unawaited(
+        AgentApplicationService.pushToUserDevice(
+          firestore: _firestore,
+          userId: driverId,
+          title: 'رحلة «وصّلني» جديدة مُوجَّهة إليك 🚖',
+          body: 'تم تكليفك بالرحلة ($rideNumber) للعميل $customerName.',
+          collection: 'wassalni_rides',
+          itemId: rideId,
+        ),
       );
     }
     if (customerUid.isNotEmpty) {
@@ -359,6 +370,7 @@ class WassalniService {
     required String rideId,
     required String inputCode,
     required String driverUid,
+    DateTime? nowOverride,
   }) async {
     final docRef = _ridesCol.doc(rideId);
     bool verified = false;
@@ -374,6 +386,18 @@ class WassalniService {
       final data = snap.data()!;
       final status = WassalniStatusX.fromCode(data['status'] as String?);
       if (status.isTerminal) return;
+
+      // ضابط زمني: لا يمكن إتمام رحلة مجدولة قبل حلول موعدها المحدد
+      final rawScheduledAt = data['scheduledAt'];
+      final DateTime? scheduledAt =
+          rawScheduledAt is Timestamp ? rawScheduledAt.toDate() : null;
+      final effectiveNow = nowOverride ?? DateTime.now();
+      if (scheduledAt != null && effectiveNow.isBefore(scheduledAt)) {
+        final timeLabel = (data['scheduledTimeText'] as String?) ?? '';
+        throw StateError(
+          'لا يمكن إتمام الرحلة قبل حلول موعدها المحدد ($timeLabel) — يمكن إلغاؤها فقط إذا تعذر التنفيذ.',
+        );
+      }
 
       final attempts = (data['failedCodeAttempts'] as num?)?.toInt() ?? 0;
       if (attempts >= maxCodeAttempts) {

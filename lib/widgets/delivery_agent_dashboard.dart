@@ -252,6 +252,7 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard>
         ),
         body: Column(
           children: [
+            if (_uid.isNotEmpty) _buildLiveAgentStatusBanner(cs, isDark),
             // شريط التحقق السريع من كود الاستلام
             Container(
               margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -356,22 +357,122 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard>
     );
   }
 
+  Widget _buildLiveAgentStatusBanner(ColorScheme cs, bool isDark) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream:
+          FirebaseFirestore.instance.collection('users').doc(_uid).snapshots(),
+      builder: (context, snap) {
+        final data = snap.data?.data() ?? const <String, dynamic>{};
+        final available = (data['isAgentAvailable'] as bool?) ?? true;
+        final isPaused = (data['isAdminPaused'] as bool?) ?? false;
+        final activeEsh = (data['activeEshteriliCount'] as num?)?.toInt() ?? 0;
+        final activeEts = (data['activeEtsawaqliCount'] as num?)?.toInt() ?? 0;
+        final activeWas = (data['activeWassalniCount'] as num?)?.toInt() ?? 0;
+        final activeDeals = (data['activeDealsCount'] as num?)?.toInt() ?? 0;
+        final activeTotal = activeEsh + activeEts + activeWas + activeDeals;
+
+        Color bannerColor;
+        IconData icon;
+        String title;
+        String subtitle;
+
+        if (isPaused) {
+          bannerColor = Colors.red.shade700;
+          icon = Icons.block_rounded;
+          title = 'الحساب موقوف مؤقتاً من الإدارة';
+          subtitle = 'تواصل مع الإدارة لإعادة تفعيل استقبال المهام.';
+        } else if (activeWas > 0) {
+          bannerColor = const Color(0xFF7C3AED);
+          icon = Icons.local_taxi_rounded;
+          title = 'أنت في رحلة وصّلني حالياً 🚖 ($activeTotal نشط)';
+          subtitle =
+              'مقفول تلقائياً عن التفرغ حتى إتمام أو إلغاء المهمة الحالية.';
+        } else if (activeTotal > 0) {
+          bannerColor = const Color(0xFFEA580C);
+          icon = Icons.delivery_dining_rounded;
+          title = 'أنت في مهمة توصيل حالياً 🛵 ($activeTotal نشط)';
+          subtitle =
+              'لا يمكنك التحويل إلى «متفرغ» أو «راحة» قبل إنهاء المهمة الجارية.';
+        } else if (available) {
+          bannerColor = const Color(0xFF16A34A);
+          icon = Icons.check_circle_rounded;
+          title = 'متفرغ — في انتظار طلب أو رحلة جديدة 🟢';
+          subtitle = 'حسابك ظاهر للإدارة كمتاح للتكليف الفوري.';
+        } else {
+          bannerColor = Colors.blueGrey;
+          icon = Icons.coffee_rounded;
+          title = 'في فترة راحة / غير متاح مؤقتاً ☕';
+          subtitle = 'فعّل «متفرغ» من الأعلى عندما تكون جاهزاً للعمل.';
+        }
+
+        return Container(
+          margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: bannerColor.withValues(alpha: isDark ? 0.22 : 0.10),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: bannerColor.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: bannerColor, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.5,
+                        color: bannerColor,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 11,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildAvailabilityToggle() {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream:
           FirebaseFirestore.instance.collection('users').doc(_uid).snapshots(),
       builder: (context, snap) {
-        final available =
-            (snap.data?.data()?['isAgentAvailable'] as bool?) ?? true;
+        final data = snap.data?.data() ?? const <String, dynamic>{};
+        final available = (data['isAgentAvailable'] as bool?) ?? true;
+        final activeTotal =
+            ((data['activeEshteriliCount'] as num?)?.toInt() ?? 0) +
+                ((data['activeEtsawaqliCount'] as num?)?.toInt() ?? 0) +
+                ((data['activeWassalniCount'] as num?)?.toInt() ?? 0) +
+                ((data['activeDealsCount'] as num?)?.toInt() ?? 0);
+        final isBusy = activeTotal > 0;
+
         return Padding(
           padding: const EdgeInsets.only(left: 10),
           child: FilterChip(
-            selected: available,
-            backgroundColor: Colors.white12,
+            selected: isBusy ? false : available,
+            backgroundColor: isBusy ? Colors.orange.shade800 : Colors.white12,
             selectedColor: const Color(0xFF16A34A),
             checkmarkColor: Colors.white,
             label: Text(
-              available ? 'متفرغ ✅' : 'مشغول ⏸️',
+              isBusy
+                  ? 'في مهمة ($activeTotal) 🔒'
+                  : (available ? 'متفرغ ✅' : 'في راحة ☕'),
               style: const TextStyle(
                 color: Colors.white,
                 fontFamily: 'Cairo',
@@ -380,6 +481,13 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard>
               ),
             ),
             onSelected: (v) async {
+              if (isBusy) {
+                _snack(
+                  'لا يمكنك تغيير حالتك إلى متفرغ أو راحة أثناء وجود $activeTotal مهمة/رحلة جارية — أتممها أولاً',
+                  isError: true,
+                );
+                return;
+              }
               await FirebaseFirestore.instance
                   .collection('users')
                   .doc(_uid)
@@ -607,6 +715,27 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard>
               ],
               customerPhone: r.userPhone,
               actions: [
+                if (r.isBeforeScheduledStart())
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: Colors.amber.withValues(alpha: 0.4)),
+                    ),
+                    child: Text(
+                      '⏳ موعدها لم يحن بعد (${r.scheduledTimeText}) — متاح الإلغاء فقط حتى حلول الموعد',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.amber.shade900,
+                      ),
+                    ),
+                  ),
                 if (r.status == WassalniStatus.accepted && !r.arrivedAtPickup)
                   OutlinedButton(
                     onPressed: () => _wassalniService.markArrivedAtPickup(r.id),
@@ -627,17 +756,24 @@ class _DeliveryAgentDashboardState extends State<DeliveryAgentDashboard>
                     foregroundColor: Colors.white,
                     visualDensity: VisualDensity.compact,
                   ),
-                  onPressed: () => _promptCodeDialog(
-                    title: 'تأكيد وصول رحلة ${r.rideNumber}',
-                    onSubmit: (c) => _wassalniService.verifyAndCompleteRide(
-                      rideId: r.id,
-                      inputCode: c,
-                      driverUid: _uid.isNotEmpty ? _uid : 'driver',
-                    ),
-                  ),
+                  onPressed: r.isBeforeScheduledStart()
+                      ? null
+                      : () => _promptCodeDialog(
+                            title: 'تأكيد وصول رحلة ${r.rideNumber}',
+                            onSubmit: (c) =>
+                                _wassalniService.verifyAndCompleteRide(
+                              rideId: r.id,
+                              inputCode: c,
+                              driverUid: _uid.isNotEmpty ? _uid : 'driver',
+                            ),
+                          ),
                   icon: const Icon(Icons.vpn_key_rounded, size: 16),
-                  label: const Text('إتمام بالكود',
-                      style: TextStyle(fontFamily: 'Cairo', fontSize: 12)),
+                  label: Text(
+                      r.isBeforeScheduledStart()
+                          ? 'بانتظار الموعد ⏳'
+                          : 'إتمام بالكود',
+                      style:
+                          const TextStyle(fontFamily: 'Cairo', fontSize: 12)),
                 ),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(

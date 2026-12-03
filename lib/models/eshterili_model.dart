@@ -143,13 +143,18 @@ class EshteriliOrderItem {
       '[$category] $name (${quantity.isEmpty ? '1' : quantity})';
 }
 
-/// بيانات المندوب المتاح للتعيين الآلي/اليدوي من لوحة التحكم
+/// بيانات المندوب/السائق المتاح للتعيين الآلي/اليدوي من لوحة التحكم
 class EshteriliAgentOption {
   final String uid;
   final String name;
   final String phone;
   final bool isAvailable;
   final int activeOrdersCount;
+  final String agentType; // 'driver' | 'courier' | 'both'
+  final int activeWassalniCount;
+  final int activeDeliveryCount;
+  final bool isAdminPaused;
+  final String vehicleInfo;
 
   const EshteriliAgentOption({
     required this.uid,
@@ -157,7 +162,58 @@ class EshteriliAgentOption {
     required this.phone,
     this.isAvailable = true,
     this.activeOrdersCount = 0,
+    this.agentType = 'both',
+    this.activeWassalniCount = 0,
+    this.activeDeliveryCount = 0,
+    this.isAdminPaused = false,
+    this.vehicleInfo = '',
   });
+
+  String get roleLabelArabic => switch (agentType) {
+        'driver' => 'سائق وصّلني 🚖',
+        'courier' => 'مندوب توصيل 🛵',
+        _ => 'مندوب وسائق 🛵🚖',
+      };
+
+  String get liveStatusLabel {
+    if (isAdminPaused) return 'موقوف إدارياً 🚫';
+    if (activeWassalniCount > 0) {
+      return 'في رحلة الآن ($activeWassalniCount) 🚖';
+    }
+    if (activeDeliveryCount > 0 || activeOrdersCount > 0) {
+      final cnt =
+          activeDeliveryCount > 0 ? activeDeliveryCount : activeOrdersCount;
+      return 'في مهمة توصيل ($cnt) 🛵';
+    }
+    if (isAvailable) return 'متفرغ — بانتظار طلب 🟢';
+    return 'في فترة راحة ☕';
+  }
+
+  factory EshteriliAgentOption.fromUserDoc(
+    Map<String, dynamic> d,
+    String uid, {
+    int? activeOrdersCount,
+  }) {
+    final esh = (d['activeEshteriliCount'] as num?)?.toInt() ?? 0;
+    final ets = (d['activeEtsawaqliCount'] as num?)?.toInt() ?? 0;
+    final was = (d['activeWassalniCount'] as num?)?.toInt() ?? 0;
+    final deals = (d['activeDealsCount'] as num?)?.toInt() ?? 0;
+    final totalDelivery = esh + ets + deals;
+    return EshteriliAgentOption(
+      uid: uid,
+      name: (d['name'] as String? ?? 'مندوب').trim(),
+      phone: (d['phone'] as String? ?? '').trim(),
+      isAvailable: (d['isAgentAvailable'] as bool?) ??
+          (d['isAvailable'] as bool?) ??
+          true,
+      activeOrdersCount: activeOrdersCount ?? (totalDelivery + was),
+      agentType: (d['agentType'] as String? ?? 'both').trim(),
+      activeWassalniCount: was,
+      activeDeliveryCount: totalDelivery,
+      isAdminPaused: d['isAdminPaused'] as bool? ?? false,
+      vehicleInfo: (d['vehicleInfo'] as String? ?? '').trim(),
+    );
+  }
 }
 
 /// نموذج طلب خدمة «إشتريلي»

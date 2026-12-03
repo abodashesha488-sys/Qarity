@@ -373,11 +373,9 @@ class EtsawaqliService {
         return role == 'delivery_agent' || roles.contains('delivery_agent');
       }).map((doc) {
         final d = doc.data();
-        return EshteriliAgentOption(
-          uid: doc.id,
-          name: (d['name'] as String? ?? 'مندوب').trim(),
-          phone: (d['phone'] as String? ?? '').trim(),
-          isAvailable: d['isAgentAvailable'] as bool? ?? true,
+        return EshteriliAgentOption.fromUserDoc(
+          d,
+          doc.id,
           activeOrdersCount: (d['activeEtsawaqliCount'] as num?)?.toInt() ?? 0,
         );
       }).toList();

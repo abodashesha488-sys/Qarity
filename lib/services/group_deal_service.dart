@@ -412,11 +412,9 @@ class GroupDealService {
         return role == 'delivery_agent' || roles.contains('delivery_agent');
       }).map((d) {
         final data = d.data();
-        return EshteriliAgentOption(
-          uid: d.id,
-          name: (data['name'] as String?) ?? 'مندوب',
-          phone: (data['phone'] as String?) ?? '',
-          isAvailable: (data['isAvailable'] as bool?) ?? true,
+        return EshteriliAgentOption.fromUserDoc(
+          data,
+          d.id,
           activeOrdersCount: (data['activeDealsCount'] as num?)?.toInt() ?? 0,
         );
       }).toList();

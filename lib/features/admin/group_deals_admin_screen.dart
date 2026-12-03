@@ -5,16 +5,19 @@ import 'package:flutter/services.dart';
 
 import '../../core/utils/app_image_cache.dart';
 import '../../core/utils/launch_link.dart';
+import '../../models/agent_application_model.dart';
 import '../../models/eshterili_model.dart';
 import '../../models/etsawaqli_model.dart';
 import '../../models/group_deal_model.dart';
 import '../../models/wassalni_model.dart';
+import '../../services/agent_application_service.dart';
 import '../../services/eshterili_service.dart';
 import '../../services/etsawaqli_service.dart';
 import '../../services/group_deal_service.dart';
 import '../../services/quick_service_status_service.dart';
 import '../../services/share_service.dart';
 import '../../services/wassalni_service.dart';
+import '../../widgets/agent_picker_sheet.dart';
 import '../../widgets/commercial_receipt_dialog.dart';
 import '../../widgets/delivery_agent_dashboard.dart';
 import '../../widgets/group_deal_delivery_screen.dart';
@@ -41,6 +44,84 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
   final EtsawaqliService _etsawaqliService = EtsawaqliService();
   final WassalniService _wassalniService = WassalniService();
   final QuickServiceStatusService _statusService = QuickServiceStatusService();
+  final AgentApplicationService _applicationService = AgentApplicationService();
+
+  Stream<int> get _dealsPendingCountStream =>
+      _dealService.watchReopenRequests().map((l) => l.length);
+
+  Stream<int> get _eshteriliPendingCountStream => _eshteriliService
+      .watchAllOrders()
+      .map((l) => l
+          .where((o) =>
+              !o.status.isTerminal &&
+              (o.assignedAgentId.isEmpty ||
+                  o.status == EshteriliStatus.cancelRequested))
+          .length);
+
+  Stream<int> get _etsawaqliPendingCountStream => _etsawaqliService
+      .watchAllOrders()
+      .map((l) => l
+          .where((o) =>
+              !const ['delivered', 'cancelled', 'cancelled_on_arrival']
+                  .contains(o.status) &&
+              (o.assignedAgentId.isEmpty || o.status == 'cancel_requested'))
+          .length);
+
+  Stream<int> get _wassalniPendingCountStream => _wassalniService
+      .watchAllRides()
+      .map((l) => l
+          .where((r) =>
+              !r.status.isTerminal &&
+              (r.status == WassalniStatus.searching ||
+                  r.status == WassalniStatus.cancelRequested))
+          .length);
+
+  Stream<int> get _applicationsPendingCountStream => _applicationService
+      .watchAllApplications()
+      .map((l) =>
+          l.where((a) => a.status == AgentApplicationStatus.pending).length);
+
+  Widget _buildServiceTabWithBadge({
+    required String label,
+    required Stream<int> countStream,
+    IconData? icon,
+  }) {
+    return StreamBuilder<int>(
+      stream: countStream,
+      builder: (context, snap) {
+        final count = snap.data ?? 0;
+        return Tab(
+          height: icon == null ? 42 : null,
+          icon: icon == null ? null : Icon(icon, size: 20),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label),
+              if (count > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade600,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
 
   // صفقات الجملة
   String? _selectedDealId;
@@ -138,6 +219,23 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                             ),
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        StreamBuilder<int>(
+                          stream: _applicationsPendingCountStream,
+                          builder: (context, snap) {
+                            final pending = snap.data ?? 0;
+                            return _buildTopQuickActionChip(
+                              icon: Icons.badge_rounded,
+                              label: pending > 0
+                                  ? 'طلبات التوظيف ($pending)'
+                                  : 'طلبات التوظيف',
+                              color: pending > 0
+                                  ? Colors.red.shade700
+                                  : const Color(0xFF7C3AED),
+                              onTap: _openAgentApplicationsSheet,
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
@@ -150,11 +248,23 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                     indicatorWeight: 3,
                     labelStyle: const TextStyle(
                         fontWeight: FontWeight.w800, fontSize: 12.5),
-                    tabs: const [
-                      Tab(text: 'صفقات الجملة 🔥', height: 42),
-                      Tab(text: 'إشتريلي 🛵', height: 42),
-                      Tab(text: 'إتسوقلي 🧺', height: 42),
-                      Tab(text: 'وصّلني 🚖', height: 42),
+                    tabs: [
+                      _buildServiceTabWithBadge(
+                        label: 'صفقات الجملة 🔥',
+                        countStream: _dealsPendingCountStream,
+                      ),
+                      _buildServiceTabWithBadge(
+                        label: 'إشتريلي 🛵',
+                        countStream: _eshteriliPendingCountStream,
+                      ),
+                      _buildServiceTabWithBadge(
+                        label: 'إتسوقلي 🧺',
+                        countStream: _etsawaqliPendingCountStream,
+                      ),
+                      _buildServiceTabWithBadge(
+                        label: 'وصّلني 🚖',
+                        countStream: _wassalniPendingCountStream,
+                      ),
                     ],
                   ),
                 ],
@@ -177,18 +287,50 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
             'إدارة الخدمات التجارية والتسوق',
             style: TextStyle(fontWeight: FontWeight.bold),
           ),
-          bottom: const TabBar(
+          bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             tabs: [
-              Tab(icon: Icon(Icons.local_fire_department_rounded, size: 20), text: 'صفقات الجملة 🔥'),
-              Tab(icon: Icon(Icons.two_wheeler_rounded, size: 20), text: 'إشتريلي 🛵'),
-              Tab(icon: Icon(Icons.shopping_basket_rounded, size: 20), text: 'إتسوقلي 🧺'),
-              Tab(icon: Icon(Icons.local_taxi_rounded, size: 20), text: 'وصّلني 🚖'),
+              _buildServiceTabWithBadge(
+                icon: Icons.local_fire_department_rounded,
+                label: 'صفقات الجملة 🔥',
+                countStream: _dealsPendingCountStream,
+              ),
+              _buildServiceTabWithBadge(
+                icon: Icons.two_wheeler_rounded,
+                label: 'إشتريلي 🛵',
+                countStream: _eshteriliPendingCountStream,
+              ),
+              _buildServiceTabWithBadge(
+                icon: Icons.shopping_basket_rounded,
+                label: 'إتسوقلي 🧺',
+                countStream: _etsawaqliPendingCountStream,
+              ),
+              _buildServiceTabWithBadge(
+                icon: Icons.local_taxi_rounded,
+                label: 'وصّلني 🚖',
+                countStream: _wassalniPendingCountStream,
+              ),
             ],
           ),
           actions: [
+            StreamBuilder<int>(
+              stream: _applicationsPendingCountStream,
+              builder: (context, snap) {
+                final pending = snap.data ?? 0;
+                return IconButton(
+                  tooltip: 'طلبات الانضمام (سائقين / مناديب)',
+                  onPressed: _openAgentApplicationsSheet,
+                  icon: Badge(
+                    isLabelVisible: pending > 0,
+                    label: Text('$pending'),
+                    child: const Icon(Icons.badge_rounded,
+                        size: 24, color: Color(0xFF7C3AED)),
+                  ),
+                );
+              },
+            ),
             IconButton(
               tooltip: 'إدارة وسجلات المناديب والعمولات 📊',
               icon: const Icon(Icons.account_balance_wallet_rounded,
@@ -1823,67 +1965,23 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
               ),
               const SizedBox(height: 10),
               Flexible(
-                child: StreamBuilder<List<EshteriliAgentOption>>(
-                  stream: _eshteriliService.watchAvailableAgents(),
-                  builder: (context, snap) {
-                    final agents = snap.data ?? [];
-                    if (agents.isEmpty) {
-                      return const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: Text(
-                          'لا يوجد حسابات بدور «مندوب توصيل» حالياً.',
-                          style: TextStyle(fontFamily: 'Cairo'),
-                        ),
+                child: SingleChildScrollView(
+                  child: AgentPickerSection(
+                    stream: _eshteriliService.watchAvailableAgents(),
+                    emptyText: 'لا يوجد حسابات بدور «مندوب توصيل» حالياً.',
+                    onSelect: (a) async {
+                      final fee =
+                          double.tryParse(deliveryCtrl.text.trim()) ?? 15.0;
+                      await _eshteriliService.assignAgentAtomically(
+                        orderId: order.id,
+                        agentId: a.uid,
+                        agentName: a.name,
+                        agentPhone: a.phone,
+                        deliveryFee: fee,
                       );
-                    }
-                    return ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: agents.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final a = agents[index];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: (a.isAvailable
-                                    ? const Color(0xFF16A34A)
-                                    : Colors.orange)
-                                .withValues(alpha: 0.15),
-                            child: Icon(
-                              Icons.two_wheeler_rounded,
-                              color: a.isAvailable
-                                  ? const Color(0xFF16A34A)
-                                  : Colors.orange,
-                            ),
-                          ),
-                          title: Text(a.name,
-                              style: const TextStyle(
-                                  fontFamily: 'Cairo',
-                                  fontWeight: FontWeight.bold)),
-                          subtitle: Text(
-                            '${a.isAvailable ? 'متفرغ ✅' : 'مشغول'} · طلبات نشطة: ${a.activeOrdersCount}',
-                            style: const TextStyle(
-                                fontFamily: 'Cairo', fontSize: 11.5),
-                          ),
-                          trailing: FilledButton(
-                            onPressed: () async {
-                              final fee =
-                                  double.tryParse(deliveryCtrl.text.trim()) ??
-                                      15.0;
-                              await _eshteriliService.assignAgentAtomically(
-                                orderId: order.id,
-                                agentId: a.uid,
-                                agentName: a.name,
-                                agentPhone: a.phone,
-                                deliveryFee: fee,
-                              );
-                              if (ctx.mounted) Navigator.pop(ctx);
-                            },
-                            child: const Text('تعيين'),
-                          ),
-                        );
-                      },
-                    );
-                  },
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                  ),
                 ),
               ),
             ],
@@ -2513,58 +2611,20 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
             style: const TextStyle(fontFamily: 'Cairo', fontSize: 15)),
         content: SizedBox(
           width: double.maxFinite,
-          child: StreamBuilder<List<EshteriliAgentOption>>(
-            stream: _etsawaqliService.watchAvailableAgents(),
-            builder: (context, snap) {
-              final agents = snap.data ?? [];
-              if (agents.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text('لا يوجد حسابات بدور «مندوب توصيل» حالياً.',
-                      style: TextStyle(fontFamily: 'Cairo')),
+          child: SingleChildScrollView(
+            child: AgentPickerSection(
+              stream: _etsawaqliService.watchAvailableAgents(),
+              emptyText: 'لا يوجد حسابات بدور «مندوب توصيل» حالياً.',
+              onSelect: (a) async {
+                await _etsawaqliService.assignAgentAtomically(
+                  orderId: order.id,
+                  agentId: a.uid,
+                  agentName: a.name,
+                  agentPhone: a.phone,
                 );
-              }
-              return ListView.separated(
-                shrinkWrap: true,
-                itemCount: agents.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final a = agents[index];
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: (a.isAvailable
-                              ? const Color(0xFF16A34A)
-                              : Colors.orange)
-                          .withValues(alpha: 0.15),
-                      child: Icon(Icons.two_wheeler_rounded,
-                          color: a.isAvailable
-                              ? const Color(0xFF16A34A)
-                              : Colors.orange),
-                    ),
-                    title: Text(a.name,
-                        style: const TextStyle(
-                            fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                    subtitle: Text(
-                      '${a.isAvailable ? 'متفرغ ✅' : 'مشغول'} · طلبات نشطة: ${a.activeOrdersCount}',
-                      style:
-                          const TextStyle(fontFamily: 'Cairo', fontSize: 11.5),
-                    ),
-                    trailing: FilledButton(
-                      onPressed: () async {
-                        await _etsawaqliService.assignAgentAtomically(
-                          orderId: order.id,
-                          agentId: a.uid,
-                          agentName: a.name,
-                          agentPhone: a.phone,
-                        );
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
-                      child: const Text('تعيين'),
-                    ),
-                  );
-                },
-              );
-            },
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+            ),
           ),
         ),
         actions: [
@@ -3992,11 +4052,14 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                                     backgroundColor: const Color(0xFF16A34A),
                                     visualDensity: VisualDensity.compact,
                                   ),
-                                  onPressed: () =>
-                                      _openVerifyWassalniRideDialog(r),
+                                  onPressed: r.isBeforeScheduledStart()
+                                      ? null
+                                      : () => _openVerifyWassalniRideDialog(r),
                                   icon: const Icon(Icons.vpn_key_rounded,
                                       size: 15),
-                                  label: const Text('تأكيد الوصول بالكود 🔑'),
+                                  label: Text(r.isBeforeScheduledStart()
+                                      ? 'بانتظار الموعد ⏳'
+                                      : 'تأكيد الوصول بالكود 🔑'),
                                 ),
                               if (r.status == WassalniStatus.accepted ||
                                   r.status == WassalniStatus.arrived ||
@@ -4089,56 +4152,23 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
                       fontSize: 12),
                 ),
                 const SizedBox(height: 6),
-                StreamBuilder<List<EshteriliAgentOption>>(
+                AgentPickerSection(
                   stream: _wassalniService.watchAvailableDrivers(),
-                  builder: (context, snap) {
-                    final drivers = snap.data ?? [];
-                    if (drivers.isEmpty) {
-                      return const Text(
-                        'لا يوجد سائقون مسجلون حالياً — أدخل البيانات يدوياً بالأسفل.',
-                        style: TextStyle(fontFamily: 'Cairo', fontSize: 11),
-                      );
-                    }
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: drivers.map((d) {
-                        return ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.local_taxi_rounded,
-                            color: d.isAvailable
-                                ? const Color(0xFF16A34A)
-                                : Colors.orange,
-                          ),
-                          title: Text(d.name,
-                              style: const TextStyle(
-                                  fontFamily: 'Cairo',
-                                  fontWeight: FontWeight.bold)),
-                          subtitle: Text(
-                            '${d.isAvailable ? 'متفرغ ✅' : 'مشغول'} · رحلات نشطة: ${d.activeOrdersCount}',
-                            style: const TextStyle(
-                                fontFamily: 'Cairo', fontSize: 11),
-                          ),
-                          trailing: FilledButton(
-                            onPressed: () async {
-                              await _wassalniService.assignDriver(
-                                rideId: ride.id,
-                                driverId: d.uid,
-                                driverName: d.name,
-                                driverPhone: d.phone,
-                                vehicleInfo: infoCtrl.text.trim(),
-                                finalFare:
-                                    double.tryParse(fareCtrl.text.trim()) ??
-                                        0.0,
-                              );
-                              if (ctx.mounted) Navigator.pop(ctx);
-                            },
-                            child: const Text('تعيين'),
-                          ),
-                        );
-                      }).toList(),
+                  isDriverPicker: true,
+                  emptyText:
+                      'لا يوجد سائقون مسجلون حالياً — أدخل البيانات يدوياً بالأسفل.',
+                  onSelect: (d) async {
+                    await _wassalniService.assignDriver(
+                      rideId: ride.id,
+                      driverId: d.uid,
+                      driverName: d.name,
+                      driverPhone: d.phone,
+                      vehicleInfo: infoCtrl.text.trim().isNotEmpty
+                          ? infoCtrl.text.trim()
+                          : d.vehicleInfo,
+                      finalFare: double.tryParse(fareCtrl.text.trim()) ?? 0.0,
                     );
+                    if (ctx.mounted) Navigator.pop(ctx);
                   },
                 ),
                 const Divider(height: 20),
@@ -4324,61 +4354,23 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
             style: const TextStyle(fontFamily: 'Cairo', fontSize: 15)),
         content: SizedBox(
           width: double.maxFinite,
-          child: StreamBuilder<List<EshteriliAgentOption>>(
-            stream: _dealService.watchAvailableAgents(),
-            builder: (context, snap) {
-              final agents = snap.data ?? [];
-              if (agents.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Text('لا يوجد حسابات بدور «مندوب توصيل» حالياً.',
-                      style: TextStyle(fontFamily: 'Cairo')),
+          child: SingleChildScrollView(
+            child: AgentPickerSection(
+              stream: _dealService.watchAvailableAgents(),
+              emptyText: 'لا يوجد حسابات بدور «مندوب توصيل» حالياً.',
+              onSelect: (a) async {
+                await _dealService.assignAgentAtomically(
+                  dealId: deal.id,
+                  participantId: p.id,
+                  agentId: a.uid,
+                  agentName: a.name,
+                  agentPhone: a.phone,
                 );
-              }
-              return ListView.separated(
-                shrinkWrap: true,
-                itemCount: agents.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final a = agents[index];
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: (a.isAvailable
-                              ? const Color(0xFF16A34A)
-                              : Colors.orange)
-                          .withValues(alpha: 0.15),
-                      child: Icon(Icons.delivery_dining_rounded,
-                          color: a.isAvailable
-                              ? const Color(0xFF16A34A)
-                              : Colors.orange),
-                    ),
-                    title: Text(a.name,
-                        style: const TextStyle(
-                            fontFamily: 'Cairo', fontWeight: FontWeight.bold)),
-                    subtitle: Text(
-                      '${a.isAvailable ? 'متفرغ ✅' : 'مشغول'} · حصص نشطة: ${a.activeOrdersCount}',
-                      style:
-                          const TextStyle(fontFamily: 'Cairo', fontSize: 11.5),
-                    ),
-                    trailing: FilledButton(
-                      onPressed: () async {
-                        await _dealService.assignAgentAtomically(
-                          dealId: deal.id,
-                          participantId: p.id,
-                          agentId: a.uid,
-                          agentName: a.name,
-                          agentPhone: a.phone,
-                        );
-                        if (ctx.mounted) {
-                          Navigator.pop(ctx);
-                        }
-                      },
-                      child: const Text('تعيين'),
-                    ),
-                  );
-                },
-              );
-            },
+                if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                }
+              },
+            ),
           ),
         ),
         actions: [
@@ -4580,6 +4572,184 @@ class _GroupDealsAdminScreenState extends State<GroupDealsAdminScreen> {
             child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo')),
           ),
         ],
+      ),
+    );
+  }
+
+  /// شاشة مراجعة طلبات الانضمام للعمل كسائق في «وصّلني» أو مندوب توصيل
+  Future<void> _openAgentApplicationsSheet() async {
+    final adminUid = FirebaseAuth.instance.currentUser?.uid ?? 'admin';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.82,
+        minChildSize: 0.5,
+        maxChildSize: 0.94,
+        builder: (ctx, scrollCtrl) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: Theme.of(ctx).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: StreamBuilder<List<AgentApplication>>(
+            stream: _applicationService.watchAllApplications(),
+            builder: (context, snap) {
+              final apps = snap.data ?? const <AgentApplication>[];
+              return ListView(
+                controller: scrollCtrl,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.badge_rounded, color: Color(0xFF7C3AED)),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'طلبات الانضمام (سائقين / مناديب)',
+                          style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (apps.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 30),
+                      child: Text(
+                        'لا توجد طلبات توظيف مسجلة حتى الآن.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontFamily: 'Cairo', color: Colors.grey),
+                      ),
+                    )
+                  else
+                    ...apps.map((app) {
+                      final isPending =
+                          app.status == AgentApplicationStatus.pending;
+                      final stColor = switch (app.status) {
+                        AgentApplicationStatus.approved =>
+                          const Color(0xFF16A34A),
+                        AgentApplicationStatus.rejected => Colors.red,
+                        AgentApplicationStatus.pending =>
+                          Colors.orange.shade800,
+                      };
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      app.userName,
+                                      style: const TextStyle(
+                                          fontFamily: 'Cairo',
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 14),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: stColor.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      app.status.labelArabic,
+                                      style: TextStyle(
+                                          fontFamily: 'Cairo',
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: stColor),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text('الوظيفة: ${app.desiredRole.labelArabic}',
+                                  style: const TextStyle(
+                                      fontFamily: 'Cairo',
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700)),
+                              Text('الهاتف: ${app.userPhone}',
+                                  style: const TextStyle(
+                                      fontFamily: 'Cairo', fontSize: 12)),
+                              Text(
+                                'المركبة: ${app.vehicleType}${app.vehicleInfo.isNotEmpty ? " (${app.vehicleInfo})" : ""}',
+                                style: const TextStyle(
+                                    fontFamily: 'Cairo', fontSize: 12),
+                              ),
+                              if (app.notes.isNotEmpty)
+                                Text('ملاحظات: ${app.notes}',
+                                    style: const TextStyle(
+                                        fontFamily: 'Cairo',
+                                        fontSize: 11.5,
+                                        color: Colors.grey)),
+                              if (isPending) ...[
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor:
+                                              const Color(0xFF16A34A),
+                                        ),
+                                        onPressed: () async {
+                                          await _applicationService
+                                              .approveApplication(app,
+                                                  adminUid: adminUid);
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(this.context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                backgroundColor:
+                                                    const Color(0xFF16A34A),
+                                                content: Text(
+                                                    'تمت الموافقة وتعيين ${app.userName} بنجاح ✅'),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        icon: const Icon(Icons.check_rounded,
+                                            size: 17),
+                                        label: const Text('موافقة وتعيين'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
+                                          foregroundColor: Colors.red),
+                                      onPressed: () => _applicationService
+                                          .rejectApplication(app,
+                                              adminUid: adminUid,
+                                              reason: 'غير مناسب حالياً'),
+                                      child: const Text('رفض'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }

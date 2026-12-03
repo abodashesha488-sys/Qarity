@@ -9,6 +9,7 @@ import '../models/wassalni_model.dart';
 import '../services/quick_service_status_service.dart';
 import '../services/user_service.dart';
 import '../services/wassalni_service.dart';
+import 'agent_application_sheet.dart';
 import 'order_progress_stepper.dart';
 import 'quick_service_features_grid.dart';
 import 'service_maintenance_gate.dart';
@@ -157,6 +158,16 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
 
     final scheduleText =
         _isImmediate ? 'الآن فوراً' : _scheduleCtrl.text.trim();
+    DateTime? scheduledAt;
+    if (!_isImmediate && _scheduledDate != null && _scheduledTime != null) {
+      scheduledAt = DateTime(
+        _scheduledDate!.year,
+        _scheduledDate!.month,
+        _scheduledDate!.day,
+        _scheduledTime!.hour,
+        _scheduledTime!.minute,
+      );
+    }
 
     setState(() => _isSubmitting = true);
     try {
@@ -170,6 +181,7 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
         isRoundTrip: _isRoundTrip,
         tripPurpose: _tripPurpose,
         scheduledTimeText: scheduleText,
+        scheduledAt: scheduledAt,
         passengersCount: _passengersCount,
         notes: _notesCtrl.text.trim(),
       );
@@ -631,6 +643,41 @@ class _WassalniRideSheetState extends State<WassalniRideSheet> {
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // زر التقدم للعمل كسائق أو مندوب
+                SizedBox(
+                  height: 46,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => AgentApplicationSheet(
+                          currentUserId: _resolveUserId(),
+                        ),
+                      );
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: _kWassalniDark,
+                      backgroundColor:
+                          _kWassalniAccent.withValues(alpha: 0.08),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.badge_rounded, size: 19),
+                    label: const Text(
+                      'تقدم للعمل كسائق «وصّلني» أو مندوب 💼',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
                       ),
                     ),
                   ),
