@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/eshterili_model.dart';
 import '../models/group_deal_model.dart';
+import 'agent_application_service.dart';
 import 'notification_inbox_service.dart';
 import 'quick_service_status_service.dart';
 import 'remote_push_service.dart';
@@ -637,6 +638,15 @@ class GroupDealService {
         body: body,
         route: '/group-deals',
         kind: kind,
+      );
+      unawaited(
+        AgentApplicationService.pushToUserDevice(
+          firestore: _firestore,
+          userId: userId,
+          title: title,
+          body: body,
+          collection: 'group_deals',
+        ),
       );
     } catch (_) {}
   }

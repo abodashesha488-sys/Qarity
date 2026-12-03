@@ -13,11 +13,13 @@ class AgentApplicationSheet extends StatefulWidget {
     this.applicationService,
     this.userService,
     this.currentUserId,
+    this.initialRole = AgentJobRole.driver,
   });
 
   final AgentApplicationService? applicationService;
   final UserService? userService;
   final String? currentUserId;
+  final AgentJobRole initialRole;
 
   @override
   State<AgentApplicationSheet> createState() => _AgentApplicationSheetState();
@@ -33,8 +35,9 @@ class _AgentApplicationSheetState extends State<AgentApplicationSheet> {
   final TextEditingController _vehicleInfoCtrl = TextEditingController();
   final TextEditingController _notesCtrl = TextEditingController();
 
-  AgentJobRole _desiredRole = AgentJobRole.driver;
-  String _vehicleType = 'توك توك';
+  late AgentJobRole _desiredRole = widget.initialRole;
+  late String _vehicleType =
+      widget.initialRole == AgentJobRole.courier ? 'دراجة نارية' : 'توك توك';
   bool _isSubmitting = false;
   String? _error;
 

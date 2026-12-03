@@ -165,9 +165,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('محمود السائق'), findsNothing);
+      expect(find.text('كريم المندوب'), findsOneWidget);
+      expect(find.text('في مهمة توصيل (1) 🛵'), findsOneWidget);
+
+      await tester.tap(find.text('مناديب التوصيل فقط 🛵'));
+      await tester.pumpAndSettle();
       expect(find.text('محمود السائق'), findsOneWidget);
       expect(find.text('متفرغ — بانتظار طلب 🟢'), findsOneWidget);
-      expect(find.text('في مهمة توصيل (1) 🛵'), findsOneWidget);
       expect(find.text('في فترة راحة ☕'), findsOneWidget);
 
       await tester.tap(find.text('متاح الآن 🟢'));

@@ -6,10 +6,12 @@ import '../core/utils/contact_links.dart';
 import '../core/utils/launch_link.dart';
 import '../core/utils/phone_validator.dart';
 import '../features/village/village_content_admin.dart';
+import '../models/agent_application_model.dart';
 import '../models/eshterili_model.dart';
 import '../services/eshterili_service.dart';
 import '../services/quick_service_status_service.dart';
 import '../services/user_service.dart';
+import 'agent_application_sheet.dart';
 import 'commercial_receipt_dialog.dart';
 import 'order_progress_stepper.dart';
 import 'quick_service_features_grid.dart';
@@ -747,6 +749,42 @@ class _EshteriliOrderSheetState extends State<EshteriliOrderSheet> {
                       ),
                     );
                   },
+                ),
+
+                const SizedBox(height: 10),
+
+                // 3. زر التقدم للعمل كمندوب في إشتريلي
+                SizedBox(
+                  height: 46,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => AgentApplicationSheet(
+                          currentUserId: _currentUid,
+                          initialRole: AgentJobRole.courier,
+                        ),
+                      );
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF1D4ED8),
+                      backgroundColor:
+                          const Color(0xFF2563EB).withValues(alpha: 0.08),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.badge_rounded, size: 19),
+                    label: const Text(
+                      'تقدم للعمل كمندوب «إشتريلي» 🛵',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),

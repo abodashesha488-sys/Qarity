@@ -24,6 +24,7 @@ class AgentPickerSection extends StatefulWidget {
 
 class _AgentPickerSectionState extends State<AgentPickerSection> {
   String _filter = 'all'; // all | free | busy | rest
+  bool _onlyMatchingRole = true;
   String? _assigningUid;
 
   @override
@@ -58,6 +59,12 @@ class _AgentPickerSectionState extends State<AgentPickerSection> {
         }
 
         final filtered = all.where((a) {
+          if (_onlyMatchingRole) {
+            final matchesRole = widget.isDriverPicker
+                ? (a.agentType == 'driver' || a.agentType == 'both')
+                : (a.agentType == 'courier' || a.agentType == 'both');
+            if (!matchesRole) return false;
+          }
           final isBusy = a.activeOrdersCount > 0 ||
               a.activeWassalniCount > 0 ||
               a.activeDeliveryCount > 0;
@@ -77,6 +84,16 @@ class _AgentPickerSectionState extends State<AgentPickerSection> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
+                  _FilterPill(
+                    label: widget.isDriverPicker
+                        ? 'سائقو وصّلني فقط 🚖'
+                        : 'مناديب التوصيل فقط 🛵',
+                    active: _onlyMatchingRole,
+                    color: const Color(0xFF7C3AED),
+                    onTap: () => setState(
+                        () => _onlyMatchingRole = !_onlyMatchingRole),
+                  ),
+                  const SizedBox(width: 6),
                   _FilterPill(
                     label: 'الكل (${all.length})',
                     active: _filter == 'all',

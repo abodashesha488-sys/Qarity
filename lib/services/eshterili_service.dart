@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/eshterili_model.dart';
+import 'agent_application_service.dart';
 import 'group_deal_service.dart';
 import 'notification_inbox_service.dart';
 import 'quick_service_status_service.dart';
@@ -613,6 +614,15 @@ class EshteriliService {
           body: body,
           route: '/eshterili',
           kind: kind,
+        ),
+      );
+      unawaited(
+        AgentApplicationService.pushToUserDevice(
+          firestore: _firestore,
+          userId: userId,
+          title: title,
+          body: body,
+          collection: 'eshterili_orders',
         ),
       );
     } catch (_) {}

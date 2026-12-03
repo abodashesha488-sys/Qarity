@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/eshterili_model.dart';
 import '../models/etsawaqli_model.dart';
+import 'agent_application_service.dart';
 import 'group_deal_service.dart';
 import 'notification_inbox_service.dart';
 import 'quick_service_status_service.dart';
@@ -729,6 +730,15 @@ class EtsawaqliService {
           body: body,
           route: '/etsawaqli',
           kind: kind,
+        ),
+      );
+      unawaited(
+        AgentApplicationService.pushToUserDevice(
+          firestore: _firestore,
+          userId: userId,
+          title: title,
+          body: body,
+          collection: 'etsawaqli_orders',
         ),
       );
     } catch (_) {}

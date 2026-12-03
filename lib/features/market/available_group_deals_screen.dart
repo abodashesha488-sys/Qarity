@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/utils/app_image_cache.dart';
+import '../../models/agent_application_model.dart';
 import '../../models/group_deal_model.dart';
 import '../../services/group_deal_service.dart';
 import '../../services/quick_service_status_service.dart';
 import '../../services/share_service.dart';
+import '../../widgets/agent_application_sheet.dart';
 import '../../widgets/group_deal_detail_dialog.dart';
 import '../../widgets/quick_service_features_grid.dart';
 import '../../widgets/service_maintenance_gate.dart';
@@ -129,7 +131,41 @@ class _AvailableGroupDealsScreenState extends State<AvailableGroupDealsScreen> {
                     // 1. نبذة مختصرة عن الصفحة والخدمة في إطار وتنسيق محترف وحديث
                     _buildIntroHeroCard(context, theme, activeDeals),
 
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 10),
+
+                    SizedBox(
+                      height: 44,
+                      child: TextButton.icon(
+                        onPressed: () {
+                          showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (_) => const AgentApplicationSheet(
+                              initialRole: AgentJobRole.courier,
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFFB45309),
+                          backgroundColor:
+                              const Color(0xFFD97706).withValues(alpha: 0.1),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.badge_rounded, size: 18),
+                        label: const Text(
+                          'تقدم للعمل كمندوب توصيل صفقات اليوم 🔥',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
 
                     // 2. شريط التبديل بين الصفقات النشطة وأرشيف الصفقات المنفذة
                     _buildSubTabsRow(
