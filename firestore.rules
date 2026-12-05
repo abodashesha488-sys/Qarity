@@ -423,7 +423,16 @@ service cloud.firestore {
       // الأدمن يوصّل إشعارات للآخرين وللجميع؛ المستخدم يسجّل إشعارات نفسه فقط.
       allow create: if isAdmin()
                     || (accountActive()
-                        && request.auth.uid == request.resource.data.userId);
+                        && request.auth.uid == request.resource.data.userId)
+                    || (accountActive()
+                        && request.resource.data.type == 'institution_inquiry'
+                        && request.resource.data.institutionId is string
+                        && exists(/databases/$(database)/documents/users/$(request.resource.data.userId))
+                        && (get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.role == 'institution_admin'
+                            || (get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.roles is list
+                                && 'institution_admin' in get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.roles))
+                        && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.managedInstitutionIds is list
+                        && request.resource.data.institutionId in get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.managedInstitutionIds);
       // تحديث حالة القراءة: للمستخدم على إشعاراته أو تحديث قائمة readBy للإشعارات العامة
       allow update: if accountActive() && (request.auth.uid == resource.data.userId || resource.data.userId == 'all');
       allow delete: if isAdmin()

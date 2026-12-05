@@ -236,6 +236,12 @@ void main() {
       expect(honors.length, 2);
       expect(honors.map((h) => h.academicYear), containsAll(['2024', '2026']));
 
+      await db.collection('users').doc('inst_admin_1').set({
+        'role': 'institution_admin',
+        'roles': ['institution_admin'],
+        'managedInstitutionIds': ['school_1'],
+      });
+
       final inqId = await eduService.submitInquiry(
         const InstitutionInquiryItem(
           institutionId: 'school_1',
@@ -246,6 +252,13 @@ void main() {
           message: 'متى موعد التقديم؟',
         ),
       );
+
+      final adminNotifs = await db
+          .collection('notifications')
+          .where('userId', isEqualTo: 'inst_admin_1')
+          .get();
+      expect(adminNotifs.docs.length, 1);
+      expect(adminNotifs.docs.first.data()['type'], 'institution_inquiry');
 
       final allInq = await eduService.watchAllInquiries('school_1').first;
       expect(allInq.length, 1);

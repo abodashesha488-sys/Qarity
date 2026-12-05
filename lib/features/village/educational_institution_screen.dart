@@ -954,7 +954,11 @@ class _EducationalBranchDetailScreenState
 
   Widget _buildBranchHeader(Color color, VillageInstitution b) {
     final hasCover = b.imageUrl.isNotEmpty;
-    return Container(
+    return GestureDetector(
+      onTap: hasCover
+          ? () => _showFullScreenImage(context, b.imageUrl, title: b.name)
+          : null,
+      child: Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       height: hasCover ? 155 : null,
       clipBehavior: Clip.antiAlias,
@@ -1070,6 +1074,7 @@ class _EducationalBranchDetailScreenState
           ),
         ],
       ),
+    ),
     );
   }
 
@@ -1099,15 +1104,24 @@ class _EducationalBranchDetailScreenState
                 children: [
                   Stack(
                     children: [
-                      CircleAvatar(
-                        radius: 30,
-                        backgroundColor: color.withValues(alpha: 0.14),
-                        backgroundImage: b.directorImageUrl.isNotEmpty
-                            ? CachedNetworkImageProvider(b.directorImageUrl)
+                      GestureDetector(
+                        onTap: b.directorImageUrl.isNotEmpty
+                            ? () => _showFullScreenImage(
+                                  context,
+                                  b.directorImageUrl,
+                                  title: '$_directorTitle: ${b.supervisor}',
+                                )
                             : null,
-                        child: b.directorImageUrl.isEmpty
-                            ? Icon(Icons.person_rounded, size: 30, color: color)
-                            : null,
+                        child: CircleAvatar(
+                          radius: 30,
+                          backgroundColor: color.withValues(alpha: 0.14),
+                          backgroundImage: b.directorImageUrl.isNotEmpty
+                              ? CachedNetworkImageProvider(b.directorImageUrl)
+                              : null,
+                          child: b.directorImageUrl.isEmpty
+                              ? Icon(Icons.person_rounded, size: 30, color: color)
+                              : null,
+                        ),
                       ),
                       if (_isBranchAdmin)
                         Positioned(
@@ -1999,11 +2013,18 @@ class _ArchiveCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (item.imageUrl.isNotEmpty)
-            CachedNetworkImage(
-              imageUrl: item.imageUrl,
-              height: 190,
-              width: double.infinity,
-              fit: BoxFit.cover,
+            GestureDetector(
+              onTap: () => _showFullScreenImage(
+                context,
+                item.imageUrl,
+                title: item.title,
+              ),
+              child: CachedNetworkImage(
+                imageUrl: item.imageUrl,
+                height: 190,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
             ),
           Padding(
             padding: const EdgeInsets.all(12),
@@ -2839,16 +2860,25 @@ class _HonorStudentCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: Colors.amber.withValues(alpha: 0.16),
-                backgroundImage: item.photoUrl.isNotEmpty
-                    ? CachedNetworkImageProvider(item.photoUrl)
+              GestureDetector(
+                onTap: item.photoUrl.isNotEmpty
+                    ? () => _showFullScreenImage(
+                          context,
+                          item.photoUrl,
+                          title: item.studentName,
+                        )
                     : null,
-                child: item.photoUrl.isEmpty
-                    ? Icon(Icons.emoji_events_rounded,
-                        size: 28, color: Colors.amber.shade800)
-                    : null,
+                child: CircleAvatar(
+                  radius: 28,
+                  backgroundColor: Colors.amber.withValues(alpha: 0.16),
+                  backgroundImage: item.photoUrl.isNotEmpty
+                      ? CachedNetworkImageProvider(item.photoUrl)
+                      : null,
+                  child: item.photoUrl.isEmpty
+                      ? Icon(Icons.emoji_events_rounded,
+                          size: 28, color: Colors.amber.shade800)
+                      : null,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -3182,4 +3212,64 @@ class EducationalBranchDeepLinkScreen extends StatelessWidget {
       },
     );
   }
+}
+
+void _showFullScreenImage(BuildContext context, String imageUrl,
+    {String? title}) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog.fullscreen(
+      backgroundColor: Colors.black,
+      child: Stack(
+        children: [
+          InteractiveViewer(
+            maxScale: 4.0,
+            child: Center(
+              child: CachedNetworkImage(
+                imageUrl: imageUrl,
+                fit: BoxFit.contain,
+                errorWidget: (_, __, ___) => const Icon(
+                  Icons.broken_image_outlined,
+                  color: Colors.white54,
+                  size: 48,
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black54,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                  if (title != null && title.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

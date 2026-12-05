@@ -115,7 +115,44 @@ class InstitutionEducationalService {
     if (db == null) throw StateError('Firestore غير مهيأ');
     final ref = await db.collection(inquiriesCollection).add(item.toJson());
     unawaited(RemotePushService.notifyAdmins(inquiriesCollection));
+    await _notifyInstitutionAdmins(db, item, ref.id);
     return ref.id;
+  }
+
+  Future<void> _notifyInstitutionAdmins(
+    FirebaseFirestore db,
+    InstitutionInquiryItem item,
+    String inquiryId,
+  ) async {
+    try {
+      final snap = await db
+          .collection('users')
+          .where('managedInstitutionIds', arrayContains: item.institutionId)
+          .get();
+      final title = '${item.inquiryType} جديد — ${item.institutionName}';
+      final body = 'من ${item.userName}: ${item.message}';
+      for (final doc in snap.docs) {
+        if (doc.id == item.userId) continue;
+        await db.collection('notifications').add({
+          'userId': doc.id,
+          'title': title,
+          'body': body,
+          'type': 'institution_inquiry',
+          'institutionId': item.institutionId,
+          'targetId': inquiryId,
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        unawaited(AgentApplicationService.pushToUserDevice(
+          firestore: db,
+          userId: doc.id,
+          title: title,
+          body: body,
+          collection: inquiriesCollection,
+          itemId: inquiryId,
+        ));
+      }
+    } catch (_) {}
   }
 
   Future<void> replyToInquiry({
