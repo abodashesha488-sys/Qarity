@@ -52,27 +52,29 @@ jobs:
         run: |
           mkdir -p ~/.gradle/init.d
           cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
-          beforeSettings { settings ->
-            settings.pluginManagement.repositories {
-              maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
-              google()
-              gradlePluginPortal()
-            }
+          settingsEvaluated { settings ->
             settings.pluginManagement.repositories.all { repo ->
               if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org")) {
                 repo.url = uri("https://maven-central.storage-download.googleapis.com/maven2")
               }
             }
+            def mirror = settings.pluginManagement.repositories.maven {
+              url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+            }
+            settings.pluginManagement.repositories.remove(mirror)
+            settings.pluginManagement.repositories.add(0, mirror)
           }
           allprojects {
-            buildscript.repositories {
-              maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
-            }
             buildscript.repositories.all { repo ->
               if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org")) {
                 repo.url = uri("https://maven-central.storage-download.googleapis.com/maven2")
               }
             }
+            def bsMirror = buildscript.repositories.maven {
+              url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+            }
+            buildscript.repositories.remove(bsMirror)
+            buildscript.repositories.add(0, bsMirror)
             repositories.all { repo ->
               if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org")) {
                 repo.url = uri("https://maven-central.storage-download.googleapis.com/maven2")
