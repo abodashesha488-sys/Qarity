@@ -62,7 +62,7 @@ class ServiceStepHeader extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Icon(
-                        Icons.arrow_back_ios_new_rounded,
+                        Icons.arrow_forward_ios_rounded,
                         size: 11,
                         color: accentColor.withValues(alpha: 0.6),
                       ),
@@ -216,7 +216,7 @@ class ServiceStepNavBar extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: isSubmitting ? null : onBack,
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                icon: const Icon(Icons.arrow_back_rounded, size: 18),
                 label: const Text(
                   'السابق',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
@@ -228,6 +228,8 @@ class ServiceStepNavBar extends StatelessWidget {
               child: SizedBox(
                 height: 50,
                 child: FilledButton.icon(
+                  iconAlignment:
+                      isLast ? IconAlignment.start : IconAlignment.end,
                   style: FilledButton.styleFrom(
                     backgroundColor: accentColor,
                     shape: RoundedRectangleBorder(
@@ -243,7 +245,7 @@ class ServiceStepNavBar extends StatelessWidget {
                               color: Colors.white, strokeWidth: 2.5),
                         )
                       : Icon(
-                          isLast ? submitIcon : Icons.arrow_back_rounded,
+                          isLast ? submitIcon : Icons.arrow_forward_rounded,
                           size: 20,
                         ),
                   label: Text(
