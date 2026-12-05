@@ -444,8 +444,12 @@ class AdminService {
     await setUserRoles(uid, [role]);
   }
 
-  /// تعيين أدوار متعددة للمستخدم (أكثر من دور إداري + بائع + مندوب + سائق)
-  Future<void> setUserRoles(String uid, List<String> roles) async {
+  /// تعيين أدوار متعددة للمستخدم (أكثر من دور إداري + بائع + مندوب + سائق + أدمن مدرسة/معهد)
+  Future<void> setUserRoles(
+    String uid,
+    List<String> roles, {
+    List<String>? managedInstitutionIds,
+  }) async {
     final rawSet =
         roles.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
     final hasDriver = rawSet.contains('wassalni_driver');
@@ -467,6 +471,17 @@ class AdminService {
       'role': primaryRole,
       'roles': cleanRoles,
     };
+    if (cleanRoles.contains('institution_admin')) {
+      if (managedInstitutionIds != null) {
+        updates['managedInstitutionIds'] = managedInstitutionIds
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toSet()
+            .toList();
+      }
+    } else {
+      updates['managedInstitutionIds'] = <String>[];
+    }
     if (hasDriver && hasCourier) {
       updates['agentType'] = 'both';
     } else if (hasDriver) {

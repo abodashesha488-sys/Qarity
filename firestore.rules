@@ -66,6 +66,14 @@ service cloud.firestore {
         hasAnyRole(['admin', 'assistant_admin', 'heritage_admin']);
     }
 
+    function isInstitutionManager(instId) {
+      return accountActive()
+        && (hasAnyRole(['admin', 'assistant_admin', 'heritage_admin'])
+            || (hasAnyRole(['institution_admin'])
+                && me().data.get('managedInstitutionIds', []) is list
+                && instId in me().data.get('managedInstitutionIds', [])));
+    }
+
     function isCommercialAdmin() {
       return accountActive() &&
         hasAnyRole(['admin', 'assistant_admin', 'commercial_admin']);
@@ -902,12 +910,31 @@ service cloud.firestore {
 
     match /village_institutions/{docId} {
       allow list, get: if true;
-      allow write: if isHeritageAdmin();
+      allow create, delete: if isHeritageAdmin();
+      allow update: if isInstitutionManager(docId);
     }
 
     match /institution_archives/{docId} {
       allow list, get: if true;
-      allow write: if isHeritageAdmin();
+      allow create: if isInstitutionManager(request.resource.data.institutionId);
+      allow update, delete: if isInstitutionManager(resource.data.institutionId);
+    }
+
+    match /institution_honors/{docId} {
+      allow list, get: if true;
+      allow create: if isInstitutionManager(request.resource.data.institutionId);
+      allow update, delete: if isInstitutionManager(resource.data.institutionId);
+    }
+
+    match /institution_inquiries/{docId} {
+      allow get, list: if isSignedIn()
+        && (resource.data.userId == request.auth.uid
+            || isInstitutionManager(resource.data.institutionId));
+      allow create: if accountActive()
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.status == 'pending';
+      allow update: if isInstitutionManager(resource.data.institutionId);
+      allow delete: if isAdmin();
     }
 
     // ── أقسام المرجع الموسّع (كلها: قراءة عامة / كتابة لأدمن التراث والإدارة) ──

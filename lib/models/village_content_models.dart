@@ -1513,6 +1513,36 @@ class InstitutionType {
   }
 }
 
+/// عضو هيئة تدريس / وكيل داخل مدرسة أو معهد ديني.
+class EducationalStaffMember {
+  const EducationalStaffMember({
+    required this.name,
+    this.roleTitle = '',
+    this.subject = '',
+    this.phone = '',
+  });
+
+  final String name;
+  final String roleTitle;
+  final String subject;
+  final String phone;
+
+  factory EducationalStaffMember.fromJson(Map<String, dynamic> j) =>
+      EducationalStaffMember(
+        name: (j['name'] as String? ?? '').trim(),
+        roleTitle: (j['roleTitle'] as String? ?? '').trim(),
+        subject: (j['subject'] as String? ?? '').trim(),
+        phone: (j['phone'] as String? ?? '').trim(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'roleTitle': roleTitle,
+        'subject': subject,
+        'phone': phone,
+      };
+}
+
 class VillageInstitution implements VillageContentItem {
   @override
   final String id;
@@ -1526,10 +1556,14 @@ class VillageInstitution implements VillageContentItem {
   final int sortOrder;
   final DateTime? createdAt;
   final String supervisor; // المشرف / المدير / الإمام / المسؤول
-  final String stage;      // المرحلة / التخصص / الفئة المستهدفة
-  final String fees;       // الرسوم / مجاني
-  final String capacity;   // السعة / عدد الفصول / المصلين
+  final String stage; // المرحلة / التخصص / الفئة المستهدفة
+  final String fees; // الرسوم / مجاني
+  final String capacity; // السعة / عدد الفصول / المصلين
   final List<String> services; // الخدمات والأنشطة المقدمة
+  final String directorImageUrl; // صورة المدير أو شيخ المعهد
+  final String deputyName; // اسم الوكيل
+  final String deputyPhone; // هاتف الوكيل
+  final List<EducationalStaffMember> facultyMembers; // أعضاء هيئة التدريس
 
   const VillageInstitution({
     this.id = '',
@@ -1547,6 +1581,10 @@ class VillageInstitution implements VillageContentItem {
     this.fees = '',
     this.capacity = '',
     this.services = const [],
+    this.directorImageUrl = '',
+    this.deputyName = '',
+    this.deputyPhone = '',
+    this.facultyMembers = const [],
   });
 
   factory VillageInstitution.fromJson(Map<String, dynamic> j, String docId) =>
@@ -1567,6 +1605,14 @@ class VillageInstitution implements VillageContentItem {
         fees: j['fees'] as String? ?? '',
         capacity: j['capacity'] as String? ?? '',
         services: (j['services'] as List<dynamic>?)?.cast<String>() ?? const [],
+        directorImageUrl: j['directorImageUrl'] as String? ?? '',
+        deputyName: j['deputyName'] as String? ?? '',
+        deputyPhone: j['deputyPhone'] as String? ?? '',
+        facultyMembers: (j['facultyMembers'] as List<dynamic>?)
+                ?.whereType<Map<String, dynamic>>()
+                .map(EducationalStaffMember.fromJson)
+                .toList() ??
+            const [],
       );
 
   Map<String, dynamic> toJson() => {
@@ -1586,24 +1632,43 @@ class VillageInstitution implements VillageContentItem {
         'fees': fees,
         'capacity': capacity,
         'services': services,
+        'directorImageUrl': directorImageUrl,
+        'deputyName': deputyName,
+        'deputyPhone': deputyPhone,
+        'facultyMembers': facultyMembers.map((e) => e.toJson()).toList(),
       };
 
-  VillageInstitution copyWith({String? id}) => VillageInstitution(
+  VillageInstitution copyWith({
+    String? id,
+    String? directorImageUrl,
+    String? deputyName,
+    String? deputyPhone,
+    List<EducationalStaffMember>? facultyMembers,
+    List<String>? imageUrls,
+    String? supervisor,
+    String? phone,
+    String? capacity,
+  }) =>
+      VillageInstitution(
         id: id ?? this.id,
         name: name,
         type: type,
         description: description,
         location: location,
-        phone: phone,
+        phone: phone ?? this.phone,
         workingHours: workingHours,
-        imageUrls: imageUrls,
+        imageUrls: imageUrls ?? this.imageUrls,
         sortOrder: sortOrder,
         createdAt: createdAt,
-        supervisor: supervisor,
+        supervisor: supervisor ?? this.supervisor,
         stage: stage,
         fees: fees,
-        capacity: capacity,
+        capacity: capacity ?? this.capacity,
         services: services,
+        directorImageUrl: directorImageUrl ?? this.directorImageUrl,
+        deputyName: deputyName ?? this.deputyName,
+        deputyPhone: deputyPhone ?? this.deputyPhone,
+        facultyMembers: facultyMembers ?? this.facultyMembers,
       );
 
   String get imageUrl => imageUrls.isNotEmpty ? imageUrls.first : '';

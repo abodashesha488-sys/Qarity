@@ -1,13 +1,19 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/utils/contact_links.dart';
 import '../../core/utils/helpers.dart';
 import '../../core/utils/launch_link.dart';
+import '../../models/data_models.dart';
 import '../../models/institution_archive_model.dart';
+import '../../models/institution_honor_model.dart';
 import '../../models/village_content_models.dart';
 import '../../services/institution_archive_service.dart';
+import '../../services/institution_educational_service.dart';
 import '../../services/share_service.dart';
+import '../../services/user_service.dart';
 import '../../services/village_content_service.dart';
 import '../../widgets/qurity_app_bar.dart';
 import 'village_content_admin.dart';
@@ -22,12 +28,14 @@ class EducationalInstitutionScreen extends StatefulWidget {
     required this.facility,
     this.contentService,
     this.archiveService,
+    this.educationalService,
     this.isAdminOverride,
   });
 
   final FacilityInfo facility;
   final VillageContentService? contentService;
   final InstitutionArchiveService? archiveService;
+  final InstitutionEducationalService? educationalService;
   final bool? isAdminOverride;
 
   @override
@@ -41,10 +49,13 @@ class _EducationalInstitutionScreenState
   late final VillageContentService? _contentService = _initContentService();
   late final InstitutionArchiveService _archiveService =
       widget.archiveService ?? InstitutionArchiveService();
+  late final InstitutionEducationalService? _educationalService =
+      _initEduService();
   late final TabController _tabController =
       TabController(length: 2, vsync: this);
 
   bool _isAdmin = false;
+  Set<String> _managedInstitutionIds = const {};
   String _selectedStage = 'الكل';
   String _selectedArchiveBranchId = 'all';
   String _selectedArchiveCategory = 'all';
@@ -53,6 +64,17 @@ class _EducationalInstitutionScreenState
   String get _branchSingular => _isAzhar ? 'معهد' : 'مدرسة';
   String get _branchesTitle =>
       _isAzhar ? 'المعاهد الدينية الفرعية' : 'المدارس الفرعية';
+  bool _canManageBranch(String branchId) =>
+      _isAdmin || _managedInstitutionIds.contains(branchId);
+
+  InstitutionEducationalService? _initEduService() {
+    if (widget.educationalService != null) return widget.educationalService;
+    try {
+      return InstitutionEducationalService();
+    } catch (_) {
+      return null;
+    }
+  }
 
   VillageContentService? _initContentService() {
     if (widget.contentService != null) return widget.contentService;
@@ -76,7 +98,19 @@ class _EducationalInstitutionScreenState
     }
     try {
       final ok = await canManageVillageContent();
-      if (mounted) setState(() => _isAdmin = ok);
+      Set<String> managed = const {};
+      if (!ok) {
+        final profile = await UserService().getCurrentUser();
+        if (profile != null && profile.hasRole('institution_admin')) {
+          managed = profile.managedInstitutionIds.toSet();
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _isAdmin = ok;
+          _managedInstitutionIds = managed;
+        });
+      }
     } catch (_) {}
   }
 
@@ -394,7 +428,7 @@ class _EducationalInstitutionScreenState
                 color: color,
                 fallbackIcon: widget.facility.icon,
                 archiveCount: branchArchiveCount,
-                isAdmin: _isAdmin,
+                isAdmin: _canManageBranch(branch.id),
                 onOpenDetail: () {
                   Navigator.push(
                     context,
@@ -404,7 +438,9 @@ class _EducationalInstitutionScreenState
                         branch: branch,
                         contentService: _contentService,
                         archiveService: _archiveService,
-                        isAdminOverride: _isAdmin,
+                        educationalService: _educationalService,
+                        isAdminOverride: widget.isAdminOverride ??
+                            (_canManageBranch(branch.id) ? true : null),
                       ),
                     ),
                   );
@@ -582,6 +618,7 @@ class EducationalBranchDetailScreen extends StatefulWidget {
     required this.branch,
     this.contentService,
     this.archiveService,
+    this.educationalService,
     this.isAdminOverride,
   });
 
@@ -589,6 +626,7 @@ class EducationalBranchDetailScreen extends StatefulWidget {
   final VillageInstitution branch;
   final VillageContentService? contentService;
   final InstitutionArchiveService? archiveService;
+  final InstitutionEducationalService? educationalService;
   final bool? isAdminOverride;
 
   @override
@@ -600,17 +638,225 @@ class _EducationalBranchDetailScreenState
     extends State<EducationalBranchDetailScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController =
-      TabController(length: 2, vsync: this);
+      TabController(length: 3, vsync: this);
   late final InstitutionArchiveService _archiveService =
       widget.archiveService ?? InstitutionArchiveService();
-  String _selectedCat = 'all';
+  late final InstitutionEducationalService? _eduService = _initEduService();
+  late final VillageContentService? _contentService = _initContentService();
 
-  bool get _isAdmin => widget.isAdminOverride ?? false;
+  late VillageInstitution _branch = widget.branch;
+  bool _isBranchAdmin = false;
+  String _selectedCat = 'all';
+  String _selectedHonorYear = 'الكل';
+  String _selectedHonorTerm = 'الكل';
+  String _inquiryType = 'استفسار';
+  final TextEditingController _inquiryMsgCtrl = TextEditingController();
+  bool _sendingInquiry = false;
+
+  bool get _isAzhar => widget.facility.typeKey == InstitutionType.azhar;
+  String get _directorTitle => _isAzhar ? 'شيخ المعهد' : 'مدير المدرسة';
+  String get _deputyTitle => _isAzhar ? 'وكيل المعهد' : 'وكيل المدرسة';
+  String get _facultyTitle =>
+      _isAzhar ? 'المعلمون والشيوخ وهيئة التدريس' : 'أعضاء هيئة التدريس والمدرسون';
+  String get _classroomsLabel =>
+      _isAzhar ? 'عدد الفصول والحلقات' : 'عدد الفصول الدراسية';
+  String get _facilitySingular => _isAzhar ? 'المعهد' : 'المدرسة';
+  String get _adminRoleLabel => _isAzhar ? 'إدارة المعهد' : 'إدارة المدرسة';
+
+  String get _branchDeepLink =>
+      'https://abudshisha.web.app/#/educational-branch?id=${_branch.id}&type=${widget.facility.typeKey}';
+
+  InstitutionEducationalService? _initEduService() {
+    if (widget.educationalService != null) return widget.educationalService;
+    try {
+      return InstitutionEducationalService();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  VillageContentService? _initContentService() {
+    if (widget.contentService != null) return widget.contentService;
+    try {
+      return VillageContentService();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? get _currentUid {
+    try {
+      return FirebaseAuth.instance.currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _isBranchAdmin = widget.isAdminOverride ?? false;
+    if (widget.isAdminOverride == null) {
+      _resolveBranchAdmin();
+    }
+  }
+
+  Future<void> _resolveBranchAdmin() async {
+    try {
+      final globalOk = await canManageVillageContent();
+      bool branchOk = globalOk;
+      if (!branchOk) {
+        final profile = await UserService().getCurrentUser();
+        if (profile != null &&
+            profile.hasRole('institution_admin') &&
+            profile.managedInstitutionIds.contains(_branch.id)) {
+          branchOk = true;
+        }
+      }
+      if (mounted && branchOk != _isBranchAdmin) {
+        setState(() => _isBranchAdmin = branchOk);
+      }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _inquiryMsgCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _updateCoverPhoto() async {
+    final url = await pickAndUploadImage(context, current: _branch.imageUrl);
+    if (url == null || url.isEmpty || url == _branch.imageUrl) return;
+    final updated = _branch.copyWith(imageUrls: [url]);
+    await _contentService?.saveInstitution(updated);
+    if (mounted) {
+      setState(() => _branch = updated);
+      AppHelpers.showToast('تم تحديث صورة الغلاف بنجاح');
+    }
+  }
+
+  Future<void> _updateDirectorPhoto() async {
+    final url =
+        await pickAndUploadImage(context, current: _branch.directorImageUrl);
+    if (url == null || url.isEmpty || url == _branch.directorImageUrl) return;
+    final updated = _branch.copyWith(directorImageUrl: url);
+    await _contentService?.saveInstitution(updated);
+    if (mounted) {
+      setState(() => _branch = updated);
+      AppHelpers.showToast('تم تحديث صورة $_directorTitle بنجاح');
+    }
+  }
+
+  Future<void> _openEditBranchSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _EducationalBranchFormSheet(
+        facility: widget.facility,
+        contentService: _contentService,
+        editing: _branch,
+        onSaved: (saved) {
+          if (mounted) setState(() => _branch = saved);
+        },
+      ),
+    );
+  }
+
+  Future<void> _sendWhatsApp(String phone, String roleLabel) async {
+    final url = egyptianWhatsAppUrl(phone);
+    if (url == null) {
+      AppHelpers.showToast('رقم واتساب $roleLabel غير صالح');
+      return;
+    }
+    await launchContactUrl(
+      url,
+      unavailable: 'تعذر فتح تطبيق واتساب',
+      failed: 'تعذر بدء محادثة واتساب',
+    );
+  }
+
+  Future<void> _submitInquiry() async {
+    final msg = _inquiryMsgCtrl.text.trim();
+    if (msg.isEmpty) {
+      AppHelpers.showToast('يرجى كتابة نص الرسالة أولاً');
+      return;
+    }
+    final uid = _currentUid;
+    if (uid == null) {
+      AppHelpers.showToast('يرجى تسجيل الدخول أولاً للتواصل مع الإدارة');
+      return;
+    }
+    setState(() => _sendingInquiry = true);
+    try {
+      UserModel? profile;
+      try {
+        profile = await UserService().getCurrentUser();
+      } catch (_) {}
+      final item = InstitutionInquiryItem(
+        institutionId: _branch.id,
+        institutionName: _branch.name,
+        facilityType: widget.facility.typeKey,
+        userId: uid,
+        userName: (profile?.name.trim().isNotEmpty == true)
+            ? profile!.name.trim()
+            : 'أحد أهالي القرية',
+        userPhone: profile?.phone ?? '',
+        inquiryType: _inquiryType,
+        message: msg,
+        createdAt: DateTime.now(),
+      );
+      await _eduService?.submitInquiry(item);
+      if (mounted) {
+        _inquiryMsgCtrl.clear();
+        AppHelpers.showToast('تم إرسال رسالتك إلى $_adminRoleLabel بنجاح ✅');
+      }
+    } finally {
+      if (mounted) setState(() => _sendingInquiry = false);
+    }
+  }
+
+  Future<void> _openReplyDialog(InstitutionInquiryItem inquiry) async {
+    final ctrl = TextEditingController(text: inquiry.reply);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('الرد على ${inquiry.userName}'),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            hintText: 'اكتب رد الإدارة هنا...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('إرسال الرد'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (result == null || result.isEmpty) return;
+    await _eduService?.replyToInquiry(
+      inquiry: inquiry,
+      replyText: result,
+      repliedByUid: _currentUid ?? 'admin',
+    );
+    if (mounted) {
+      AppHelpers.showToast('تم إرسال الرد وإشعار المرسل ✅');
+    }
   }
 
   @override
@@ -618,12 +864,18 @@ class _EducationalBranchDetailScreenState
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final color = widget.facility.color;
-    final b = widget.branch;
+    final b = _branch;
 
     return Scaffold(
       appBar: QurityAppBar(
         title: b.name,
         actions: [
+          if (_isBranchAdmin)
+            IconButton(
+              tooltip: 'تعديل بيانات $_facilitySingular',
+              icon: const Icon(Icons.edit_rounded),
+              onPressed: _openEditBranchSheet,
+            ),
           IconButton(
             tooltip: 'مشاركة',
             icon: const Icon(Icons.share_rounded),
@@ -632,6 +884,7 @@ class _EducationalBranchDetailScreenState
                 title: b.name,
                 body:
                     '${b.description}\nالعنوان: ${b.location}\n${b.phone.isNotEmpty ? "الهاتف: ${b.phone}" : ""}',
+                link: _branchDeepLink,
               );
             },
           ),
@@ -641,134 +894,194 @@ class _EducationalBranchDetailScreenState
         stream: _archiveService.watchByInstitution(b.id),
         builder: (context, archSnap) {
           final archives = archSnap.data ?? const <InstitutionArchiveItem>[];
-          return Column(
-            children: [
-              // ترويسة المنشأة الفرعية
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                    colors: [
-                      color,
-                      Color.lerp(color, Colors.black, 0.28) ?? color,
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  children: [
-                    ClipRRect(
+          return StreamBuilder<List<InstitutionHonorItem>>(
+            stream: _eduService?.watchHonors(b.id) ??
+                const Stream<List<InstitutionHonorItem>>.empty(),
+            builder: (context, honorSnap) {
+              final honors = honorSnap.data ?? const <InstitutionHonorItem>[];
+              return Column(
+                children: [
+                  _buildBranchHeader(color, b),
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(14),
-                      child: b.imageUrl.isNotEmpty
-                          ? CachedNetworkImage(
-                              imageUrl: b.imageUrl,
-                              width: 64,
-                              height: 64,
-                              fit: BoxFit.cover,
-                            )
-                          : Container(
-                              width: 64,
-                              height: 64,
-                              color: Colors.white.withValues(alpha: 0.16),
-                              child: Icon(widget.facility.icon,
-                                  color: Colors.white, size: 32),
-                            ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            b.name,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          if (b.stage.isNotEmpty) ...[
-                            const SizedBox(height: 3),
-                            Text(
-                              'المرحلة: ${b.stage}',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                          if (b.supervisor.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              'الإدارة: ${b.supervisor}',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          ],
-                        ],
+                    child: TabBar(
+                      controller: _tabController,
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.center,
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      dividerColor: Colors.transparent,
+                      indicator: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(12),
                       ),
+                      labelColor: Colors.white,
+                      unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                      labelStyle: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
+                      tabs: [
+                        const Tab(text: 'البيانات والتواصل 📋'),
+                        Tab(text: 'أرشيف المنشأة (${archives.length}) 📸'),
+                        Tab(text: 'لوحة المتفوقين (${honors.length}) 🏆'),
+                      ],
                     ),
-                  ],
-                ),
-              ),
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: TabBar(
-                  controller: _tabController,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  dividerColor: Colors.transparent,
-                  indicator: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(12),
                   ),
-                  labelColor: Colors.white,
-                  unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-                  labelStyle: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildBranchInfoTab(theme, color, b),
+                        _buildBranchArchiveTab(theme, color, b, archives),
+                        _buildHonorRollTab(theme, color, b, honors),
+                      ],
+                    ),
                   ),
-                  tabs: [
-                    const Tab(text: 'البيانات والتواصل 📋'),
-                    Tab(text: 'أرشيف المنشأة (${archives.length}) 📸'),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildBranchInfoTab(theme, color, b),
-                    _buildBranchArchiveTab(theme, color, b, archives),
-                  ],
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           );
         },
       ),
     );
   }
 
+  Widget _buildBranchHeader(Color color, VillageInstitution b) {
+    final hasCover = b.imageUrl.isNotEmpty;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      height: hasCover ? 155 : null,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [
+            color,
+            Color.lerp(color, Colors.black, 0.32) ?? color,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Stack(
+        fit: hasCover ? StackFit.expand : StackFit.passthrough,
+        children: [
+          if (hasCover)
+            CachedNetworkImage(
+              imageUrl: b.imageUrl,
+              fit: BoxFit.cover,
+              errorWidget: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          if (hasCover)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.15),
+                    Colors.black.withValues(alpha: 0.72),
+                  ],
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment:
+                  hasCover ? CrossAxisAlignment.end : CrossAxisAlignment.center,
+              children: [
+                if (!hasCover) ...[
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(widget.facility.icon,
+                        color: Colors.white, size: 30),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (b.stage.isNotEmpty)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            b.stage,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      Text(
+                        b.name,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      if (b.supervisor.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          '$_directorTitle: ${b.supervisor}',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (_isBranchAdmin)
+                  IconButton.filledTonal(
+                    tooltip: 'تغيير صورة $_facilitySingular',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black.withValues(alpha: 0.45),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: _updateCoverPhoto,
+                    icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBranchInfoTab(
       ThemeData theme, Color color, VillageInstitution b) {
+    final uid = _currentUid;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
         if (b.description.isNotEmpty) ...[
           _DetailCard(
-            title: 'نبذة عن المنشأة',
+            title: 'نبذة عن $_facilitySingular',
             icon: Icons.info_outline_rounded,
             color: color,
             child: Text(b.description,
@@ -777,16 +1090,180 @@ class _EducationalBranchDetailScreenState
           const SizedBox(height: 12),
         ],
         _DetailCard(
-          title: 'البيانات الأساسية والتواصل',
-          icon: Icons.contact_phone_outlined,
+          title: '$_adminRoleLabel والقيادة',
+          icon: Icons.admin_panel_settings_outlined,
           color: color,
           child: Column(
             children: [
-              if (b.supervisor.isNotEmpty)
-                _InfoRow(
-                    icon: Icons.person_outline,
-                    label: 'المدير / المسؤول',
-                    value: b.supervisor),
+              Row(
+                children: [
+                  Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 30,
+                        backgroundColor: color.withValues(alpha: 0.14),
+                        backgroundImage: b.directorImageUrl.isNotEmpty
+                            ? CachedNetworkImageProvider(b.directorImageUrl)
+                            : null,
+                        child: b.directorImageUrl.isEmpty
+                            ? Icon(Icons.person_rounded, size: 30, color: color)
+                            : null,
+                      ),
+                      if (_isBranchAdmin)
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          child: InkWell(
+                            onTap: _updateDirectorPhoto,
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: Colors.white, width: 1.5),
+                              ),
+                              child: const Icon(Icons.camera_alt_rounded,
+                                  size: 12, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _directorTitle,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: color,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          b.supervisor.isNotEmpty
+                              ? b.supervisor
+                              : 'غير مسجل حالياً',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        if (b.phone.isNotEmpty)
+                          Text(
+                            b.phone,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (b.phone.isNotEmpty) ...[
+                    IconButton.filledTonal(
+                      tooltip: 'اتصال بـ$_directorTitle',
+                      onPressed: () => launchContactUrl(
+                        'tel:${b.phone}',
+                        unavailable: 'لا يوجد تطبيق اتصال متاح',
+                        failed: 'تعذر بدء المكالمة',
+                      ),
+                      icon: const Icon(Icons.call_rounded, size: 18),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton.filledTonal(
+                      tooltip: 'واتساب $_directorTitle',
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFFDCFCE7),
+                        foregroundColor: const Color(0xFF15803D),
+                      ),
+                      onPressed: () => _sendWhatsApp(b.phone, _directorTitle),
+                      icon: const Icon(Icons.chat_rounded, size: 18),
+                    ),
+                  ],
+                ],
+              ),
+              if (b.deputyName.isNotEmpty || b.deputyPhone.isNotEmpty) ...[
+                const Divider(height: 18),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 22,
+                      backgroundColor: color.withValues(alpha: 0.1),
+                      child: Icon(Icons.badge_outlined, size: 20, color: color),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _deputyTitle,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: color,
+                            ),
+                          ),
+                          Text(
+                            b.deputyName.isNotEmpty
+                                ? b.deputyName
+                                : _deputyTitle,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (b.deputyPhone.isNotEmpty)
+                            Text(
+                              b.deputyPhone,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (b.deputyPhone.isNotEmpty) ...[
+                      IconButton.outlined(
+                        tooltip: 'اتصال بـ$_deputyTitle',
+                        onPressed: () => launchContactUrl(
+                          'tel:${b.deputyPhone}',
+                          unavailable: 'لا يوجد تطبيق اتصال متاح',
+                          failed: 'تعذر بدء المكالمة',
+                        ),
+                        icon: const Icon(Icons.call_rounded, size: 17),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton.filledTonal(
+                        tooltip: 'واتساب $_deputyTitle',
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFFDCFCE7),
+                          foregroundColor: const Color(0xFF15803D),
+                        ),
+                        onPressed: () =>
+                            _sendWhatsApp(b.deputyPhone, _deputyTitle),
+                        icon: const Icon(Icons.chat_rounded, size: 17),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _DetailCard(
+          title: 'البيانات الأساسية',
+          icon: Icons.school_outlined,
+          color: color,
+          child: Column(
+            children: [
               if (b.stage.isNotEmpty)
                 _InfoRow(
                     icon: Icons.school_outlined,
@@ -800,7 +1277,7 @@ class _EducationalBranchDetailScreenState
               if (b.capacity.isNotEmpty)
                 _InfoRow(
                     icon: Icons.meeting_room_outlined,
-                    label: 'الفصول / السعة',
+                    label: _classroomsLabel,
                     value: b.capacity),
               if (b.fees.isNotEmpty)
                 _InfoRow(
@@ -843,6 +1320,70 @@ class _EducationalBranchDetailScreenState
             ],
           ),
         ),
+        if (b.facultyMembers.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _DetailCard(
+            title: _facultyTitle,
+            icon: Icons.groups_rounded,
+            color: color,
+            child: Column(
+              children: b.facultyMembers.map((m) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 18,
+                        backgroundColor: color.withValues(alpha: 0.12),
+                        child: Icon(Icons.person_outline_rounded,
+                            size: 18, color: color),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              m.name,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 13),
+                            ),
+                            Text(
+                              [
+                                if (m.roleTitle.isNotEmpty) m.roleTitle,
+                                if (m.subject.isNotEmpty) m.subject,
+                              ].join(' • '),
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: theme.colorScheme.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (m.phone.isNotEmpty) ...[
+                        IconButton(
+                          tooltip: 'اتصال',
+                          icon: Icon(Icons.call_rounded, size: 18, color: color),
+                          onPressed: () => launchContactUrl(
+                            'tel:${m.phone}',
+                            unavailable: 'لا يوجد تطبيق اتصال متاح',
+                            failed: 'تعذر بدء المكالمة',
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'واتساب',
+                          icon: const Icon(Icons.chat_rounded,
+                              size: 18, color: Color(0xFF15803D)),
+                          onPressed: () => _sendWhatsApp(m.phone, m.name),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
         if (b.services.isNotEmpty) ...[
           const SizedBox(height: 12),
           _DetailCard(
@@ -868,6 +1409,151 @@ class _EducationalBranchDetailScreenState
             ),
           ),
         ],
+        const SizedBox(height: 12),
+        _DetailCard(
+          title: 'تواصل مع $_adminRoleLabel داخل التطبيق',
+          icon: Icons.mark_chat_unread_outlined,
+          color: color,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 6,
+                children: ['استفسار', 'شكوى', 'طلب'].map((t) {
+                  return ChoiceChip(
+                    label: Text(t, style: const TextStyle(fontSize: 12)),
+                    selected: _inquiryType == t,
+                    selectedColor: color.withValues(alpha: 0.16),
+                    onSelected: (_) => setState(() => _inquiryType = t),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _inquiryMsgCtrl,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: 'اكتب $_inquiryType موجهاً إلى $_adminRoleLabel...',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: color),
+                onPressed: _sendingInquiry ? null : _submitInquiry,
+                icon: const Icon(Icons.send_rounded, size: 17),
+                label: Text(_sendingInquiry
+                    ? 'جاري الإرسال...'
+                    : 'إرسال إلى $_adminRoleLabel'),
+              ),
+              if (_eduService != null && (_isBranchAdmin || uid != null)) ...[
+                const Divider(height: 20),
+                Text(
+                  _isBranchAdmin
+                      ? 'الرسائل والشكاوى الواردة للإدارة'
+                      : 'رسائلي وردود $_adminRoleLabel',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900, fontSize: 12.5),
+                ),
+                const SizedBox(height: 8),
+                StreamBuilder<List<InstitutionInquiryItem>>(
+                  stream: _isBranchAdmin
+                      ? _eduService.watchAllInquiries(b.id)
+                      : _eduService.watchMyInquiries(b.id, uid!),
+                  builder: (context, snap) {
+                    final list = snap.data ?? const <InstitutionInquiryItem>[];
+                    if (list.isEmpty) {
+                      return Text(
+                        _isBranchAdmin
+                            ? 'لا توجد رسائل واردة حالياً.'
+                            : 'لم ترسل أي رسالة لهذه المنشأة بعد.',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant),
+                      );
+                    }
+                    return Column(
+                      children: list.map((inq) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: color.withValues(alpha: 0.2)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  _MiniTag(
+                                      label: inq.inquiryType, color: color),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      inq.userName,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12),
+                                    ),
+                                  ),
+                                  _MiniTag(
+                                    label: inq.isReplied
+                                        ? 'تم الرد ✅'
+                                        : 'قيد المراجعة',
+                                    color: inq.isReplied
+                                        ? Colors.green.shade700
+                                        : Colors.orange.shade800,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(inq.message,
+                                  style: const TextStyle(fontSize: 12.5)),
+                              if (inq.reply.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.green.withValues(alpha: 0.09),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    'رد الإدارة: ${inq.reply}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.green.shade800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              if (_isBranchAdmin)
+                                Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: TextButton.icon(
+                                    onPressed: () => _openReplyDialog(inq),
+                                    icon: const Icon(Icons.reply_rounded,
+                                        size: 16),
+                                    label: Text(inq.isReplied
+                                        ? 'تعديل الرد'
+                                        : 'رد على المرسل'),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -885,7 +1571,7 @@ class _EducationalBranchDetailScreenState
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
-        if (_isAdmin) ...[
+        if (_isBranchAdmin) ...[
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: color),
             onPressed: () {
@@ -966,8 +1652,190 @@ class _EducationalBranchDetailScreenState
                 child: _ArchiveCard(
                   item: item,
                   color: color,
-                  isAdmin: _isAdmin,
+                  isAdmin: _isBranchAdmin,
                   onDelete: () => _archiveService.deleteArchiveItem(item.id),
+                ),
+              )),
+      ],
+    );
+  }
+
+  Widget _buildHonorRollTab(
+    ThemeData theme,
+    Color color,
+    VillageInstitution b,
+    List<InstitutionHonorItem> honors,
+  ) {
+    final years = <String>{
+      'الكل',
+      for (final h in honors)
+        if (h.academicYear.trim().isNotEmpty) h.academicYear.trim(),
+    }.toList();
+    final terms = <String>{
+      'الكل',
+      for (final h in honors)
+        if (h.monthOrTerm.trim().isNotEmpty) h.monthOrTerm.trim(),
+    }.toList();
+
+    final filtered = honors.where((h) {
+      if (_selectedHonorYear != 'الكل' &&
+          h.academicYear.trim() != _selectedHonorYear) {
+        return false;
+      }
+      if (_selectedHonorTerm != 'الكل' &&
+          h.monthOrTerm.trim() != _selectedHonorTerm) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+      children: [
+        Row(
+          children: [
+            if (_isBranchAdmin)
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: color),
+                  onPressed: () {
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: theme.colorScheme.surface,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.vertical(top: Radius.circular(24)),
+                      ),
+                      builder: (_) => _HonorStudentSheet(
+                        branch: b,
+                        facilityType: widget.facility.typeKey,
+                        color: color,
+                        eduService: _eduService,
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.emoji_events_rounded, size: 18),
+                  label: const Text('إضافة متفوق 🏆'),
+                ),
+              ),
+            if (_isBranchAdmin && filtered.isNotEmpty) const SizedBox(width: 8),
+            if (filtered.isNotEmpty)
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: color,
+                    side: BorderSide(color: color.withValues(alpha: 0.5)),
+                  ),
+                  onPressed: () {
+                    final summary = filtered
+                        .take(5)
+                        .map((s) =>
+                            '• ${s.studentName} (${s.gradeLevel}${s.percentage.isNotEmpty ? " - ${s.percentage}" : ""})')
+                        .join('\n');
+                    ShareService.shareContent(
+                      title: 'لوحة المتفوقين — ${b.name}',
+                      body:
+                          'تهنئة من ${b.name} لأبنائنا المتفوقين:\n$summary',
+                      link: _branchDeepLink,
+                    );
+                  },
+                  icon: const Icon(Icons.share_rounded, size: 18),
+                  label: const Text('مشاركة اللوحة'),
+                ),
+              ),
+          ],
+        ),
+        if (years.length > 1) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: years.map((y) {
+                return Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: ChoiceChip(
+                    label: Text(y == 'الكل' ? 'كل السنوات' : y,
+                        style: const TextStyle(fontSize: 12)),
+                    selected: _selectedHonorYear == y,
+                    selectedColor: color.withValues(alpha: 0.16),
+                    onSelected: (_) => setState(() => _selectedHonorYear = y),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+        if (terms.length > 1) ...[
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: terms.map((t) {
+                return Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: ChoiceChip(
+                    label: Text(t == 'الكل' ? 'كل الفترات' : t,
+                        style: const TextStyle(fontSize: 12)),
+                    selected: _selectedHonorTerm == t,
+                    selectedColor: Colors.amber.withValues(alpha: 0.2),
+                    onSelected: (_) => setState(() => _selectedHonorTerm = t),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (filtered.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.grey.withValues(alpha: 0.25)),
+            ),
+            child: Column(
+              children: [
+                Icon(Icons.emoji_events_outlined,
+                    size: 46, color: Colors.amber.shade700),
+                const SizedBox(height: 8),
+                Text(
+                  'لا يوجد طلاب مسجلون في لوحة المتفوقين لـ ${b.name} بعد',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+              ],
+            ),
+          )
+        else
+          ...filtered.map((student) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _HonorStudentCard(
+                  item: student,
+                  color: color,
+                  isAdmin: _isBranchAdmin,
+                  onShare: () {
+                    ShareService.shareContent(
+                      title: 'تفوق الطالب ${student.studentName} — ${b.name}',
+                      body: [
+                        'الصف الدراسي: ${student.gradeLevel}',
+                        if (student.rank.isNotEmpty) 'الترتيب: ${student.rank}',
+                        if (student.score.isNotEmpty) 'الدرجة: ${student.score}',
+                        if (student.percentage.isNotEmpty)
+                          'النسبة المئوية: ${student.percentage}',
+                        'العام الدراسي: ${student.academicYear}${student.monthOrTerm.isNotEmpty ? " (${student.monthOrTerm})" : ""}',
+                      ].join('\n'),
+                      imageUrls: student.photoUrl.isNotEmpty
+                          ? [student.photoUrl]
+                          : const [],
+                      link: _branchDeepLink,
+                    );
+                  },
+                  onDelete: () => _eduService?.deleteHonor(student.id),
                 ),
               )),
       ],
@@ -1195,11 +2063,13 @@ class _EducationalBranchFormSheet extends StatefulWidget {
     required this.facility,
     required this.contentService,
     this.editing,
+    this.onSaved,
   });
 
   final FacilityInfo facility;
   final VillageContentService? contentService;
   final VillageInstitution? editing;
+  final ValueChanged<VillageInstitution>? onSaved;
 
   @override
   State<_EducationalBranchFormSheet> createState() =>
@@ -1216,6 +2086,10 @@ class _EducationalBranchFormSheetState
       TextEditingController(text: widget.editing?.supervisor ?? '');
   late final TextEditingController _phoneCtrl =
       TextEditingController(text: widget.editing?.phone ?? '');
+  late final TextEditingController _deputyNameCtrl =
+      TextEditingController(text: widget.editing?.deputyName ?? '');
+  late final TextEditingController _deputyPhoneCtrl =
+      TextEditingController(text: widget.editing?.deputyPhone ?? '');
   late final TextEditingController _hoursCtrl =
       TextEditingController(text: widget.editing?.workingHours ?? '');
   late final TextEditingController _capacityCtrl =
@@ -1226,7 +2100,22 @@ class _EducationalBranchFormSheetState
       TextEditingController(text: widget.editing?.location ?? '');
   late final TextEditingController _descCtrl =
       TextEditingController(text: widget.editing?.description ?? '');
+
+  late String _coverUrl = widget.editing?.imageUrl ?? '';
+  late String _directorImageUrl = widget.editing?.directorImageUrl ?? '';
+  late final List<EducationalStaffMember> _facultyMembers =
+      List<EducationalStaffMember>.from(
+          widget.editing?.facultyMembers ?? const []);
+
   bool _saving = false;
+  bool _uploadingCover = false;
+  bool _uploadingDirector = false;
+
+  bool get _isAzhar => widget.facility.typeKey == InstitutionType.azhar;
+  String get _directorLabel => _isAzhar ? 'شيخ المعهد' : 'مدير المدرسة';
+  String get _deputyLabel => _isAzhar ? 'وكيل المعهد' : 'وكيل المدرسة';
+  String get _classroomsLabel =>
+      _isAzhar ? 'عدد الفصول والحلقات' : 'عدد الفصول الدراسية';
 
   @override
   void dispose() {
@@ -1234,12 +2123,108 @@ class _EducationalBranchFormSheetState
     _stageCtrl.dispose();
     _supervisorCtrl.dispose();
     _phoneCtrl.dispose();
+    _deputyNameCtrl.dispose();
+    _deputyPhoneCtrl.dispose();
     _hoursCtrl.dispose();
     _capacityCtrl.dispose();
     _feesCtrl.dispose();
     _locationCtrl.dispose();
     _descCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickCover() async {
+    setState(() => _uploadingCover = true);
+    try {
+      final url = await pickAndUploadImage(context, current: _coverUrl);
+      if (url != null && url.isNotEmpty && mounted) {
+        setState(() => _coverUrl = url);
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingCover = false);
+    }
+  }
+
+  Future<void> _pickDirectorPhoto() async {
+    setState(() => _uploadingDirector = true);
+    try {
+      final url =
+          await pickAndUploadImage(context, current: _directorImageUrl);
+      if (url != null && url.isNotEmpty && mounted) {
+        setState(() => _directorImageUrl = url);
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingDirector = false);
+    }
+  }
+
+  Future<void> _addFacultyDialog() async {
+    final nameCtrl = TextEditingController();
+    final roleCtrl =
+        TextEditingController(text: _isAzhar ? 'معلم / شيخ' : 'مدرس');
+    final subjectCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_isAzhar
+            ? 'إضافة عضو هيئة التدريس بالمعهد'
+            : 'إضافة عضو هيئة التدريس بالمدرسة'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'الاسم *', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: roleCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'الصفة الوظيفية', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: subjectCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'التخصص / المادة', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                    labelText: 'رقم الهاتف', border: OutlineInputBorder()),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('إضافة')),
+        ],
+      ),
+    );
+    if (ok == true && nameCtrl.text.trim().isNotEmpty && mounted) {
+      setState(() {
+        _facultyMembers.add(EducationalStaffMember(
+          name: nameCtrl.text.trim(),
+          roleTitle: roleCtrl.text.trim(),
+          subject: subjectCtrl.text.trim(),
+          phone: phoneCtrl.text.trim(),
+        ));
+      });
+    }
+    nameCtrl.dispose();
+    roleCtrl.dispose();
+    subjectCtrl.dispose();
+    phoneCtrl.dispose();
   }
 
   Future<void> _save() async {
@@ -1256,15 +2241,22 @@ class _EducationalBranchFormSheetState
         stage: _stageCtrl.text.trim(),
         supervisor: _supervisorCtrl.text.trim(),
         phone: _phoneCtrl.text.trim(),
+        directorImageUrl: _directorImageUrl,
+        deputyName: _deputyNameCtrl.text.trim(),
+        deputyPhone: _deputyPhoneCtrl.text.trim(),
+        facultyMembers: List<EducationalStaffMember>.from(_facultyMembers),
         workingHours: _hoursCtrl.text.trim(),
         capacity: _capacityCtrl.text.trim(),
         fees: _feesCtrl.text.trim(),
         location: _locationCtrl.text.trim(),
         description: _descCtrl.text.trim(),
-        imageUrls: widget.editing?.imageUrls ?? const [],
+        imageUrls: _coverUrl.isNotEmpty
+            ? [_coverUrl]
+            : (widget.editing?.imageUrls ?? const []),
         services: widget.editing?.services ?? const [],
       );
       await widget.contentService?.saveInstitution(item);
+      widget.onSaved?.call(item);
       if (mounted) Navigator.pop(context);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -1293,11 +2285,39 @@ class _EducationalBranchFormSheetState
                   const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _uploadingCover ? null : _pickCover,
+                    icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                    label: Text(_uploadingCover
+                        ? 'جاري الرفع...'
+                        : (_coverUrl.isNotEmpty
+                            ? 'تغيير صورة الواجهة ✅'
+                            : 'صورة الواجهة')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _uploadingDirector ? null : _pickDirectorPhoto,
+                    icon: const Icon(Icons.person_pin_outlined, size: 18),
+                    label: Text(_uploadingDirector
+                        ? 'جاري الرفع...'
+                        : (_directorImageUrl.isNotEmpty
+                            ? 'صورة $_directorLabel ✅'
+                            : 'صورة $_directorLabel')),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'اسم المدرسة / المعهد *',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: _isAzhar ? 'اسم المعهد *' : 'اسم المدرسة *',
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 10),
@@ -1309,21 +2329,54 @@ class _EducationalBranchFormSheetState
               ),
             ),
             const SizedBox(height: 10),
-            TextField(
-              controller: _supervisorCtrl,
-              decoration: const InputDecoration(
-                labelText: 'المدير / شيخ المعهد',
-                border: OutlineInputBorder(),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _supervisorCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'اسم $_directorLabel',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: 'هاتف $_directorLabel',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
-            TextField(
-              controller: _phoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'رقم الهاتف للتواصل',
-                border: OutlineInputBorder(),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _deputyNameCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'اسم $_deputyLabel',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _deputyPhoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: 'هاتف $_deputyLabel',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             TextField(
@@ -1339,9 +2392,9 @@ class _EducationalBranchFormSheetState
                 Expanded(
                   child: TextField(
                     controller: _capacityCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'الفصول / السعة',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: _classroomsLabel,
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -1374,6 +2427,51 @@ class _EducationalBranchFormSheetState
                 border: OutlineInputBorder(),
               ),
             ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _isAzhar
+                        ? 'المعلمون والشيوخ (${_facultyMembers.length})'
+                        : 'أعضاء هيئة التدريس (${_facultyMembers.length})',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 13),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _addFacultyDialog,
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
+                  label: const Text('إضافة عضو'),
+                ),
+              ],
+            ),
+            if (_facultyMembers.isNotEmpty)
+              ..._facultyMembers.asMap().entries.map((e) {
+                final idx = e.key;
+                final m = e.value;
+                return ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(m.name,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  subtitle: Text(
+                    [
+                      if (m.roleTitle.isNotEmpty) m.roleTitle,
+                      if (m.subject.isNotEmpty) m.subject,
+                      if (m.phone.isNotEmpty) m.phone,
+                    ].join(' • '),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline,
+                        color: Colors.red, size: 18),
+                    onPressed: () =>
+                        setState(() => _facultyMembers.removeAt(idx)),
+                  ),
+                );
+              }),
             const SizedBox(height: 14),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -1700,6 +2798,388 @@ class _InfoRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _HonorStudentCard extends StatelessWidget {
+  const _HonorStudentCard({
+    required this.item,
+    required this.color,
+    required this.isAdmin,
+    required this.onShare,
+    required this.onDelete,
+  });
+
+  final InstitutionHonorItem item;
+  final Color color;
+  final bool isAdmin;
+  final VoidCallback onShare;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.amber.withValues(alpha: 0.45)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.amber.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: Colors.amber.withValues(alpha: 0.16),
+                backgroundImage: item.photoUrl.isNotEmpty
+                    ? CachedNetworkImageProvider(item.photoUrl)
+                    : null,
+                child: item.photoUrl.isEmpty
+                    ? Icon(Icons.emoji_events_rounded,
+                        size: 28, color: Colors.amber.shade800)
+                    : null,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.studentName,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w900, fontSize: 15),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.gradeLevel,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'مشاركة تفوق الطالب',
+                icon: Icon(Icons.share_rounded, color: color, size: 20),
+                onPressed: onShare,
+              ),
+              if (isAdmin)
+                IconButton(
+                  tooltip: 'حذف',
+                  icon: const Icon(Icons.delete_outline,
+                      color: Colors.red, size: 20),
+                  onPressed: onDelete,
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (item.rank.isNotEmpty)
+                _MiniTag(
+                    label: '🏅 ${item.rank}', color: Colors.amber.shade900),
+              if (item.percentage.isNotEmpty)
+                _MiniTag(
+                    label: '📊 ${item.percentage}',
+                    color: Colors.green.shade700),
+              if (item.score.isNotEmpty)
+                _MiniTag(label: '📝 الدرجة: ${item.score}', color: color),
+              if (item.academicYear.isNotEmpty)
+                _MiniTag(
+                    label: '📅 ${item.academicYear}',
+                    color: Colors.blueGrey.shade700),
+              if (item.monthOrTerm.isNotEmpty)
+                _MiniTag(
+                    label: item.monthOrTerm, color: Colors.deepPurple.shade600),
+            ],
+          ),
+          if (item.notes.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              item.notes,
+              style: TextStyle(
+                fontSize: 12,
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _HonorStudentSheet extends StatefulWidget {
+  const _HonorStudentSheet({
+    required this.branch,
+    required this.facilityType,
+    required this.color,
+    required this.eduService,
+  });
+
+  final VillageInstitution branch;
+  final String facilityType;
+  final Color color;
+  final InstitutionEducationalService? eduService;
+
+  @override
+  State<_HonorStudentSheet> createState() => _HonorStudentSheetState();
+}
+
+class _HonorStudentSheetState extends State<_HonorStudentSheet> {
+  final TextEditingController _nameCtrl = TextEditingController();
+  final TextEditingController _gradeCtrl = TextEditingController();
+  final TextEditingController _yearCtrl =
+      TextEditingController(text: '${DateTime.now().year}');
+  final TextEditingController _termCtrl = TextEditingController();
+  final TextEditingController _scoreCtrl = TextEditingController();
+  final TextEditingController _percentCtrl = TextEditingController();
+  final TextEditingController _rankCtrl =
+      TextEditingController(text: 'المركز الأول');
+  final TextEditingController _notesCtrl = TextEditingController();
+  String _photoUrl = '';
+  bool _uploading = false;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _gradeCtrl.dispose();
+    _yearCtrl.dispose();
+    _termCtrl.dispose();
+    _scoreCtrl.dispose();
+    _percentCtrl.dispose();
+    _rankCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    setState(() => _uploading = true);
+    try {
+      final url = await pickAndUploadImage(context, current: _photoUrl);
+      if (url != null && url.isNotEmpty && mounted) {
+        setState(() => _photoUrl = url);
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _save() async {
+    if (_nameCtrl.text.trim().isEmpty || _gradeCtrl.text.trim().isEmpty) {
+      AppHelpers.showToast('يرجى إدخال اسم الطالب والصف الدراسي');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.eduService?.addHonor(
+        InstitutionHonorItem(
+          institutionId: widget.branch.id,
+          institutionName: widget.branch.name,
+          facilityType: widget.facilityType,
+          studentName: _nameCtrl.text.trim(),
+          gradeLevel: _gradeCtrl.text.trim(),
+          academicYear: _yearCtrl.text.trim(),
+          monthOrTerm: _termCtrl.text.trim(),
+          score: _scoreCtrl.text.trim(),
+          percentage: _percentCtrl.text.trim(),
+          rank: _rankCtrl.text.trim(),
+          photoUrl: _photoUrl,
+          notes: _notesCtrl.text.trim(),
+          createdAt: DateTime.now(),
+        ),
+      );
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'إضافة طالب للوحة المتفوقين — ${widget.branch.name}',
+              style:
+                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _uploading ? null : _pickPhoto,
+              icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+              label: Text(_uploading
+                  ? 'جاري رفع الصورة...'
+                  : (_photoUrl.isNotEmpty
+                      ? 'تم اختيار صورة الطالب ✅'
+                      : 'اختيار صورة الطالب')),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'اسم الطالب *',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _gradeCtrl,
+              decoration: const InputDecoration(
+                labelText: 'الصف الدراسي * (مثال: السادس الابتدائي)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _yearCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'السنة / العام الدراسي',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _termCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'الشهر / الترم',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _scoreCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'المجموع / الدرجات',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _percentCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'النسبة المئوية (99%)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _rankCtrl,
+              decoration: const InputDecoration(
+                labelText: 'الترتيب (مثال: الأول على المدرسة)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _notesCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'ملاحظة أو كلمة تهنئة',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: widget.color,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'جاري الحفظ...' : 'حفظ في لوحة المتفوقين'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// شاشة فتح المدرسة أو المعهد مباشرة عبر الرابط المشارك (`/educational-branch?id=...&type=...`).
+class EducationalBranchDeepLinkScreen extends StatelessWidget {
+  const EducationalBranchDeepLinkScreen({
+    super.key,
+    required this.branchId,
+    required this.facilityType,
+  });
+
+  final String branchId;
+  final String facilityType;
+
+  @override
+  Widget build(BuildContext context) {
+    final facility = kVillageFacilities.firstWhere(
+      (f) => f.typeKey == facilityType,
+      orElse: () => kVillageFacilities.firstWhere(
+        (f) => f.typeKey == InstitutionType.schools,
+      ),
+    );
+
+    return StreamBuilder<List<VillageInstitution>>(
+      stream: VillageContentService()
+          .watchInstitutions()
+          .map((list) => list.where((i) => i.type == facility.typeKey).toList()),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+          return const Scaffold(
+            appBar: QurityAppBar(title: 'جاري التحميل...'),
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final list = snap.data ?? const <VillageInstitution>[];
+        final match = list.where((b) => b.id == branchId).toList();
+        if (match.isEmpty) {
+          return EducationalInstitutionScreen(facility: facility);
+        }
+        return EducationalBranchDetailScreen(
+          facility: facility,
+          branch: match.first,
+        );
+      },
     );
   }
 }

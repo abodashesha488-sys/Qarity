@@ -12,6 +12,7 @@ class UserModel implements BaseModel {
   final String gender; // '' | 'ذكر' | 'أنثى'
   final String role;
   final List<String> roles;
+  final List<String> managedInstitutionIds;
   final String? photoUrl;
   final SellerType? sellerType;
   final DateTime joinDate;
@@ -26,6 +27,7 @@ class UserModel implements BaseModel {
     this.gender = '',
     this.role = 'user',
     this.roles = const [],
+    this.managedInstitutionIds = const [],
     this.photoUrl,
     this.sellerType,
     required this.joinDate,
@@ -53,6 +55,11 @@ class UserModel implements BaseModel {
       gender: (json['gender'] as String? ?? '').trim(),
       role: primaryRole,
       roles: mergedRoles,
+      managedInstitutionIds: (json['managedInstitutionIds'] as List<dynamic>?)
+              ?.map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList() ??
+          const <String>[],
       photoUrl: json['photoUrl'] as String?,
       sellerType: json['sellerType'] != null
           ? SellerType.values.firstWhere(
@@ -76,6 +83,7 @@ class UserModel implements BaseModel {
       'gender': gender,
       'role': role,
       'roles': allRoles,
+      'managedInstitutionIds': managedInstitutionIds,
       'photoUrl': photoUrl,
       'sellerType': sellerType?.name,
       'joinDate': Timestamp.fromDate(joinDate),
@@ -127,6 +135,7 @@ class UserModel implements BaseModel {
     'wassalni_driver': 'سائق وصّلني',
     'legal_admin': 'أدمن الاستشارات القانونية',
     'heritage_admin': 'أدمن التراث',
+    'institution_admin': 'أدمن منشأة تعليمية',
     'admin': 'مدير عام',
   };
 
@@ -144,6 +153,7 @@ class UserModel implements BaseModel {
     String? gender,
     String? role,
     List<String>? roles,
+    List<String>? managedInstitutionIds,
     String? photoUrl,
     SellerType? sellerType,
     DateTime? lastLogin,
@@ -157,6 +167,8 @@ class UserModel implements BaseModel {
       gender: gender ?? this.gender,
       role: role ?? this.role,
       roles: roles ?? this.roles,
+      managedInstitutionIds:
+          managedInstitutionIds ?? this.managedInstitutionIds,
       photoUrl: photoUrl ?? this.photoUrl,
       sellerType: sellerType ?? this.sellerType,
       joinDate: joinDate,

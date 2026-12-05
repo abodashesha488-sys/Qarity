@@ -61,6 +61,7 @@ import '../features/services/weather_advisory_screen.dart';
 import '../features/settings/index.dart';
 import '../features/settings/notifications.dart';
 import '../features/village/about.dart';
+import '../features/village/educational_institution_screen.dart';
 import '../features/village/village_achievements_screen.dart';
 import '../features/village/village_agriculture_history_screen.dart';
 import '../features/village/village_archive_list_screen.dart';
@@ -158,6 +159,7 @@ class AppRoutes {
   static const String forumPostDetail = '/forum/detail';
   static const String emergencyContacts = '/emergency';
   static const String phoneDirectory = '/phone-directory';
+  static const String educationalBranch = '/educational-branch';
   static const String phoneDirectoryAdd = '/phone-directory-add';
   static const String profileMain = '/profile';
   static const String favorites = '/profile/favorites';
@@ -453,6 +455,25 @@ obituariesAdd: (_) => const AddObituaryScreen(),
     if (settings.name == villageFacilities) {
       return _buildSlideRoute(
         (_) => const VillageFacilitiesScreen(),
+        settings,
+      );
+    }
+    if (settings.name != null &&
+        (settings.name == educationalBranch ||
+            settings.name!.startsWith('$educationalBranch?'))) {
+      final uri = Uri.tryParse(settings.name!);
+      final args = settings.arguments is Map<String, dynamic>
+          ? settings.arguments as Map<String, dynamic>
+          : const <String, dynamic>{};
+      final branchId =
+          uri?.queryParameters['id'] ?? (args['id'] as String? ?? '');
+      final facilityType = uri?.queryParameters['type'] ??
+          (args['type'] as String? ?? 'schools');
+      return _buildSlideRoute(
+        (_) => EducationalBranchDeepLinkScreen(
+          branchId: branchId,
+          facilityType: facilityType,
+        ),
         settings,
       );
     }

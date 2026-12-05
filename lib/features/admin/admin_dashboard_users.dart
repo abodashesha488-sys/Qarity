@@ -59,6 +59,11 @@ class _UsersPageState extends State<_UsersPage> {
       Color(0xFF8D6E63),
       Icons.auto_stories_rounded
     ),
+    'institution_admin': (
+      'أدمن منشأة تعليمية',
+      Color(0xFF0284C7),
+      Icons.school_rounded,
+    ),
     'commercial_admin': (
       'أدمن التجارة والتسويق',
       Color(0xFF16A34A),
@@ -91,6 +96,7 @@ class _UsersPageState extends State<_UsersPage> {
     ('agricultural_admin', 'مدير زراعي'),
     ('legal_admin', 'أدمن قانوني'),
     ('heritage_admin', 'أدمن التراث'),
+    ('institution_admin', 'أدمن مدرسة/معهد'),
     ('commercial_admin', 'أدمن تجارة'),
     ('delivery_agent', 'مناديب توصيل'),
     ('wassalni_driver', 'سائقو وصّلني'),
@@ -1607,8 +1613,15 @@ class _UsersPageState extends State<_UsersPage> {
                       initialSet.add('wassalni_driver');
                     }
                   }
+                  final initialManagedIds = (u['managedInstitutionIds']
+                              as List<dynamic>?)
+                          ?.map((e) => e.toString().trim())
+                          .where((e) => e.isNotEmpty)
+                          .toSet() ??
+                      <String>{};
                   return _MultiRoleSelector(
                     initialRoles: initialSet,
+                    initialManagedInstitutionIds: initialManagedIds,
                     enabled: !isSelf && !protected && isGeneralAdmin,
                     roleOptions: _roleOptions,
                     roleHintBuilder: _roleHint,
@@ -1624,8 +1637,12 @@ class _UsersPageState extends State<_UsersPage> {
                                 widget.onUpdated();
                               }
                             : null,
-                    onSaveRoles: (rolesList) async {
-                      await service.setUserRoles(uid, rolesList);
+                    onSaveRoles: (rolesList, managedIds) async {
+                      await service.setUserRoles(
+                        uid,
+                        rolesList,
+                        managedInstitutionIds: managedIds,
+                      );
                       if (ctx.mounted) Navigator.pop(ctx);
                       _snack(
                           'تم حفظ الأدوار والصلاحيات (${rolesList.length}) ✅');
@@ -1736,6 +1753,8 @@ class _UsersPageState extends State<_UsersPage> {
         return 'الرد على الاستشارات القانونية في مستشار القرية فقط';
       case 'heritage_admin':
         return 'إدارة وتعديل وحذف كل محتوى وتاريخ ومعالم وفيديوهات وذكريات القرية';
+      case 'institution_admin':
+        return 'إدارة بيانات وأرشيف ولوحة المتفوقين والرد على الاستفسارات لمدرسة أو معهد محدد';
       case 'commercial_admin':
         return 'إدارة كاملة لصفقات الجملة وخدمة إشتريلي وخدمة إتسوقلي وقبول الطلبات والتسعير';
       case 'delivery_agent':
@@ -1822,6 +1841,7 @@ class _UserRow {
 class _MultiRoleSelector extends StatefulWidget {
   const _MultiRoleSelector({
     required this.initialRoles,
+    this.initialManagedInstitutionIds = const <String>{},
     required this.enabled,
     required this.roleOptions,
     required this.roleHintBuilder,
@@ -1830,10 +1850,12 @@ class _MultiRoleSelector extends StatefulWidget {
   });
 
   final Set<String> initialRoles;
+  final Set<String> initialManagedInstitutionIds;
   final bool enabled;
   final Map<String, (String, Color, IconData)> roleOptions;
   final String Function(String key) roleHintBuilder;
-  final Future<void> Function(List<String> roles) onSaveRoles;
+  final Future<void> Function(
+      List<String> roles, List<String> managedInstitutionIds) onSaveRoles;
   final Future<void> Function(bool enable)? onQuickToggleDelivery;
 
   @override
@@ -1842,6 +1864,10 @@ class _MultiRoleSelector extends StatefulWidget {
 
 class _MultiRoleSelectorState extends State<_MultiRoleSelector> {
   late final Set<String> _selected = Set<String>.from(widget.initialRoles);
+  late final Set<String> _managedInstitutions =
+      Set<String>.from(widget.initialManagedInstitutionIds);
+  late final Stream<List<VillageInstitution>> _institutionsStream =
+      VillageContentService().watchInstitutions();
   bool _saving = false;
 
   @override
@@ -1924,6 +1950,75 @@ class _MultiRoleSelectorState extends State<_MultiRoleSelector> {
             ),
             secondary: Icon(e.value.$3, size: 18, color: e.value.$2),
           ),
+        if (_selected.contains('institution_admin')) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+            child: Text(
+              'اختر المدارس أو المعاهد التي يديرها المستخدم:',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 12.5,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          StreamBuilder<List<VillageInstitution>>(
+            stream: _institutionsStream,
+            builder: (context, snap) {
+              final list = (snap.data ?? const <VillageInstitution>[])
+                  .where((i) =>
+                      i.type == InstitutionType.schools ||
+                      i.type == InstitutionType.azhar)
+                  .toList();
+              if (list.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                  child: Text(
+                    'لا توجد مدارس أو معاهد مضافة حالياً',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                );
+              }
+              return Column(
+                children: list.map((inst) {
+                  final typeLabel = inst.type == InstitutionType.azhar
+                      ? 'معهد ديني'
+                      : 'مدرسة';
+                  return CheckboxListTile(
+                    dense: true,
+                    value: _managedInstitutions.contains(inst.id),
+                    enabled: widget.enabled && !_saving,
+                    onChanged: (checked) {
+                      setState(() {
+                        if (checked == true) {
+                          _managedInstitutions.add(inst.id);
+                        } else {
+                          _managedInstitutions.remove(inst.id);
+                        }
+                      });
+                    },
+                    title: Text(
+                      inst.name,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 12.5),
+                    ),
+                    subtitle: Text(
+                      '$typeLabel${inst.stage.isNotEmpty ? " • ${inst.stage}" : ""}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    secondary: Icon(
+                      inst.type == InstitutionType.azhar
+                          ? Icons.menu_book_rounded
+                          : Icons.school_rounded,
+                      size: 18,
+                      color: const Color(0xFF0284C7),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
         if (widget.enabled)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
@@ -1932,7 +2027,10 @@ class _MultiRoleSelectorState extends State<_MultiRoleSelector> {
                   ? null
                   : () async {
                       setState(() => _saving = true);
-                      await widget.onSaveRoles(_selected.toList());
+                      await widget.onSaveRoles(
+                        _selected.toList(),
+                        _managedInstitutions.toList(),
+                      );
                     },
               icon: _saving
                   ? const SizedBox(
