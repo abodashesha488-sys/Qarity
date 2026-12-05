@@ -48,6 +48,37 @@ jobs:
 
       # APK غير موقّع كأرتيفكت فحص فقط — الإصدار الموقّع والـ Release
       # يبنيهما release-apk.yml الذي يشغّله sync.ps1.
+      - name: 🌐 Configure Gradle Maven Central mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories {
+              maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
+            }
+            settings.pluginManagement.repositories.all { repo ->
+              if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org")) {
+                repo.url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+              }
+            }
+          }
+          allprojects {
+            buildscript.repositories {
+              maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
+            }
+            buildscript.repositories.all { repo ->
+              if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org")) {
+                repo.url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+              }
+            }
+            repositories.all { repo ->
+              if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org")) {
+                repo.url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+              }
+            }
+          }
+          EOF
+
       - name: 📱 Build APK Release
         run: flutter build apk --release
 
