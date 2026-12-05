@@ -116,6 +116,50 @@ class AgentApplicationService {
     final userRef = db.collection('users').doc(app.userId);
 
     await db.runTransaction((tx) async {
+      final userSnap = await tx.get(userRef);
+      final userData = userSnap.data() ?? const <String, dynamic>{};
+      final existingPrimary = (userData['role'] as String? ?? '').trim();
+      final existingRoles = (userData['roles'] as List<dynamic>?)
+              ?.map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toSet() ??
+          <String>{};
+      if (existingPrimary.isNotEmpty) existingRoles.add(existingPrimary);
+      existingRoles.remove('user');
+      existingRoles.add('delivery_agent');
+      if (app.desiredRole == AgentJobRole.driver ||
+          app.desiredRole == AgentJobRole.both) {
+        existingRoles.add('wassalni_driver');
+      }
+
+      final prevType = (userData['agentType'] as String? ?? '').trim();
+      String mergedAgentType = app.desiredRole.code;
+      if (prevType.isNotEmpty && prevType != app.desiredRole.code) {
+        if ((prevType == 'driver' && app.desiredRole == AgentJobRole.courier) ||
+            (prevType == 'courier' && app.desiredRole == AgentJobRole.driver) ||
+            prevType == 'both') {
+          mergedAgentType = 'both';
+        }
+      }
+
+      const priority = [
+        'admin',
+        'assistant_admin',
+        'commercial_admin',
+        'medical_admin',
+        'agricultural_admin',
+        'legal_admin',
+        'heritage_admin',
+        'delivery_agent',
+        'wassalni_driver',
+        'moderator',
+        'seller',
+      ];
+      final primaryRole = priority.firstWhere(
+        (r) => existingRoles.contains(r),
+        orElse: () => 'delivery_agent',
+      );
+
       tx.update(appRef, {
         'status': AgentApplicationStatus.approved.code,
         'reviewedBy': adminUid,
@@ -124,8 +168,9 @@ class AgentApplicationService {
       tx.set(
         userRef,
         {
-          'role': 'delivery_agent',
-          'agentType': app.desiredRole.code,
+          'role': primaryRole,
+          'roles': existingRoles.toList(),
+          'agentType': mergedAgentType,
           'vehicleInfo': app.vehicleInfo.isNotEmpty
               ? '${app.vehicleType} - ${app.vehicleInfo}'
               : app.vehicleType,

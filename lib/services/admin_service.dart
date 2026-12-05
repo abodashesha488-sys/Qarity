@@ -427,6 +427,7 @@ class AdminService {
     'legal_admin',
     'heritage_admin',
     'delivery_agent',
+    'wassalni_driver',
     'moderator',
     'seller',
     'user',
@@ -443,23 +444,43 @@ class AdminService {
     await setUserRoles(uid, [role]);
   }
 
-  /// تعيين أدوار متعددة للمستخدم (أكثر من دور إداري + بائع + مندوب)
+  /// تعيين أدوار متعددة للمستخدم (أكثر من دور إداري + بائع + مندوب + سائق)
   Future<void> setUserRoles(String uid, List<String> roles) async {
-    final cleanRoles =
-        roles.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
+    final rawSet =
+        roles.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    final hasDriver = rawSet.contains('wassalni_driver');
+    final hasCourier = rawSet.contains('delivery_agent');
+
+    // ضمان وجود 'delivery_agent' عند اختيار سائق وصّلني لتوافق قواعد الأمان
+    if (hasDriver) {
+      rawSet.add('delivery_agent');
+    }
+
+    final cleanRoles = rawSet.toList();
     if (cleanRoles.isEmpty) cleanRoles.add('user');
     if (cleanRoles.length > 1) {
       cleanRoles.remove('user');
     }
     final primaryRole = _pickPrimaryRole(cleanRoles);
 
+    final updates = <String, dynamic>{
+      'role': primaryRole,
+      'roles': cleanRoles,
+    };
+    if (hasDriver && hasCourier) {
+      updates['agentType'] = 'both';
+    } else if (hasDriver) {
+      updates['agentType'] = 'driver';
+    } else if (hasCourier) {
+      updates['agentType'] = 'courier';
+    } else {
+      updates['agentType'] = '';
+    }
+
     await _firestore.collection('users').doc(uid).set(
-      {
-        'role': primaryRole,
-        'roles': cleanRoles,
-      },
-      SetOptions(merge: true),
-    );
+          updates,
+          SetOptions(merge: true),
+        );
     await CacheService.invalidateUser(uid);
     await _logActivity(
       action: 'set_role',

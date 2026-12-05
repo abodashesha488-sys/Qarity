@@ -112,6 +112,29 @@ void main() {
       expect(userDoc.data()!['role'], 'delivery_agent');
       expect(userDoc.data()!['agentType'], 'driver');
       expect(userDoc.data()!['isAgentAvailable'], isTrue);
+      expect(userDoc.data()!['roles'], contains('wassalni_driver'));
+
+      // الحفاظ على الأدوار السابقة (مثل بائع + أدمن) عند الموافقة على التوظيف
+      await db.collection('users').doc('multi_role_user').set({
+        'role': 'medical_admin',
+        'roles': ['medical_admin', 'seller'],
+      });
+      await appService.submitApplication(
+        userId: 'multi_role_user',
+        userName: 'سالم',
+        userPhone: '01077778888',
+        desiredRole: AgentJobRole.driver,
+      );
+      final multiApps =
+          await appService.watchMyApplications('multi_role_user').first;
+      await appService.approveApplication(multiApps.first, adminUid: 'admin_1');
+      final multiDoc =
+          await db.collection('users').doc('multi_role_user').get();
+      expect(multiDoc.data()!['role'], 'medical_admin');
+      expect(
+        multiDoc.data()!['roles'],
+        containsAll(['medical_admin', 'seller', 'delivery_agent', 'wassalni_driver']),
+      );
 
       final notifs = await db
           .collection('notifications')

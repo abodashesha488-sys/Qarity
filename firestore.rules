@@ -73,7 +73,7 @@ service cloud.firestore {
 
     function isDeliveryAgent() {
       return accountActive() &&
-        hasAnyRole(['admin', 'assistant_admin', 'commercial_admin', 'delivery_agent']);
+        hasAnyRole(['admin', 'assistant_admin', 'commercial_admin', 'delivery_agent', 'wassalni_driver']);
     }
 
     function isOwner(userId) {
@@ -129,6 +129,7 @@ service cloud.firestore {
                     && request.resource.data.role != 'legal_admin'
                     && request.resource.data.role != 'commercial_admin'
                     && request.resource.data.role != 'delivery_agent'
+                    && request.resource.data.role != 'wassalni_driver'
                     && request.resource.data.isActive == true;
 
       // المدير العام يغيّر أي شيء في أي حساب (الأدوار/النوع/التفعيل).

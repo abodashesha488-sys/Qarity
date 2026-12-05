@@ -110,7 +110,10 @@ class UserModel implements BaseModel {
 
   bool get isCommercialAdmin => hasRole('commercial_admin') || isAdmin;
 
-  bool get isDeliveryAgent => hasRole('delivery_agent') || isCommercialAdmin;
+  bool get isDeliveryAgent =>
+      hasRole('delivery_agent') ||
+      hasRole('wassalni_driver') ||
+      isCommercialAdmin;
 
   static const Map<String, String> _roleLabels = {
     'user': 'مستخدم',
@@ -121,6 +124,7 @@ class UserModel implements BaseModel {
     'agricultural_admin': 'مدير الخدمات الزراعية',
     'commercial_admin': 'أدمن التجارة والتسويق',
     'delivery_agent': 'مندوب توصيل',
+    'wassalni_driver': 'سائق وصّلني',
     'legal_admin': 'أدمن الاستشارات القانونية',
     'heritage_admin': 'أدمن التراث',
     'admin': 'مدير عام',

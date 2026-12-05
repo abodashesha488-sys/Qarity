@@ -69,6 +69,11 @@ class _UsersPageState extends State<_UsersPage> {
       Color(0xFFEA580C),
       Icons.two_wheeler_rounded,
     ),
+    'wassalni_driver': (
+      'سائق وصّلني',
+      Color(0xFF7C3AED),
+      Icons.local_taxi_rounded,
+    ),
     'assistant_admin': ('أدمن مساعد', Color(0xFF6A1B9A), Icons.shield_rounded),
     'admin': (
       'مدير عام',
@@ -88,6 +93,7 @@ class _UsersPageState extends State<_UsersPage> {
     ('heritage_admin', 'أدمن التراث'),
     ('commercial_admin', 'أدمن تجارة'),
     ('delivery_agent', 'مناديب توصيل'),
+    ('wassalni_driver', 'سائقو وصّلني'),
     ('assistant_admin', 'أدمن مساعد'),
     ('admin', 'مدراء'),
     ('disabled', 'معطّلون'),
@@ -1588,11 +1594,21 @@ class _UsersPageState extends State<_UsersPage> {
                           ?.map((e) => e.toString())
                           .toSet() ??
                       <String>{};
+                  final initialSet = <String>{
+                    if (role.isNotEmpty) role,
+                    ...rawRoles,
+                  };
+                  final agentType = (u['agentType'] as String? ?? '').trim();
+                  if (initialSet.contains('delivery_agent')) {
+                    if (agentType == 'driver') {
+                      initialSet.remove('delivery_agent');
+                      initialSet.add('wassalni_driver');
+                    } else if (agentType == 'both') {
+                      initialSet.add('wassalni_driver');
+                    }
+                  }
                   return _MultiRoleSelector(
-                    initialRoles: <String>{
-                      if (role.isNotEmpty) role,
-                      ...rawRoles,
-                    },
+                    initialRoles: initialSet,
                     enabled: !isSelf && !protected && isGeneralAdmin,
                     roleOptions: _roleOptions,
                     roleHintBuilder: _roleHint,
@@ -1723,7 +1739,9 @@ class _UsersPageState extends State<_UsersPage> {
       case 'commercial_admin':
         return 'إدارة كاملة لصفقات الجملة وخدمة إشتريلي وخدمة إتسوقلي وقبول الطلبات والتسعير';
       case 'delivery_agent':
-        return 'مندوب توصيل — صلاحية إدخال كود التسليم لتأكيد تسليم الطلبات والسلع';
+        return 'استلام وتنفيذ طلبات إشتريلي وإتسوقلي وصفقات اليوم';
+      case 'wassalni_driver':
+        return 'استلام وتنفيذ رحلات التوصيل في خدمة «وصّلني»';
       case 'admin':
         return 'كل الصلاحيات + تعيين الأدوار';
       default:
