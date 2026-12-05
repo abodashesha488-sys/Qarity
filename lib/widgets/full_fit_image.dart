@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/utils/app_image_cache.dart';
 import '../services/image_upload_service.dart';
+import 'full_screen_image_viewer.dart';
 
 /// صورة تُعرض **كاملة** في مساحة بعرض ثابت: الارتفاع يُحسب من نسبة الصورة
 /// الحقيقية (عرض ÷ ارتفاع) فتملأ الإطار بلا اقتصاص وبلا هوامش، بدل تربيع
@@ -26,9 +27,13 @@ class FullFitImage extends StatefulWidget {
     this.tint = const Color(0x14000000),
     this.fixedHeight,
     this.fit = BoxFit.contain,
+    this.enableZoomOnTap = true,
+    this.onTap,
   });
 
   final BoxFit fit;
+  final bool enableZoomOnTap;
+  final VoidCallback? onTap;
 
   final String imageUrl;
   final double width;
@@ -136,36 +141,48 @@ class _FullFitImageState extends State<FullFitImage> {
   @override
   Widget build(BuildContext context) {
     final height = _height;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(widget.radius),
-      child: Container(
-        width: widget.width,
-        height: height,
-        color: widget.tint,
-        child: widget.imageUrl.isEmpty || _failed
-            ? widget.fallback
-            : CachedNetworkImage(
-                cacheManager: AppImageCache.instance, cacheKey: AppImageCache.canonicalKey(widget.imageUrl),
-                imageUrl: ImageUploadService.optimizeUrl(
-                  widget.imageUrl,
-                  width: widget.width.isFinite ? (widget.width * 2.5).ceil() : 800,
+    final canTap = widget.imageUrl.isNotEmpty &&
+        !_failed &&
+        (widget.onTap != null || widget.enableZoomOnTap);
+    return GestureDetector(
+      onTap: canTap
+          ? (widget.onTap ??
+              () => AppImageViewer.showSingle(context, widget.imageUrl))
+          : null,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(widget.radius),
+        child: Container(
+          width: widget.width,
+          height: height,
+          color: widget.tint,
+          child: widget.imageUrl.isEmpty || _failed
+              ? widget.fallback
+              : CachedNetworkImage(
+                  cacheManager: AppImageCache.instance,
+                  cacheKey: AppImageCache.canonicalKey(widget.imageUrl),
+                  imageUrl: ImageUploadService.optimizeUrl(
+                    widget.imageUrl,
+                    width:
+                        widget.width.isFinite ? (widget.width * 2.5).ceil() : 800,
+                  ),
+                  width: widget.width,
+                  height: height,
+                  fit: widget.fit,
+                  memCacheWidth:
+                      widget.width.isFinite ? (widget.width * 3).ceil() : null,
+                  maxWidthDiskCache: 1200,
+                  maxHeightDiskCache: 1200,
+                  placeholder: (_, __) => const SizedBox.shrink(),
+                  errorWidget: (_, __, ___) {
+                    if (!_failed) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) setState(() => _failed = true);
+                      });
+                    }
+                    return widget.fallback;
+                  },
                 ),
-                width: widget.width,
-                height: height,
-                fit: widget.fit,
-                memCacheWidth: widget.width.isFinite ? (widget.width * 3).ceil() : null,
-                maxWidthDiskCache: 1200,
-                maxHeightDiskCache: 1200,
-                placeholder: (_, __) => const SizedBox.shrink(),
-                errorWidget: (_, __, ___) {
-                  if (!_failed) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) setState(() => _failed = true);
-                    });
-                  }
-                  return widget.fallback;
-                },
-              ),
+        ),
       ),
     );
   }

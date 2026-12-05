@@ -57,6 +57,50 @@ void main() {
       item = VillageContribution.fromJson((await ref.get()).data()!, 'c1');
       expect(item.approvalStatus, 'rejected');
     });
+
+    test('approveContribution auto-publishes to target collection and notifies author',
+        () async {
+      final fake = FakeFirebaseFirestore();
+      final service = VillageExtendedService(fake);
+
+      await fake.collection('village_contributions').doc('c_photo').set(
+            const VillageContribution(
+              userId: 'u_villager',
+              userName: 'سالم',
+              type: 'photo',
+              title: 'كوبري القرية سنة ١٩٨٠',
+              description: 'صورة نادرة',
+              imageUrl: 'https://example.com/bridge.jpg',
+            ).toJson(),
+          );
+      await fake.collection('village_contributions').doc('c_landmark').set(
+            const VillageContribution(
+              userId: 'u_villager',
+              userName: 'سالم',
+              type: 'landmark',
+              title: 'المسجد العتيق',
+              description: 'أقدم مساجد القرية',
+              imageUrl: 'https://example.com/mosque.jpg',
+            ).toJson(),
+          );
+
+      await service.approveContribution('c_photo', 'heritage_admin_1');
+      await service.approveContribution('c_landmark', 'admin_1');
+
+      final photos = await fake.collection('village_archive_photos').get();
+      expect(photos.docs.length, 1);
+      expect(photos.docs.first.data()['title'], 'كوبري القرية سنة ١٩٨٠');
+
+      final landmarks = await fake.collection('village_landmarks').get();
+      expect(landmarks.docs.length, 1);
+      expect(landmarks.docs.first.data()['name'], 'المسجد العتيق');
+
+      final notifs = await fake
+          .collection('notifications')
+          .where('userId', isEqualTo: 'u_villager')
+          .get();
+      expect(notifs.docs.length, 2);
+    });
   });
 
   test('archive and heritage category registries are complete', () {

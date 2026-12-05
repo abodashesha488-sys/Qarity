@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'full_fit_image.dart';
+import 'full_screen_image_viewer.dart';
 
 /// معرض لعدة صور محتوى يُعرض **كاملًا بلا اقتصاص**: كل صورة تمر عبر
 /// `FullFitImage` فيُقيس محرك العرض نسبتها الحقيقية ويرسمها بارتفاعها هي،
@@ -36,12 +37,17 @@ class ImageGalleryWrap extends StatelessWidget {
       spacing: spacing,
       runSpacing: spacing,
       children: [
-        for (final url in urls)
+        for (var i = 0; i < urls.length; i++)
           FullFitImage(
-            imageUrl: url,
+            imageUrl: urls[i],
             width: tileWidth,
             radius: radius,
             tint: color,
+            onTap: () => AppImageViewer.show(
+              context,
+              urls: urls,
+              initialIndex: i,
+            ),
             fallback: SizedBox(
               width: tileWidth,
               height: tileWidth,

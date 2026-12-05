@@ -247,12 +247,129 @@ class VillageExtendedService {
       ? _col('village_contributions').add(c.toJson())
       : _col('village_contributions').doc(c.id).set(c.toJson());
 
-  Future<void> approveContribution(String id, String adminUid) =>
-      _col('village_contributions').doc(id).set({
-        'approvalStatus': 'approved',
-        'reviewedAt': FieldValue.serverTimestamp(),
-        'reviewedBy': adminUid,
-      }, SetOptions(merge: true));
+  Future<void> approveContribution(String id, String adminUid) async {
+    final docRef = _col('village_contributions').doc(id);
+    final snap = await docRef.get();
+    final data = snap.data();
+
+    final updates = <String, dynamic>{
+      'approvalStatus': 'approved',
+      'reviewedAt': FieldValue.serverTimestamp(),
+      'reviewedBy': adminUid,
+    };
+
+    if (data != null && (data['publishedDocId'] as String? ?? '').isEmpty) {
+      final c = VillageContribution.fromJson(data, id);
+      final published = await _publishApprovedContribution(c);
+      if (published != null) {
+        updates['publishedCollection'] = published.$1;
+        updates['publishedDocId'] = published.$2;
+      }
+      if (c.userId.isNotEmpty) {
+        try {
+          await _col('notifications').add({
+            'userId': c.userId,
+            'title': 'تم اعتماد ونشر مشاركتك في «تعرف على القرية» ✅',
+            'body': c.title,
+            'type': 'village_contribution_approved',
+            'isRead': false,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        } catch (_) {}
+      }
+    }
+
+    await docRef.set(updates, SetOptions(merge: true));
+  }
+
+  Future<(String, String)?> _publishApprovedContribution(
+      VillageContribution c) async {
+    final now = FieldValue.serverTimestamp();
+    switch (c.type) {
+      case 'photo':
+        final ref = await _col('village_archive_photos').add({
+          'title': c.title,
+          'description': c.description,
+          'source': c.userName,
+          'imageUrl': c.imageUrl,
+          'year': '',
+          'createdAt': now,
+        });
+        return ('village_archive_photos', ref.id);
+      case 'video':
+        final ref = await _col('village_memories').add({
+          'title': c.title,
+          'description': c.description,
+          'videoUrl': c.videoUrl,
+          'thumbnailUrl': c.imageUrl,
+          'authorName': c.userName,
+          'approvalStatus': 'approved',
+          'createdAt': now,
+        });
+        return ('village_memories', ref.id);
+      case 'document':
+      case 'audio':
+        final ref = await _col('village_digital_archive').add({
+          'title': c.title,
+          'description': c.description,
+          'mediaType': c.type,
+          'imageUrl': c.imageUrl,
+          'documentUrl': c.documentUrl,
+          'audioUrl': c.audioUrl,
+          'submittedByUid': c.userId,
+          'submittedByName': c.userName,
+          'approvalStatus': 'approved',
+          'createdAt': now,
+        });
+        return ('village_digital_archive', ref.id);
+      case 'landmark':
+        final ref = await _col('village_landmarks').add({
+          'name': c.title,
+          'category': 'معالم القرية',
+          'description': c.description,
+          'story': c.description,
+          'historicalImages': c.imageUrl.isNotEmpty ? [c.imageUrl] : <String>[],
+          'currentImages': c.imageUrl.isNotEmpty ? [c.imageUrl] : <String>[],
+          'approvalStatus': 'approved',
+          'createdAt': now,
+        });
+        return ('village_landmarks', ref.id);
+      case 'figure':
+        final ref = await _col('village_notable_people').add({
+          'fullName': c.title,
+          'field': 'من أعلام القرية',
+          'biography': c.description,
+          'photoUrl': c.imageUrl,
+          'images': c.imageUrl.isNotEmpty ? [c.imageUrl] : <String>[],
+          'relationshipToVillage': 'أحد أبناء وأعلام القرية',
+          'approvalStatus': 'approved',
+          'createdAt': now,
+        });
+        return ('village_notable_people', ref.id);
+      case 'achievement':
+        final ref = await _col('village_achievements').add({
+          'title': c.title,
+          'description': c.description,
+          'image': c.imageUrl,
+          'date': '${DateTime.now().year}',
+          'source': c.userName,
+          'approvalStatus': 'approved',
+          'createdAt': now,
+        });
+        return ('village_achievements', ref.id);
+      case 'info':
+      default:
+        final ref = await _col('village_history').add({
+          'title': c.title,
+          'years': 'توثيق أهالي القرية',
+          'narrative': c.description,
+          'imageUrl': c.imageUrl,
+          'sortOrder': 99,
+          'createdAt': now,
+        });
+        return ('village_history', ref.id);
+    }
+  }
 
   Future<void> rejectContribution(String id, String adminUid) =>
       _col('village_contributions').doc(id).set({
