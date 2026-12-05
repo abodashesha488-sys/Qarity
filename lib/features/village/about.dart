@@ -269,16 +269,19 @@ class _VillageScreenState extends State<VillageScreen>
               CachedNetworkImage(
                 imageUrl: cover,
                 fit: BoxFit.cover,
-                errorWidget: (_, __, ___) => const SizedBox.shrink(),
-              ),
+                errorWidget: (_, __, ___) =>
+                    Image.asset('assets/images/0.jpg', fit: BoxFit.cover),
+              )
+            else
+              Image.asset('assets/images/0.jpg', fit: BoxFit.cover),
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withValues(alpha: cover.isNotEmpty ? 0.2 : 0.05),
-                    Colors.black.withValues(alpha: cover.isNotEmpty ? 0.8 : 0.42),
+                    Colors.black.withValues(alpha: 0.2),
+                    Colors.black.withValues(alpha: 0.8),
                   ],
                 ),
               ),
