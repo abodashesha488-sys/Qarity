@@ -64,6 +64,11 @@ class _UsersPageState extends State<_UsersPage> {
       Color(0xFF0284C7),
       Icons.school_rounded,
     ),
+    'sports_admin': (
+      'أدمن الرياضة ومركز الشباب',
+      Color(0xFF15803D),
+      Icons.sports_soccer_rounded,
+    ),
     'commercial_admin': (
       'أدمن التجارة والتسويق',
       Color(0xFF16A34A),
@@ -97,6 +102,7 @@ class _UsersPageState extends State<_UsersPage> {
     ('legal_admin', 'أدمن قانوني'),
     ('heritage_admin', 'أدمن التراث'),
     ('institution_admin', 'أدمن مدرسة/معهد'),
+    ('sports_admin', 'أدمن الرياضة'),
     ('commercial_admin', 'أدمن تجارة'),
     ('delivery_agent', 'مناديب توصيل'),
     ('wassalni_driver', 'سائقو وصّلني'),
@@ -1755,6 +1761,8 @@ class _UsersPageState extends State<_UsersPage> {
         return 'إدارة وتعديل وحذف كل محتوى وتاريخ ومعالم وفيديوهات وذكريات القرية';
       case 'institution_admin':
         return 'إدارة بيانات وأرشيف ولوحة المتفوقين والرد على الاستفسارات لمدرسة أو معهد محدد';
+      case 'sports_admin':
+        return 'إدارة مركز الشباب ومجلس الإدارة وحجوزات ملعب كرة القدم وأرشيف البطولات';
       case 'commercial_admin':
         return 'إدارة كاملة لصفقات الجملة وخدمة إشتريلي وخدمة إتسوقلي وقبول الطلبات والتسعير';
       case 'delivery_agent':

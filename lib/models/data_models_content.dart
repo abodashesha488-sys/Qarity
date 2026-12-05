@@ -116,6 +116,8 @@ class UserModel implements BaseModel {
 
   bool get isHeritageAdmin => hasRole('heritage_admin') || isAdmin;
 
+  bool get isSportsAdmin => hasRole('sports_admin') || isAdmin;
+
   bool get isCommercialAdmin => hasRole('commercial_admin') || isAdmin;
 
   bool get isDeliveryAgent =>
@@ -136,6 +138,7 @@ class UserModel implements BaseModel {
     'legal_admin': 'أدمن الاستشارات القانونية',
     'heritage_admin': 'أدمن التراث',
     'institution_admin': 'أدمن منشأة تعليمية',
+    'sports_admin': 'أدمن الرياضة ومركز الشباب',
     'admin': 'مدير عام',
   };
 

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qurity/features/village/youth_center_screen.dart';
 import 'package:qurity/models/pitch_booking_model.dart';
+import 'package:qurity/models/youth_center_models.dart';
 import 'package:qurity/services/pitch_booking_service.dart';
+import 'package:qurity/services/youth_center_service.dart';
 
 void main() {
   group('PitchBooking Model & Pricing Tests', () {
@@ -108,7 +110,20 @@ void main() {
 
       final db = FakeFirebaseFirestore();
       final service = PitchBookingService(firestore: db);
+      final youthService = YouthCenterService(firestore: db);
       final fixedNow = DateTime(2026, 12, 2, 10);
+
+      await service.updateSettings(
+        const PitchSettings(
+          boardMembers: [
+            BoardMember(
+              name: 'أ. طارق السعيد',
+              roleTitle: 'رئيس مجلس الإدارة',
+              phone: '01088887777',
+            ),
+          ],
+        ),
+      );
 
       // حجز مسبق للساعة 18 لفريق آخر
       await service.bookSlotAtomically(
@@ -126,6 +141,7 @@ void main() {
             textDirection: TextDirection.rtl,
             child: YouthCenterScreen(
               bookingService: service,
+              youthCenterService: youthService,
               currentUserId: 'player_1',
               nowOverride: fixedNow,
             ),
@@ -135,17 +151,30 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('مركز شباب قرية أبودشيشة'), findsOneWidget);
+      expect(find.text('عن المركز والمجلس 🏛️'), findsOneWidget);
       expect(find.text('حجز الملعب ⚽'), findsOneWidget);
+      expect(find.text('أرشيف المركز 🏆'), findsOneWidget);
       expect(find.text('حجوزاتي 📅'), findsOneWidget);
-      expect(find.text('عن المركز 🏛️'), findsOneWidget);
+
+      // يبدأ بتبويب عن المركز ومجلس الإدارة
+      expect(find.text('أ. طارق السعيد'), findsOneWidget);
+      expect(find.text('رئيس مجلس الإدارة'), findsOneWidget);
+
+      // الانتقال إلى تبويب حجز الملعب
+      await tester.tap(find.text('حجز الملعب ⚽'));
+      await tester.pumpAndSettle();
 
       // الساعة 18 تظهر محجوزة باسم الفريق
       await tester.ensureVisible(find.byKey(const Key('pitch-slot-18')));
       expect(find.text('محجوز — فريق الصقور'), findsOneWidget);
 
-      // الساعة 19 متاحة للحجز
+      // الساعة 19 متاحة للحجز (اختيارها ثم المتابعة للحجز)
       await tester.ensureVisible(find.byKey(const Key('pitch-slot-19')));
       await tester.tap(find.byKey(const Key('pitch-slot-19')));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('متابعة لبيانات الحاجز والتأكيد'));
+      await tester.tap(find.text('متابعة لبيانات الحاجز والتأكيد'));
       await tester.pumpAndSettle();
 
       // الخطوة 1 من نافذة الحجز
@@ -171,6 +200,103 @@ void main() {
 
       expect(find.text('تم حجز الملعب بنجاح! ⚽'), findsOneWidget);
       expect(find.text('رقم الحجز: YC-20261202-19'), findsOneWidget);
+    });
+  });
+
+  group('Batch Booking, Past Slot Guard & YouthCenterService Tests', () {
+    test('books consecutive hours & multi-day slots atomically and rejects past slots',
+        () async {
+      final db = FakeFirebaseFirestore();
+      final service = PitchBookingService(firestore: db);
+      final fixedNow = DateTime(2026, 12, 2, 14);
+
+      await db.collection('users').doc('sports_1').set({
+        'role': 'sports_admin',
+        'roles': ['sports_admin'],
+      });
+
+      // رفض ساعة فاتت في نفس اليوم
+      expect(
+        () => service.bookSlotsBatch(
+          slots: [(dateKey: '2026-12-02', hour: 12)],
+          userId: 'u1',
+          userName: 'أحمد',
+          userPhone: '01011112222',
+          nowOverride: fixedNow,
+        ),
+        throwsA(isA<PitchSlotAlreadyBookedException>()),
+      );
+
+      // حجز ساعتين متتاليتين + يوم إضافي
+      final created = await service.bookSlotsBatch(
+        slots: [
+          (dateKey: '2026-12-02', hour: 18),
+          (dateKey: '2026-12-02', hour: 19),
+          (dateKey: '2026-12-05', hour: 18),
+        ],
+        userId: 'u1',
+        userName: 'أحمد',
+        userPhone: '01011112222',
+        nowOverride: fixedNow,
+      );
+
+      expect(created.length, 3);
+      expect(created.first.groupBookingId, isNotEmpty);
+
+      final notifs = await db
+          .collection('notifications')
+          .where('userId', isEqualTo: 'sports_1')
+          .get();
+      expect(notifs.docs.length, 1);
+      expect(notifs.docs.first.data()['type'], 'pitch_booking');
+    });
+
+    test('YouthCenterService manages archive and board inquiries with notifications',
+        () async {
+      final db = FakeFirebaseFirestore();
+      final youthService = YouthCenterService(firestore: db);
+
+      await db.collection('users').doc('sports_1').set({
+        'role': 'sports_admin',
+        'roles': ['sports_admin'],
+      });
+
+      await youthService.addArchiveItem(
+        const YouthCenterArchiveItem(
+          title: 'بطولة أبودشيشة الرمضانية',
+          eventDate: '2026-03-20',
+        ),
+      );
+      final arch = await youthService.watchArchive().first;
+      expect(arch.length, 1);
+      expect(arch.first.title, 'بطولة أبودشيشة الرمضانية');
+
+      await youthService.submitInquiry(
+        const YouthCenterInquiryItem(
+          userId: 'u1',
+          userName: 'محمد',
+          inquiryType: 'مقترح',
+          message: 'إقامة دورة للناشئين',
+        ),
+      );
+
+      final inqs = await youthService.watchAllInquiries().first;
+      expect(inqs.length, 1);
+
+      final adminNotifs = await db
+          .collection('notifications')
+          .where('userId', isEqualTo: 'sports_1')
+          .get();
+      expect(adminNotifs.docs.length, 1);
+      expect(adminNotifs.docs.first.data()['type'], 'youth_center_inquiry');
+
+      await youthService.replyToInquiry(
+        inquiry: inqs.first,
+        replyText: 'فكرة ممتازة وسيتم دراستها في الاجتماع القادم',
+        repliedByUid: 'sports_1',
+      );
+      final myInqs = await youthService.watchMyInquiries('u1').first;
+      expect(myInqs.first.isReplied, isTrue);
     });
   });
 }

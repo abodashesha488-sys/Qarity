@@ -74,6 +74,11 @@ service cloud.firestore {
                 && instId in me().data.get('managedInstitutionIds', [])));
     }
 
+    function isSportsAdmin() {
+      return accountActive() &&
+        hasAnyRole(['admin', 'assistant_admin', 'sports_admin']);
+    }
+
     function isCommercialAdmin() {
       return accountActive() &&
         hasAnyRole(['admin', 'assistant_admin', 'commercial_admin']);
@@ -422,6 +427,7 @@ service cloud.firestore {
       allow list: if isSignedIn() && (request.auth.uid == resource.data.userId || resource.data.userId == 'all');
       // الأدمن يوصّل إشعارات للآخرين وللجميع؛ المستخدم يسجّل إشعارات نفسه فقط.
       allow create: if isAdmin()
+                    || isSportsAdmin()
                     || (accountActive()
                         && request.auth.uid == request.resource.data.userId)
                     || (accountActive()
@@ -432,7 +438,13 @@ service cloud.firestore {
                             || (get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.roles is list
                                 && 'institution_admin' in get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.roles))
                         && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.managedInstitutionIds is list
-                        && request.resource.data.institutionId in get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.managedInstitutionIds);
+                        && request.resource.data.institutionId in get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.managedInstitutionIds)
+                    || (accountActive()
+                        && request.resource.data.type in ['youth_center_inquiry', 'pitch_booking']
+                        && exists(/databases/$(database)/documents/users/$(request.resource.data.userId))
+                        && (get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.role == 'sports_admin'
+                            || (get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.roles is list
+                                && 'sports_admin' in get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.roles)));
       // تحديث حالة القراءة: للمستخدم على إشعاراته أو تحديث قائمة readBy للإشعارات العامة
       allow update: if accountActive() && (request.auth.uid == resource.data.userId || resource.data.userId == 'all');
       allow delete: if isAdmin()
@@ -1104,7 +1116,7 @@ service cloud.firestore {
     // ───────────────────────── مركز الشباب وحجز ملعب كرة القدم ─────────────────────────
     match /pitch_settings/{docId} {
       allow list, get: if true;
-      allow write: if isAdmin();
+      allow write: if isSportsAdmin();
     }
 
     match /pitch_bookings/{docId} {
@@ -1112,7 +1124,7 @@ service cloud.firestore {
       allow create: if accountActive()
                     && request.resource.data.userId == request.auth.uid
                     && request.resource.data.status == 'confirmed';
-      allow update: if isAdmin()
+      allow update: if isSportsAdmin()
                     || (accountActive()
                         && resource.data.userId == request.auth.uid
                         && request.resource.data.diff(resource.data).affectedKeys()
@@ -1122,7 +1134,22 @@ service cloud.firestore {
                         && resource.data.status == 'cancelled'
                         && request.resource.data.userId == request.auth.uid
                         && request.resource.data.status == 'confirmed');
-      allow delete: if isAdmin();
+      allow delete: if isSportsAdmin();
+    }
+
+    // ───────────────────────── أرشيف واستفسارات مركز الشباب ─────────────────────────
+    match /youth_center_archive/{docId} {
+      allow list, get: if true;
+      allow write: if isSportsAdmin();
+    }
+
+    match /youth_center_inquiries/{docId} {
+      allow get, list: if isSignedIn()
+                       && (resource.data.userId == request.auth.uid || isSportsAdmin());
+      allow create: if accountActive()
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.status == 'pending';
+      allow update, delete: if isSportsAdmin();
     }
 
     // ───────────────────────── طلبات الانضمام كسائق أو مندوب ─────────────────────────

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import '../models/pitch_booking_model.dart';
+import 'agent_application_service.dart';
 
 class PitchSlotAlreadyBookedException implements Exception {
   PitchSlotAlreadyBookedException([
@@ -88,6 +90,50 @@ class PitchBookingService {
         ..sort((a, b) => a.hour.compareTo(b.hour));
       return list;
     });
+  }
+
+  /// بث حجوزات شهر كامل في الوقت الفعلي لتلوين التقويم الشهري.
+  Stream<List<PitchBooking>> watchBookingsForMonth(
+    int year,
+    int month, {
+    String pitchId = defaultPitchId,
+  }) {
+    final db = _db;
+    if (db == null) return Stream.value(const []);
+    final ym = '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';
+    return db
+        .collection(collection)
+        .where('dateKey', isGreaterThanOrEqualTo: '$ym-01')
+        .where('dateKey', isLessThanOrEqualTo: '$ym-31')
+        .snapshots()
+        .map((snap) {
+      return snap.docs
+          .map((d) => PitchBooking.fromJson(d.data(), d.id))
+          .where((b) => b.pitchId == pitchId && b.isActiveSlot)
+          .toList();
+    });
+  }
+
+  /// هل انتهى وقت هذه الساعة بالفعل مقارنةً بالوقت الحالي؟
+  static bool isSlotInPast(String dateKey, int hour, DateTime now) {
+    final parsed = DateTime.tryParse(dateKey);
+    if (parsed == null) return false;
+    final slotStart = DateTime(parsed.year, parsed.month, parsed.day, hour);
+    return !slotStart.isAfter(now);
+  }
+
+  /// هل يحق للمستخدم إلغاء الحجز؟ (قبل الموعد بساعتين على الأقل للمستخدم العادي).
+  static bool canUserCancelSlot(
+    PitchBooking b,
+    DateTime now, {
+    bool isSportsAdmin = false,
+  }) {
+    if (!b.isActiveSlot) return false;
+    if (isSportsAdmin) return true;
+    final parsed = DateTime.tryParse(b.dateKey);
+    if (parsed == null) return false;
+    final slotStart = DateTime(parsed.year, parsed.month, parsed.day, b.hour);
+    return slotStart.difference(now) >= const Duration(hours: 2);
   }
 
   /// بث حجوزات مستخدم محدد (الأحدث أولاً، فرز كلاينتي بلا فهرس مركب).
@@ -195,6 +241,228 @@ class PitchBookingService {
 
       return booking;
     });
+  }
+
+  /// حجز ذري لمجموعة ساعات (ساعات متتالية في نفس اليوم أو ساعات في أيام متعددة).
+  Future<List<PitchBooking>> bookSlotsBatch({
+    required List<({String dateKey, int hour})> slots,
+    required String userId,
+    required String userName,
+    required String userPhone,
+    String pitchId = defaultPitchId,
+    String teamName = '',
+    String notes = '',
+    bool isSportsAdmin = false,
+    DateTime? nowOverride,
+  }) async {
+    final db = _db;
+    if (db == null) throw StateError('Firestore غير مهيأ');
+    if (slots.isEmpty) throw ArgumentError('يجب اختيار ساعة واحدة على الأقل');
+
+    // إزالة التكرار وترتيب الساعات زمنياً
+    final uniqueMap = <String, ({String dateKey, int hour})>{};
+    for (final s in slots) {
+      final id = PitchBooking.buildSlotId(
+        pitchId: pitchId,
+        dateKey: s.dateKey,
+        hour: s.hour,
+      );
+      uniqueMap[id] = s;
+    }
+    final orderedSlots = uniqueMap.values.toList()
+      ..sort((a, b) {
+        final d = a.dateKey.compareTo(b.dateKey);
+        return d != 0 ? d : a.hour.compareTo(b.hour);
+      });
+
+    final now = nowOverride ?? DateTime.now();
+    for (final s in orderedSlots) {
+      if (isSlotInPast(s.dateKey, s.hour, now)) {
+        throw PitchSlotAlreadyBookedException(
+          'انتهى وقت الساعة ${PitchBooking.formatHourRange(s.hour)} ليوم ${s.dateKey}',
+        );
+      }
+    }
+
+    final settingsRef =
+        db.collection(settingsCollection).doc(defaultSettingsDoc);
+    final code = generateBookingCode();
+    final groupBookingId = orderedSlots.length > 1
+        ? 'GRP-${DateTime.now().millisecondsSinceEpoch}'
+        : '';
+
+    final booked = await db.runTransaction<List<PitchBooking>>((tx) async {
+      final settingsSnap = await tx.get(settingsRef);
+      final settings = PitchSettings.fromJson(settingsSnap.data());
+      if (!settings.isBookingEnabled && !isSportsAdmin) {
+        throw PitchBookingDisabledException(
+          settings.maintenanceNote.trim().isNotEmpty
+              ? settings.maintenanceNote.trim()
+              : 'الحجز متوقف مؤقتاً من إدارة مركز الشباب',
+        );
+      }
+
+      if (!isSportsAdmin && orderedSlots.length > settings.maxBatchSlots) {
+        throw PitchSlotAlreadyBookedException(
+          'الحد الأقصى في الطلب الواحد هو ${settings.maxBatchSlots} ساعة',
+        );
+      }
+
+      if (!isSportsAdmin) {
+        final maxDate = DateTime(now.year, now.month, now.day)
+            .add(Duration(days: settings.maxAdvanceDays));
+        for (final s in orderedSlots) {
+          final parsed = DateTime.tryParse(s.dateKey);
+          if (parsed != null && parsed.isAfter(maxDate)) {
+            throw PitchSlotAlreadyBookedException(
+              'لا يمكن الحجز لأكثر من ${settings.maxAdvanceDays} يوماً مقدماً (${s.dateKey})',
+            );
+          }
+        }
+      }
+
+      // قراءة جميع المستندات أولاً قبل أي كتابة (قاعدة Firestore transactions)
+      final refs = <DocumentReference<Map<String, dynamic>>>[];
+      final snaps = <DocumentSnapshot<Map<String, dynamic>>>[];
+      for (final s in orderedSlots) {
+        final slotId = PitchBooking.buildSlotId(
+          pitchId: pitchId,
+          dateKey: s.dateKey,
+          hour: s.hour,
+        );
+        final ref = db.collection(collection).doc(slotId);
+        refs.add(ref);
+        snaps.add(await tx.get(ref));
+      }
+
+      for (var i = 0; i < snaps.length; i++) {
+        final snap = snaps[i];
+        if (snap.exists) {
+          final st =
+              PitchBookingStatus.fromCode(snap.data()?['status'] as String?);
+          if (st != PitchBookingStatus.cancelled) {
+            final s = orderedSlots[i];
+            throw PitchSlotAlreadyBookedException(
+              'الساعة ${PitchBooking.formatHourRange(s.hour)} يوم ${s.dateKey} محجوزة بالفعل',
+            );
+          }
+        }
+      }
+
+      final created = <PitchBooking>[];
+      for (var i = 0; i < orderedSlots.length; i++) {
+        final s = orderedSlots[i];
+        final ref = refs[i];
+        final price = settings.priceForHour(s.hour);
+        final bookingNumber = generateBookingNumber(s.dateKey, s.hour);
+        final booking = PitchBooking(
+          id: ref.id,
+          pitchId: pitchId,
+          dateKey: s.dateKey,
+          hour: s.hour,
+          userId: userId,
+          userName: userName.trim(),
+          userPhone: userPhone.trim(),
+          teamName: teamName.trim(),
+          notes: notes.trim(),
+          price: price,
+          bookingNumber: bookingNumber,
+          bookingCode: code,
+          groupBookingId: groupBookingId,
+        );
+        tx.set(ref, {
+          'pitchId': pitchId,
+          'dateKey': s.dateKey,
+          'hour': s.hour,
+          'userId': userId,
+          'userName': booking.userName,
+          'userPhone': booking.userPhone,
+          'teamName': booking.teamName,
+          'notes': booking.notes,
+          'price': price,
+          'bookingNumber': bookingNumber,
+          'bookingCode': code,
+          'groupBookingId': groupBookingId,
+          'status': PitchBookingStatus.confirmed.code,
+          'cancellationReason': '',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        created.add(booking);
+      }
+
+      return created;
+    });
+
+    await _notifySportsAdmins(
+      db: db,
+      actorUid: userId,
+      type: 'pitch_booking',
+      title: booked.length > 1
+          ? 'حجز ملعب متعدد (${booked.length} ساعات) ⚽'
+          : 'حجز ملعب جديد ⚽',
+      body:
+          '${userName.trim()} حجز ${booked.length} ساعة تبدأ من ${booked.first.dateKey} (${PitchBooking.formatHourRange(booked.first.hour)})',
+      targetId: booked.first.id,
+    );
+
+    return booked;
+  }
+
+  /// إلغاء جميع الحجوزات المرتبطة بنفس المجموعة.
+  Future<void> cancelBookingGroup(String groupBookingId,
+      {String reason = ''}) async {
+    final db = _db;
+    if (db == null || groupBookingId.isEmpty) return;
+    final snap = await db
+        .collection(collection)
+        .where('groupBookingId', isEqualTo: groupBookingId)
+        .get();
+    for (final doc in snap.docs) {
+      final st = PitchBookingStatus.fromCode(doc.data()['status'] as String?);
+      if (st != PitchBookingStatus.cancelled) {
+        await doc.reference.update({
+          'status': PitchBookingStatus.cancelled.code,
+          'cancellationReason': reason.trim(),
+          'cancelledAt': FieldValue.serverTimestamp(),
+        });
+      }
+    }
+  }
+
+  Future<void> _notifySportsAdmins({
+    required FirebaseFirestore db,
+    required String actorUid,
+    required String type,
+    required String title,
+    required String body,
+    required String targetId,
+  }) async {
+    try {
+      final snap = await db
+          .collection('users')
+          .where('roles', arrayContains: 'sports_admin')
+          .get();
+      for (final doc in snap.docs) {
+        if (doc.id == actorUid) continue;
+        await db.collection('notifications').add({
+          'userId': doc.id,
+          'title': title,
+          'body': body,
+          'type': type,
+          'targetId': targetId,
+          'isRead': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        unawaited(AgentApplicationService.pushToUserDevice(
+          firestore: db,
+          userId: doc.id,
+          title: title,
+          body: body,
+          collection: collection,
+          itemId: targetId,
+        ));
+      }
+    } catch (_) {}
   }
 
   /// إلغاء الحجز لتحرير الساعة فوراً لبقية شباب القرية.
