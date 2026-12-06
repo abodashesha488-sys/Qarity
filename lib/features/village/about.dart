@@ -15,6 +15,7 @@ import '../../services/user_service.dart';
 import '../../services/village_content_service.dart';
 import '../../services/village_extended_service.dart';
 import '../../services/village_info_service.dart';
+import '../../widgets/full_fit_image.dart';
 import '../../widgets/full_screen_image_viewer.dart';
 import '../../widgets/qurity_app_bar.dart';
 import 'village_content_admin.dart';
@@ -2193,13 +2194,13 @@ class _MediaTimelineCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (imageUrl.isNotEmpty)
-            GestureDetector(
-              onTap: onImageTap,
-              child: CachedNetworkImage(
+            LayoutBuilder(
+              builder: (context, constraints) => FullFitImage(
                 imageUrl: imageUrl,
-                height: 170,
-                width: double.infinity,
-                fit: BoxFit.cover,
+                width: constraints.maxWidth,
+                radius: 0,
+                onTap: onImageTap,
+                fallback: const SizedBox.shrink(),
               ),
             ),
           Padding(
@@ -2259,11 +2260,13 @@ class _ComparePhotoBox extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: url.isNotEmpty
-                ? CachedNetworkImage(
-                    imageUrl: url,
-                    height: 110,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
+                ? LayoutBuilder(
+                    builder: (context, constraints) => FullFitImage(
+                      imageUrl: url,
+                      width: constraints.maxWidth,
+                      onTap: onTap,
+                      fallback: const SizedBox.shrink(),
+                    ),
                   )
                 : Container(
                     height: 110,

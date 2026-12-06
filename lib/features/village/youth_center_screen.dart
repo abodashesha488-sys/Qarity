@@ -14,6 +14,7 @@ import '../../services/pitch_booking_service.dart';
 import '../../services/share_service.dart';
 import '../../services/user_service.dart';
 import '../../services/youth_center_service.dart';
+import '../../widgets/full_fit_image.dart';
 import '../../widgets/qurity_app_bar.dart';
 import '../../widgets/service_step_header.dart';
 import 'village_content_admin.dart';
@@ -190,10 +191,10 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                     fontSize: 12,
                   ),
                   tabs: const [
-                    Tab(text: 'عن المركز والمجلس 🏛️'),
-                    Tab(text: 'حجز الملعب ⚽'),
-                    Tab(text: 'أرشيف المركز 🏆'),
-                    Tab(text: 'حجوزاتي 📅'),
+                    Tab(text: 'عن المركز'),
+                    Tab(text: 'الأرشيف'),
+                    Tab(text: 'حجز الملعب'),
+                    Tab(text: 'حجوزاتي'),
                   ],
                 ),
               ),
@@ -202,8 +203,8 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                   controller: _tabController,
                   children: [
                     _buildAboutCenterTab(theme, isDark, settings, uid),
-                    _buildPitchBookingTab(theme, isDark, settings, uid),
                     _buildArchiveTab(theme, isDark),
+                    _buildPitchBookingTab(theme, isDark, settings, uid),
                     _buildMyBookingsTab(theme, uid),
                   ],
                 ),
@@ -218,143 +219,115 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
   Widget _buildHeroBanner(
       ThemeData theme, bool isDark, PitchSettings settings) {
     final hasCover = settings.coverImageUrl.isNotEmpty;
-    return GestureDetector(
-      onTap: hasCover
-          ? () => _showFullScreenImage(
-                context,
-                settings.coverImageUrl,
-                title: 'مركز شباب قرية أبودشيشة',
-              )
-          : null,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        height: hasCover ? 155 : null,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [_kYouthPrimary, _kYouthDark],
+    if (hasCover) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: LayoutBuilder(
+          builder: (context, constraints) => FullFitImage(
+            imageUrl: settings.coverImageUrl,
+            width: constraints.maxWidth,
+            radius: 18,
+            minRatio: 0.8,
+            maxRatio: 2.2,
+            fallback: const SizedBox.shrink(),
           ),
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: _kYouthPrimary.withValues(alpha: 0.25),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
-        child: Stack(
-          fit: hasCover ? StackFit.expand : StackFit.passthrough,
-          children: [
-            if (hasCover)
-              CachedNetworkImage(
-                imageUrl: settings.coverImageUrl,
-                fit: BoxFit.cover,
-                errorWidget: (_, __, ___) => const SizedBox.shrink(),
-              ),
-            if (hasCover)
-              DecoratedBox(
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [_kYouthPrimary, _kYouthDark],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: _kYouthPrimary.withValues(alpha: 0.25),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.18),
-                      Colors.black.withValues(alpha: 0.74),
-                    ],
-                  ),
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.sports_soccer_rounded,
+                  color: Colors.white,
+                  size: 28,
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                mainAxisAlignment: hasCover
-                    ? MainAxisAlignment.end
-                    : MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (!hasCover) ...[
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.sports_soccer_rounded,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                      ],
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'مركز شباب قرية أبودشيشة',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'الملعب الخماسي • البطولات • مجلس الإدارة',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'مركز شباب قرية أبودشيشة',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
                       ),
-                      if (_isSportsAdmin)
-                        IconButton.filledTonal(
-                          tooltip: 'تغيير صورة المركز',
-                          style: IconButton.styleFrom(
-                            backgroundColor:
-                                Colors.black.withValues(alpha: 0.45),
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: () => _updateCoverPhoto(settings),
-                          icon:
-                              const Icon(Icons.add_a_photo_rounded, size: 18),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      _HeroChip(
-                        icon: Icons.wb_sunny_rounded,
-                        label: 'نهار: ${settings.dayPrice.toInt()} ج/س',
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'الملعب الخماسي • البطولات • مجلس الإدارة',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
                       ),
-                      _HeroChip(
-                        icon: Icons.nightlight_round,
-                        label: 'ليل: ${settings.nightPrice.toInt()} ج/س',
-                      ),
-                      _HeroChip(
-                        icon: Icons.access_time_filled_rounded,
-                        label:
-                            '${_shortHour(settings.openHour)} - ${_shortHour(settings.closeHour)}',
-                      ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+              if (_isSportsAdmin)
+                IconButton.filledTonal(
+                  tooltip: 'إضافة صورة المركز',
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black.withValues(alpha: 0.35),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => _updateCoverPhoto(settings),
+                  icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _HeroChip(
+                icon: Icons.wb_sunny_rounded,
+                label: 'نهار: ${settings.dayPrice.toInt()} ج/س',
+              ),
+              _HeroChip(
+                icon: Icons.nightlight_round,
+                label: 'ليل: ${settings.nightPrice.toInt()} ج/س',
+              ),
+              _HeroChip(
+                icon: Icons.access_time_filled_rounded,
+                label:
+                    '${_shortHour(settings.openHour)} - ${_shortHour(settings.closeHour)}',
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -402,7 +375,7 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                 width: double.infinity,
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: _kYouthPrimary),
-                  onPressed: () => _tabController.animateTo(1),
+                  onPressed: () => _tabController.animateTo(2),
                   icon: const Icon(Icons.calendar_month_rounded, size: 18),
                   label: const Text('انتقل لحجز ملعب كرة القدم ⚽'),
                 ),
@@ -777,6 +750,108 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
           children: [
+            if (_isSportsAdmin)
+              StreamBuilder<List<PitchBooking>>(
+                stream: _bookingService.watchPendingBookings(),
+                builder: (context, pendSnap) {
+                  final pending = pendSnap.data ?? const <PitchBooking>[];
+                  if (pending.isEmpty) return const SizedBox.shrink();
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.amber.shade700),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.pending_actions_rounded,
+                                color: Colors.amber.shade800),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'طلبات حجز بانتظار موافقة الإدارة (${pending.length})',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w900, fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ...pending.map((pb) => Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surface,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${pb.userName} • ${pb.dateKey} (${PitchBooking.formatHourRange(pb.hour)})',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12.5),
+                                  ),
+                                  Text(
+                                    'هاتف: ${pb.userPhone}${pb.teamName.isNotEmpty ? " • الفريق: ${pb.teamName}" : ""}',
+                                    style: TextStyle(
+                                        fontSize: 11.5,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: FilledButton.icon(
+                                          style: FilledButton.styleFrom(
+                                              backgroundColor: _kYouthPrimary),
+                                          onPressed: () async {
+                                            await _bookingService
+                                                .adminApproveBooking(pb);
+                                            if (mounted) {
+                                              AppHelpers.showToast(
+                                                  'تم تأكيد الحجز وإشعار الحاجز ✅');
+                                            }
+                                          },
+                                          icon: const Icon(
+                                              Icons.check_rounded,
+                                              size: 16),
+                                          label: const Text('موافقة وتأكيد'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                            foregroundColor: Colors.red),
+                                        onPressed: () async {
+                                          await _bookingService
+                                              .adminRejectBooking(pb);
+                                          if (mounted) {
+                                            AppHelpers.showToast(
+                                                'تم رفض الطلب وتحرير الساعة');
+                                          }
+                                        },
+                                        icon: const Icon(Icons.close_rounded,
+                                            size: 16),
+                                        label: const Text('رفض'),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            )),
+                      ],
+                    ),
+                  );
+                },
+              ),
             if (!settings.isBookingEnabled)
               Container(
                 margin: const EdgeInsets.only(bottom: 12),
@@ -1383,6 +1458,7 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
           itemBuilder: (context, i) {
             final b = bookings[i];
             final isConfirmed = b.status == PitchBookingStatus.confirmed;
+            final isPending = b.status == PitchBookingStatus.pending;
             final canCancel = PitchBookingService.canUserCancelSlot(
               b,
               _now,
@@ -1400,7 +1476,7 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                       );
                     }
                   : null,
-              onCancel: isConfirmed && canCancel
+              onCancel: (isConfirmed || isPending) && canCancel
                   ? () async {
                       await _bookingService.cancelBooking(
                         b.id,
@@ -1471,21 +1547,29 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
   Future<void> _showBookingSuccessDialog(List<PitchBooking> bookings) async {
     final first = bookings.first;
     final total = bookings.fold<double>(0.0, (s, b) => s + b.price);
+    final isPending = first.status == PitchBookingStatus.pending;
     final summaryText = bookings.length == 1
         ? 'رقم الحجز: ${first.bookingNumber}'
-        : 'تم تأكيد ${bookings.length} ساعات (كود: ${first.bookingCode})';
+        : 'تم تسجيل ${bookings.length} ساعات (كود: ${first.bookingCode})';
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.verified_rounded, color: _kYouthPrimary, size: 28),
-            SizedBox(width: 8),
+            Icon(
+              isPending ? Icons.hourglass_top_rounded : Icons.verified_rounded,
+              color: isPending ? Colors.amber.shade800 : _kYouthPrimary,
+              size: 28,
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'تم حجز الملعب بنجاح! ⚽',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+                isPending
+                    ? 'تم إرسال طلب الحجز! ⏳'
+                    : 'تم حجز الملعب بنجاح! ⚽',
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
               ),
             ),
           ],
@@ -1494,6 +1578,26 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: (isPending ? Colors.amber : _kYouthPrimary)
+                    .withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                isPending
+                    ? 'الحالة: بانتظار موافقة إدارة مركز الشباب'
+                    : 'الحالة: حجز مؤكد',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: isPending ? Colors.amber.shade900 : _kYouthPrimary,
+                ),
+              ),
+            ),
             Text(summaryText,
                 style: const TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
@@ -1594,7 +1698,19 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                   subtitle: Text(
                       'هاتف: ${existing.userPhone} • كود: ${existing.bookingCode}'),
                 ),
-                if (existing.status == PitchBookingStatus.confirmed)
+                if (existing.status == PitchBookingStatus.pending) ...[
+                  FilledButton.icon(
+                    style:
+                        FilledButton.styleFrom(backgroundColor: _kYouthPrimary),
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await _bookingService.adminApproveBooking(existing);
+                    },
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text('موافقة وتأكيد الحجز ✅'),
+                  ),
+                  const SizedBox(height: 8),
+                ] else if (existing.status == PitchBookingStatus.confirmed) ...[
                   FilledButton.icon(
                     style:
                         FilledButton.styleFrom(backgroundColor: _kYouthPrimary),
@@ -1605,7 +1721,8 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                     icon: const Icon(Icons.check_circle_rounded),
                     label: const Text('تأكيد إتمام اللعب'),
                   ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
+                ],
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
                   onPressed: () async {
@@ -2004,21 +2121,26 @@ class _PitchSlotCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isBooked = booking != null;
     final isBlocked = booking?.status == PitchBookingStatus.blocked;
+    final isPending = booking?.status == PitchBookingStatus.pending;
     final Color accent = isPast
         ? Colors.grey
         : (isBlocked
             ? Colors.orange.shade700
-            : (isBooked
-                ? Colors.red.shade600
-                : (isSelected ? _kYouthPrimary : _kYouthPrimary)));
+            : (isPending
+                ? Colors.amber.shade800
+                : (isBooked
+                    ? Colors.red.shade600
+                    : _kYouthPrimary)));
 
     final String statusLabel = isPast
         ? 'منتهية'
         : (isBlocked
             ? 'مغلق للإدارة'
-            : (isBooked
-                ? 'محجوز — ${booking!.teamName.isNotEmpty ? booking!.teamName : booking!.userName}'
-                : (isSelected ? 'مختارة ✓ (${price.toInt()} ج)' : 'متاح — ${price.toInt()} ج')));
+            : (isPending
+                ? 'بانتظار الموافقة — ${booking!.teamName.isNotEmpty ? booking!.teamName : booking!.userName}'
+                : (isBooked
+                    ? 'محجوز — ${booking!.teamName.isNotEmpty ? booking!.teamName : booking!.userName}'
+                    : (isSelected ? 'مختارة ✓ (${price.toInt()} ج)' : 'متاح — ${price.toInt()} ج'))));
 
     return Material(
       key: Key('pitch-slot-$hour'),
@@ -2114,11 +2236,14 @@ class _BookingHistoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isConfirmed = booking.status == PitchBookingStatus.confirmed;
+    final isPending = booking.status == PitchBookingStatus.pending;
     final color = isConfirmed
         ? _kYouthPrimary
-        : (booking.status == PitchBookingStatus.completed
-            ? Colors.blue
-            : Colors.grey);
+        : (isPending
+            ? Colors.amber.shade800
+            : (booking.status == PitchBookingStatus.completed
+                ? Colors.blue
+                : Colors.grey));
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -2183,7 +2308,7 @@ class _BookingHistoryCard extends StatelessWidget {
                   icon: const Icon(Icons.cancel_outlined, size: 16),
                   label: const Text('إلغاء الحجز'),
                 )
-              else if (isConfirmed && !canCancel)
+              else if ((isConfirmed || isPending) && !canCancel)
                 const Text(
                   'متبقٍ أقل من ساعتين',
                   style: TextStyle(fontSize: 10.5, color: Colors.grey),
@@ -2273,13 +2398,13 @@ class _YouthArchiveCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (item.imageUrl.isNotEmpty)
-            GestureDetector(
-              onTap: onImageTap,
-              child: CachedNetworkImage(
+            LayoutBuilder(
+              builder: (context, constraints) => FullFitImage(
                 imageUrl: item.imageUrl,
-                height: 190,
-                width: double.infinity,
-                fit: BoxFit.cover,
+                width: constraints.maxWidth,
+                radius: 0,
+                onTap: onImageTap,
+                fallback: const SizedBox.shrink(),
               ),
             ),
           Padding(

@@ -136,6 +136,29 @@ class PitchBookingService {
     return slotStart.difference(now) >= const Duration(hours: 2);
   }
 
+  /// بث الحجوزات المعلقة بانتظار موافقة أدمن الرياضة.
+  Stream<List<PitchBooking>> watchPendingBookings({
+    String pitchId = defaultPitchId,
+  }) {
+    final db = _db;
+    if (db == null) return Stream.value(const []);
+    return db
+        .collection(collection)
+        .where('status', isEqualTo: PitchBookingStatus.pending.code)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs
+          .map((d) => PitchBooking.fromJson(d.data(), d.id))
+          .where((b) => b.pitchId == pitchId)
+          .toList()
+        ..sort((a, b) {
+          final d = a.dateKey.compareTo(b.dateKey);
+          return d != 0 ? d : a.hour.compareTo(b.hour);
+        });
+      return list;
+    });
+  }
+
   /// بث حجوزات مستخدم محدد (الأحدث أولاً، فرز كلاينتي بلا فهرس مركب).
   Stream<List<PitchBooking>> watchMyBookings(String userId) {
     final db = _db;
@@ -168,6 +191,7 @@ class PitchBookingService {
     String teamName = '',
     String notes = '',
     double? priceOverride,
+    bool isSportsAdmin = false,
   }) async {
     final db = _db;
     if (db == null) {
@@ -207,6 +231,9 @@ class PitchBookingService {
       }
 
       final effectivePrice = priceOverride ?? settings.priceForHour(hour);
+      final initialStatus = isSportsAdmin
+          ? PitchBookingStatus.confirmed
+          : PitchBookingStatus.pending;
       final booking = PitchBooking(
         id: slotId,
         pitchId: pitchId,
@@ -220,6 +247,7 @@ class PitchBookingService {
         price: effectivePrice,
         bookingNumber: bookingNumber,
         bookingCode: code,
+        status: initialStatus,
       );
 
       tx.set(slotRef, {
@@ -234,7 +262,7 @@ class PitchBookingService {
         'price': effectivePrice,
         'bookingNumber': bookingNumber,
         'bookingCode': code,
-        'status': PitchBookingStatus.confirmed.code,
+        'status': initialStatus.code,
         'cancellationReason': '',
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -350,6 +378,9 @@ class PitchBookingService {
       }
 
       final created = <PitchBooking>[];
+      final initialStatus = isSportsAdmin
+          ? PitchBookingStatus.confirmed
+          : PitchBookingStatus.pending;
       for (var i = 0; i < orderedSlots.length; i++) {
         final s = orderedSlots[i];
         final ref = refs[i];
@@ -369,6 +400,7 @@ class PitchBookingService {
           bookingNumber: bookingNumber,
           bookingCode: code,
           groupBookingId: groupBookingId,
+          status: initialStatus,
         );
         tx.set(ref, {
           'pitchId': pitchId,
@@ -383,7 +415,7 @@ class PitchBookingService {
           'bookingNumber': bookingNumber,
           'bookingCode': code,
           'groupBookingId': groupBookingId,
-          'status': PitchBookingStatus.confirmed.code,
+          'status': initialStatus.code,
           'cancellationReason': '',
           'createdAt': FieldValue.serverTimestamp(),
         });
@@ -518,6 +550,72 @@ class PitchBookingService {
         'createdAt': FieldValue.serverTimestamp(),
       });
     });
+  }
+
+  Future<void> adminApproveBooking(PitchBooking booking) async {
+    final db = _db;
+    if (db == null) return;
+    await db.collection(collection).doc(booking.id).update({
+      'status': PitchBookingStatus.confirmed.code,
+      'approvedAt': FieldValue.serverTimestamp(),
+    });
+    if (booking.userId.isNotEmpty) {
+      const title = 'تم تأكيد حجز الملعب ✅⚽';
+      final body =
+          'تمت الموافقة على حجزك ليوم ${booking.dateKey} (${PitchBooking.formatHourRange(booking.hour)}) • كود التأكيد: ${booking.bookingCode}';
+      await db.collection('notifications').add({
+        'userId': booking.userId,
+        'title': title,
+        'body': body,
+        'type': 'pitch_booking_approved',
+        'targetId': booking.id,
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      unawaited(AgentApplicationService.pushToUserDevice(
+        firestore: db,
+        userId: booking.userId,
+        title: title,
+        body: body,
+        collection: collection,
+        itemId: booking.id,
+      ));
+    }
+  }
+
+  Future<void> adminRejectBooking(PitchBooking booking,
+      {String reason = ''}) async {
+    final db = _db;
+    if (db == null) return;
+    await db.collection(collection).doc(booking.id).update({
+      'status': PitchBookingStatus.cancelled.code,
+      'cancellationReason': reason.trim().isNotEmpty
+          ? reason.trim()
+          : 'تم الرفض من إدارة مركز الشباب',
+      'cancelledAt': FieldValue.serverTimestamp(),
+    });
+    if (booking.userId.isNotEmpty) {
+      const title = 'تحديث بخصوص طلب حجز الملعب';
+      final body =
+          'تعذرت الموافقة على حجز يوم ${booking.dateKey} (${PitchBooking.formatHourRange(booking.hour)})';
+      await db.collection('notifications').add({
+        'userId': booking.userId,
+        'title': title,
+        'body': body,
+        'type': 'pitch_booking_rejected',
+        'targetId': booking.id,
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      unawaited(AgentApplicationService.pushToUserDevice(
+        firestore: db,
+        userId: booking.userId,
+        title: title,
+        body: body,
+        collection: collection,
+        itemId: booking.id,
+      ));
+    }
   }
 
   Future<void> adminMarkCompleted(String bookingId) async {

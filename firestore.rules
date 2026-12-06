@@ -1123,7 +1123,9 @@ service cloud.firestore {
       allow list, get: if true;
       allow create: if accountActive()
                     && request.resource.data.userId == request.auth.uid
-                    && request.resource.data.status == 'confirmed';
+                    && (request.resource.data.status == 'pending'
+                        || (isSportsAdmin()
+                            && request.resource.data.status == 'confirmed'));
       allow update: if isSportsAdmin()
                     || (accountActive()
                         && resource.data.userId == request.auth.uid

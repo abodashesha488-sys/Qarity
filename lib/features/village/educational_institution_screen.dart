@@ -15,6 +15,7 @@ import '../../services/institution_educational_service.dart';
 import '../../services/share_service.dart';
 import '../../services/user_service.dart';
 import '../../services/village_content_service.dart';
+import '../../widgets/full_fit_image.dart';
 import '../../widgets/qurity_app_bar.dart';
 import 'village_content_admin.dart';
 import 'village_facilities_screen.dart';
@@ -2013,17 +2014,12 @@ class _ArchiveCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (item.imageUrl.isNotEmpty)
-            GestureDetector(
-              onTap: () => _showFullScreenImage(
-                context,
-                item.imageUrl,
-                title: item.title,
-              ),
-              child: CachedNetworkImage(
+            LayoutBuilder(
+              builder: (context, constraints) => FullFitImage(
                 imageUrl: item.imageUrl,
-                height: 190,
-                width: double.infinity,
-                fit: BoxFit.cover,
+                width: constraints.maxWidth,
+                radius: 0,
+                fallback: const SizedBox.shrink(),
               ),
             ),
           Padding(

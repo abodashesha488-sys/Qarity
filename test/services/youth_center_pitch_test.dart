@@ -74,7 +74,10 @@ void main() {
         userPhone: '01033334444',
       );
       expect(second.userId, 'user_b');
-      expect(second.status, PitchBookingStatus.confirmed);
+      expect(second.status, PitchBookingStatus.pending);
+      await service.adminApproveBooking(second);
+      final approvedSnap = await service.watchBookingsForDate('2026-12-05').first;
+      expect(approvedSnap.first.status, PitchBookingStatus.confirmed);
     });
 
     test('rejects booking when pitch booking is disabled in settings', () async {
@@ -151,22 +154,22 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('مركز شباب قرية أبودشيشة'), findsOneWidget);
-      expect(find.text('عن المركز والمجلس 🏛️'), findsOneWidget);
-      expect(find.text('حجز الملعب ⚽'), findsOneWidget);
-      expect(find.text('أرشيف المركز 🏆'), findsOneWidget);
-      expect(find.text('حجوزاتي 📅'), findsOneWidget);
+      expect(find.text('عن المركز'), findsOneWidget);
+      expect(find.text('الأرشيف'), findsOneWidget);
+      expect(find.text('حجز الملعب'), findsOneWidget);
+      expect(find.text('حجوزاتي'), findsOneWidget);
 
       // يبدأ بتبويب عن المركز ومجلس الإدارة
       expect(find.text('أ. طارق السعيد'), findsOneWidget);
       expect(find.text('رئيس مجلس الإدارة'), findsOneWidget);
 
       // الانتقال إلى تبويب حجز الملعب
-      await tester.tap(find.text('حجز الملعب ⚽'));
+      await tester.tap(find.text('حجز الملعب'));
       await tester.pumpAndSettle();
 
-      // الساعة 18 تظهر محجوزة باسم الفريق
+      // الساعة 18 تظهر بانتظار الموافقة باسم الفريق
       await tester.ensureVisible(find.byKey(const Key('pitch-slot-18')));
-      expect(find.text('محجوز — فريق الصقور'), findsOneWidget);
+      expect(find.text('بانتظار الموافقة — فريق الصقور'), findsOneWidget);
 
       // الساعة 19 متاحة للحجز (اختيارها ثم المتابعة للحجز)
       await tester.ensureVisible(find.byKey(const Key('pitch-slot-19')));
@@ -198,7 +201,8 @@ void main() {
       await tester.tap(find.text('تأكيد حجز الملعب ⚽'));
       await tester.pumpAndSettle();
 
-      expect(find.text('تم حجز الملعب بنجاح! ⚽'), findsOneWidget);
+      expect(find.text('تم إرسال طلب الحجز! ⏳'), findsOneWidget);
+      expect(find.text('الحالة: بانتظار موافقة إدارة مركز الشباب'), findsOneWidget);
       expect(find.text('رقم الحجز: YC-20261202-19'), findsOneWidget);
     });
   });
@@ -242,6 +246,11 @@ void main() {
 
       expect(created.length, 3);
       expect(created.first.groupBookingId, isNotEmpty);
+      expect(created.first.status, PitchBookingStatus.pending);
+
+      await service.adminApproveBooking(created.first);
+      final pendingAfter = await service.watchPendingBookings().first;
+      expect(pendingAfter.length, 2);
 
       final notifs = await db
           .collection('notifications')

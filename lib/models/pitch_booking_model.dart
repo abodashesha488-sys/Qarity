@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// حالات حجز ملعب كرة القدم بمركز الشباب.
 enum PitchBookingStatus {
+  pending('pending', 'بانتظار الموافقة'),
   confirmed('confirmed', 'مؤكد'),
   completed('completed', 'تم اللعب'),
   cancelled('cancelled', 'ملغي'),
