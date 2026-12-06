@@ -57,6 +57,19 @@ void main() {
           type: InstitutionType.health,
           supervisor: 'د. سارة محمد',
           phone: '01011223344',
+          facultyMembers: [
+            EducationalStaffMember(
+              name: 'د. أحمد حسن',
+              roleTitle: 'أخصائي باطنة',
+              subject: 'السبت والأحد 9 ص - 2 م',
+              phone: '01099887766',
+            ),
+            EducationalStaffMember(
+              name: 'د. منى علي',
+              roleTitle: 'طب الأسرة',
+              subject: 'الاثنين والثلاثاء 9 ص - 2 م',
+            ),
+          ],
         ),
       );
 
@@ -79,16 +92,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('الوحدة الصحية'), findsWidgets);
-      expect(find.text('العيادات والرعاية 🩺'), findsOneWidget);
+      expect(find.text('عن الوحدة'), findsOneWidget);
+      expect(find.text('القوافل والأرشيف'), findsOneWidget);
       expect(find.text('رعاية صحية أولية وطوارئ'), findsOneWidget);
 
       await tester.tap(find.text('الأقسام والأطباء (1)'));
       await tester.pumpAndSettle();
       expect(find.text('عيادة طب الأسرة'), findsOneWidget);
-      expect(find.text('المسؤول: د. سارة محمد'), findsOneWidget);
+      expect(find.text('د. أحمد حسن'), findsOneWidget);
+      expect(find.text('د. منى علي'), findsOneWidget);
     });
 
-    testWidgets('renders post_office with hotline banner', (tester) async {
+    testWidgets('renders post_office with hotline banner and office-only announcements',
+        (tester) async {
       final db = FakeFirebaseFirestore();
       final facility =
           kVillageFacilities.firstWhere((f) => f.id == 'post_office');
@@ -107,16 +123,20 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('الخدمات البريدية 📮'), findsOneWidget);
+      expect(find.text('الخدمات البريدية'), findsOneWidget);
       expect(find.text('الخط الساخن للبريد المصري: 16789'), findsOneWidget);
-      expect(find.text('إعلانات المكتب 📢'), findsOneWidget);
+      expect(find.text('إعلانات المكتب'), findsOneWidget);
+
+      await tester.tap(find.text('إعلانات المكتب'));
+      await tester.pumpAndSettle();
+      expect(find.text('صور تذكارية'), findsNothing);
     });
 
     testWidgets(
-        'renders agricultural_coop leadership, archive tab, and mosques/awqaf distinct tabs',
+        'renders agricultural_coop board of directors and warehouse tab with prices',
         (tester) async {
       final db = FakeFirebaseFirestore();
-      final archiveService = InstitutionArchiveService(firestore: db);
+      final contentService = VillageContentService(db);
 
       await db
           .collection('village_institutions')
@@ -128,19 +148,19 @@ void main() {
         'staffMembers': [
           {
             'name': 'م. محمد سعيد',
-            'roleTitle': 'مهندس إرشاد',
+            'roleTitle': 'عضو مجلس إدارة',
             'subject': 'مكافحة الآفات',
             'phone': '01022223333',
           },
         ],
       });
 
-      await archiveService.addArchiveItem(
-        const InstitutionArchiveItem(
-          institutionId: 'facility_agricultural_coop',
-          institutionName: 'الجمعية الزراعية',
-          facilityType: InstitutionType.agri,
-          title: 'بدء توزيع أسمدة الموسم الشتوي',
+      await contentService.saveInstitution(
+        const VillageInstitution(
+          name: 'سماد يوريا 46%',
+          type: InstitutionType.agri,
+          fees: '250 ج.م',
+          capacity: '50 شيكارة',
         ),
       );
 
@@ -153,7 +173,7 @@ void main() {
             textDirection: TextDirection.rtl,
             child: SpecializedFacilityScreen(
               facility: agriFacility,
-              archiveService: archiveService,
+              contentService: contentService,
               firestoreOverride: db,
               isAdminOverride: true,
             ),
@@ -162,15 +182,73 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('مدير الجمعية الزراعية'), findsOneWidget);
+      expect(find.text('مجلس الإدارة'), findsOneWidget);
+      expect(find.text('رئيس مجلس الإدارة'), findsOneWidget);
       expect(find.text('م. عادل عبد الله'), findsOneWidget);
-      expect(find.text('المهندسون والمشرفون الزراعيون'), findsOneWidget);
-      expect(find.text('إرشادات وتوزيعات 🌾'), findsOneWidget);
+      expect(find.text('نائب رئيس مجلس الإدارة'), findsOneWidget);
+      expect(find.text('أعضاء مجلس الإدارة'), findsOneWidget);
+      expect(find.text('المخزن (1)'), findsOneWidget);
 
-      await tester.tap(find.text('إرشادات وتوزيعات 🌾'));
+      await tester.tap(find.text('المخزن (1)'));
       await tester.pumpAndSettle();
 
-      expect(find.text('بدء توزيع أسمدة الموسم الشتوي'), findsOneWidget);
+      expect(find.text('سماد يوريا 46%'), findsOneWidget);
+      expect(find.text('السعر: 250 ج.م'), findsOneWidget);
+    });
+
+    testWidgets('renders mosques cards and opens per-mosque detail with archive',
+        (tester) async {
+      final db = FakeFirebaseFirestore();
+      final contentService = VillageContentService(db);
+      final archiveService = InstitutionArchiveService(firestore: db);
+
+      await contentService.saveInstitution(
+        const VillageInstitution(
+          id: 'mosque_1',
+          name: 'المسجد الكبير',
+          type: InstitutionType.mosque,
+          supervisor: 'الشيخ أحمد',
+          location: 'وسط القرية',
+        ),
+      );
+      await archiveService.addArchiveItem(
+        const InstitutionArchiveItem(
+          institutionId: 'mosque_1',
+          institutionName: 'المسجد الكبير',
+          facilityType: InstitutionType.mosque,
+          title: 'صورة المسجد بعد التجديد',
+        ),
+      );
+
+      final mosqueFacility =
+          kVillageFacilities.firstWhere((f) => f.id == 'mosques');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: SpecializedFacilityScreen(
+              facility: mosqueFacility,
+              contentService: contentService,
+              archiveService: archiveService,
+              firestoreOverride: db,
+              isAdminOverride: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('المسجد الكبير'), findsOneWidget);
+      await tester.tap(find.text('المسجد الكبير'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('بيانات المسجد'), findsOneWidget);
+      expect(find.text('أرشيف المسجد'), findsOneWidget);
+
+      await tester.tap(find.text('أرشيف المسجد'));
+      await tester.pumpAndSettle();
+      expect(find.text('صورة المسجد بعد التجديد'), findsOneWidget);
     });
   });
 }

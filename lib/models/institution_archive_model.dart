@@ -28,6 +28,7 @@ class InstitutionArchiveItem {
     required this.title,
     this.description = '',
     this.category = InstitutionArchiveCategory.memorial,
+    this.itemType = '',
     this.eventDate = '',
     this.imageUrl = '',
     this.createdAt,
@@ -40,6 +41,7 @@ class InstitutionArchiveItem {
   final String title;
   final String description;
   final InstitutionArchiveCategory category;
+  final String itemType;
   final String eventDate;
   final String imageUrl;
   final DateTime? createdAt;
@@ -55,6 +57,7 @@ class InstitutionArchiveItem {
       description: json['description'] as String? ?? '',
       category:
           InstitutionArchiveCategory.fromCode(json['category'] as String?),
+      itemType: json['itemType'] as String? ?? '',
       eventDate: json['eventDate'] as String? ?? '',
       imageUrl: json['imageUrl'] as String? ?? '',
       createdAt: (json['createdAt'] as Timestamp?)?.toDate(),
@@ -68,6 +71,7 @@ class InstitutionArchiveItem {
         'title': title,
         'description': description,
         'category': category.code,
+        'itemType': itemType,
         'eventDate': eventDate,
         'imageUrl': imageUrl,
         'createdAt': createdAt != null
