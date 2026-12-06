@@ -2,7 +2,7 @@
 description: "تطبيق قرية أبوديشيشة - التطبيق المجتمعي لخدمة قرى المنطقة"
 publish_to: 'none'
 
-version: 1.4.9+49
+version: 1.5.0+50
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
