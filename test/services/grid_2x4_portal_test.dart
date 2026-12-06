@@ -123,7 +123,7 @@ void main() {
       // التأكد من فتح شاشة مركز الشباب المتكاملة
       expect(find.byType(YouthCenterScreen), findsOneWidget);
       expect(find.text('مركز شباب قرية أبودشيشة'), findsOneWidget);
-      expect(find.text('حجز الملعب ⚽'), findsOneWidget);
+      expect(find.text('حجز الملعب'), findsOneWidget);
     });
   });
 }
