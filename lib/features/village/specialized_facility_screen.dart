@@ -2899,128 +2899,138 @@ class _MosqueDetailScreenState extends State<_MosqueDetailScreen>
 
   @override
   Widget build(BuildContext context) {
-    final m = widget.mosque;
     final color = widget.facility.color;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      appBar: QurityAppBar(
-        title: m.name,
-        actions: [
-          if (widget.isAdmin)
-            IconButton(
-              tooltip: 'تعديل بيانات المسجد',
-              icon: const Icon(Icons.edit_note_rounded, color: Colors.amber),
-              onPressed: widget.onEdit,
-            ),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (m.imageUrl.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: LayoutBuilder(
-                builder: (context, constraints) => FullFitImage(
-                  imageUrl: m.imageUrl,
-                  width: constraints.maxWidth,
-                  fixedHeight: 185,
-                  radius: 20,
-                  fallback: const SizedBox.shrink(),
-                  onTap: () =>
-                      _showFullScreenImage(context, m.imageUrl, title: m.name),
+    return StreamBuilder<List<VillageInstitution>>(
+      stream: widget.contentService?.watchInstitutions(),
+      builder: (context, snap) {
+        final m = (snap.data ?? const <VillageInstitution>[]).firstWhere(
+          (i) => i.id == widget.mosque.id,
+          orElse: () => widget.mosque,
+        );
+        return Scaffold(
+          appBar: QurityAppBar(
+            title: m.name,
+            actions: [
+              if (widget.isAdmin)
+                IconButton(
+                  tooltip: 'تعديل بيانات المسجد',
+                  icon: const Icon(Icons.edit_note_rounded, color: Colors.amber),
+                  onPressed: widget.onEdit,
                 ),
-              ),
-            ),
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.06)
-                  : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              indicatorSize: TabBarIndicatorSize.tab,
-              dividerColor: Colors.transparent,
-              indicator: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              labelColor: Colors.white,
-              unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-              labelStyle:
-                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
-              tabs: const [
-                Tab(text: 'بيانات المسجد'),
-                Tab(text: 'أرشيف المسجد'),
-              ],
-            ),
+            ],
           ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-                  children: [
-                    _SectionBox(
-                      title: 'تفاصيل المسجد',
-                      icon: Icons.mosque_rounded,
-                      color: color,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (m.supervisor.isNotEmpty)
-                            _DetailLine(
-                              icon: Icons.person_outline_rounded,
-                              label: 'الإمام / المسؤول',
-                              value: m.supervisor,
-                            ),
-                          if (m.location.isNotEmpty)
-                            _DetailLine(
-                              icon: Icons.location_on_outlined,
-                              label: 'الموقع',
-                              value: m.location,
-                            ),
-                          if (m.workingHours.isNotEmpty)
-                            _DetailLine(
-                              icon: Icons.schedule_rounded,
-                              label: 'المواعيد والأنشطة',
-                              value: m.workingHours,
-                            ),
-                          if (m.description.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              m.description,
-                              style: const TextStyle(fontSize: 13, height: 1.5),
-                            ),
-                          ],
-                          if (m.phone.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              onPressed: () => launchContactUrl(
-                                'tel:${m.phone}',
-                                unavailable: 'لا يوجد تطبيق اتصال متاح',
-                                failed: 'تعذر بدء المكالمة',
-                              ),
-                              icon: const Icon(Icons.call_rounded, size: 17),
-                              label: Text('اتصال: ${m.phone}'),
-                            ),
-                          ],
-                        ],
-                      ),
+          body: Column(
+            children: [
+              if (m.imageUrl.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => FullFitImage(
+                      imageUrl: m.imageUrl,
+                      width: constraints.maxWidth,
+                      fixedHeight: 185,
+                      radius: 20,
+                      fallback: const SizedBox.shrink(),
+                      onTap: () => _showFullScreenImage(context, m.imageUrl,
+                          title: m.name),
                     ),
+                  ),
+                ),
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: TabBar(
+                  controller: _tabController,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  dividerColor: Colors.transparent,
+                  indicator: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  labelColor: Colors.white,
+                  unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                  labelStyle: const TextStyle(
+                      fontWeight: FontWeight.w800, fontSize: 12.5),
+                  tabs: const [
+                    Tab(text: 'بيانات المسجد'),
+                    Tab(text: 'أرشيف المسجد'),
                   ],
                 ),
-                _buildMosqueArchiveTab(theme, color, m),
-              ],
-            ),
+              ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+                      children: [
+                        _SectionBox(
+                          title: 'تفاصيل المسجد',
+                          icon: Icons.mosque_rounded,
+                          color: color,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (m.supervisor.isNotEmpty)
+                                _DetailLine(
+                                  icon: Icons.person_outline_rounded,
+                                  label: 'الإمام / المسؤول',
+                                  value: m.supervisor,
+                                ),
+                              if (m.location.isNotEmpty)
+                                _DetailLine(
+                                  icon: Icons.location_on_outlined,
+                                  label: 'الموقع',
+                                  value: m.location,
+                                ),
+                              if (m.workingHours.isNotEmpty)
+                                _DetailLine(
+                                  icon: Icons.schedule_rounded,
+                                  label: 'المواعيد والأنشطة',
+                                  value: m.workingHours,
+                                ),
+                              if (m.description.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  m.description,
+                                  style: const TextStyle(
+                                      fontSize: 13, height: 1.5),
+                                ),
+                              ],
+                              if (m.phone.isNotEmpty) ...[
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: () => launchContactUrl(
+                                    'tel:${m.phone}',
+                                    unavailable: 'لا يوجد تطبيق اتصال متاح',
+                                    failed: 'تعذر بدء المكالمة',
+                                  ),
+                                  icon:
+                                      const Icon(Icons.call_rounded, size: 17),
+                                  label: Text('اتصال: ${m.phone}'),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    _buildMosqueArchiveTab(theme, color, m),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 

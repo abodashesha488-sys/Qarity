@@ -3727,6 +3727,15 @@ Future<void> _shareHonorCard(
     return;
   }
 
+  if (student.photoUrl.isNotEmpty) {
+    try {
+      await precacheImage(
+        CachedNetworkImageProvider(student.photoUrl),
+        context,
+      ).timeout(const Duration(seconds: 4));
+    } catch (_) {}
+  }
+
   final boundaryKey = GlobalKey();
   const cardWidth = 380.0;
   final entry = OverlayEntry(
