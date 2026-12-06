@@ -1,7 +1,7 @@
 {
-    "versionCode":  49,
-    "versionName":  "1.4.9",
-    "apkUrl":  "https://github.com/abodashesha488-sys/Qarity/releases/latest/download/Qarity.apk",
-    "forceUpdate":  false,
-    "releaseNotes":  "sync: update"
+  "versionCode": 49,
+  "versionName": "1.4.9",
+  "apkUrl": "https://github.com/abodashesha488-sys/Qarity/releases/latest/download/Qarity.apk",
+  "forceUpdate": false,
+  "releaseNotes": "chore: release 1.4.9+49"
 }
