@@ -167,43 +167,49 @@ void main() {
       await tester.tap(find.text('حجز الملعب'));
       await tester.pumpAndSettle();
 
-      // الساعة 18 تظهر بانتظار الموافقة باسم الفريق
+      // الخطوة 1: اختيار نوع الحجز (ساعة أو أكثر)
+      expect(find.text('ساعة أو أكثر'), findsOneWidget);
+      expect(find.text('موعد ثابت'), findsOneWidget);
+      await tester.tap(find.text('ساعة أو أكثر'));
+      await tester.pumpAndSettle();
+
+      // الخطوة 2: اختيار التاريخ -> التالي لجدول الساعات
+      await tester.ensureVisible(find.text('التالي: ساعات 2026-12-02'));
+      await tester.tap(find.text('التالي: ساعات 2026-12-02'));
+      await tester.pumpAndSettle();
+
+      // الخطوة 3: جدول الساعات (18 بانتظار الموافقة، 19 متاحة)
       await tester.ensureVisible(find.byKey(const Key('pitch-slot-18')));
       expect(find.text('بانتظار الموافقة — فريق الصقور'), findsOneWidget);
 
-      // الساعة 19 متاحة للحجز (اختيارها ثم المتابعة للحجز)
       await tester.ensureVisible(find.byKey(const Key('pitch-slot-19')));
       await tester.tap(find.byKey(const Key('pitch-slot-19')));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('متابعة لبيانات الحاجز والتأكيد'));
-      await tester.tap(find.text('متابعة لبيانات الحاجز والتأكيد'));
+      await tester.ensureVisible(find.text('التالي: بيانات الحاجز والتأكيد'));
+      await tester.tap(find.text('التالي: بيانات الحاجز والتأكيد'));
       await tester.pumpAndSettle();
 
-      // الخطوة 1 من نافذة الحجز
-      expect(find.text('حجز ملعب كرة القدم ⚽'), findsOneWidget);
+      // الخطوة 4: بيانات الحاجز والتأكيد
       await tester.enterText(
-        find.widgetWithText(TextField, 'اسم الفريق أو المجموعة (اختياري)'),
-        'شباب القرية',
-      );
-      await tester.tap(find.text('التالي'));
-      await tester.pumpAndSettle();
-
-      // الخطوة 2: البيانات والتأكيد
-      await tester.enterText(
-        find.widgetWithText(TextField, 'اسم الكابتن / الحاجز *'),
+        find.widgetWithText(TextField, 'اسم الحاجز / الكابتن *'),
         'علي حسن',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'اسم الحجز / الفريق (اختياري)'),
+        'شباب القرية',
       );
       await tester.enterText(
         find.widgetWithText(TextField, 'رقم الهاتف للتواصل *'),
         '01012345678',
       );
-      await tester.tap(find.text('تأكيد حجز الملعب ⚽'));
+      await tester.ensureVisible(find.text('تأكيد طلب الحجز ⚽'));
+      await tester.tap(find.text('تأكيد طلب الحجز ⚽'));
       await tester.pumpAndSettle();
 
-      expect(find.text('تم إرسال طلب الحجز! ⏳'), findsOneWidget);
-      expect(find.text('الحالة: بانتظار موافقة إدارة مركز الشباب'), findsOneWidget);
-      expect(find.text('رقم الحجز: YC-20261202-19'), findsOneWidget);
+      expect(find.text('طلب حجز بانتظار موافقة الإدارة ⏳'), findsOneWidget);
+      expect(find.text('YC-20261202-19'), findsOneWidget);
+      expect(find.text('مشاركة عبر وسائل التواصل'), findsOneWidget);
     });
   });
 
@@ -218,6 +224,23 @@ void main() {
         'role': 'sports_admin',
         'roles': ['sports_admin'],
       });
+
+      // رفض حجز أكثر من 3 ساعات في نفس اليوم لمنع التخريب
+      expect(
+        () => service.bookSlotsBatch(
+          slots: [
+            (dateKey: '2026-12-03', hour: 15),
+            (dateKey: '2026-12-03', hour: 16),
+            (dateKey: '2026-12-03', hour: 17),
+            (dateKey: '2026-12-03', hour: 18),
+          ],
+          userId: 'u1',
+          userName: 'أحمد',
+          userPhone: '01011112222',
+          nowOverride: fixedNow,
+        ),
+        throwsA(isA<PitchSlotAlreadyBookedException>()),
+      );
 
       // رفض ساعة فاتت في نفس اليوم
       expect(

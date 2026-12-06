@@ -64,10 +64,21 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
   late DateTime _focusedMonth = DateTime(_todayDate().year, _todayDate().month);
   final Set<int> _selectedHours = <int>{};
 
-  // وضع الحجز: 0 = يوم وساعات متتالية، 1 = أيام وساعات محددة (متعدد)
+  // خطوات الحجز المتتالية: 0 نوع الحجز، 1 التاريخ/الأيام، 2 الساعات، 3 التأكيد
+  int _wizardStep = 0;
+  // وضع الحجز: 0 = ساعة أو أكثر، 1 = موعد ثابت
   int _bookingMode = 0;
+  final Set<int> _selectedWeekdays = <int>{};
+  int _recurringWeeks = 4; // 1..4 أسابيع كحد أقصى
   final Set<String> _multiDateKeys = <String>{};
   final Set<int> _multiHours = <int>{};
+
+  final TextEditingController _bookerNameCtrl = TextEditingController();
+  final TextEditingController _bookerPhoneCtrl = TextEditingController();
+  final TextEditingController _teamNameCtrl = TextEditingController();
+  final TextEditingController _bookingNotesCtrl = TextEditingController();
+  bool _submittingBooking = false;
+  bool _bookerPrefilled = false;
 
   // تصفية الأرشيف + نموذج التواصل مع المجلس
   String _archiveFilter = 'all';
@@ -116,6 +127,10 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
   void dispose() {
     _tabController.dispose();
     _inquiryMsgCtrl.dispose();
+    _bookerNameCtrl.dispose();
+    _bookerPhoneCtrl.dispose();
+    _teamNameCtrl.dispose();
+    _bookingNotesCtrl.dispose();
     super.dispose();
   }
 
@@ -879,86 +894,46 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                 ),
               ),
 
-            // تبديل وضع الحجز
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.06)
-                    : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _ModeTabButton(
-                      label: 'يوم وساعات متتالية',
-                      icon: Icons.today_rounded,
-                      selected: _bookingMode == 0,
-                      onTap: () => setState(() => _bookingMode = 0),
-                    ),
-                  ),
-                  Expanded(
-                    child: _ModeTabButton(
-                      label: 'أيام وساعات محددة 🗓️',
-                      icon: Icons.date_range_rounded,
-                      selected: _bookingMode == 1,
-                      onTap: () => setState(() => _bookingMode = 1),
-                    ),
-                  ),
-                ],
-              ),
+            ServiceStepHeader(
+              steps: const [
+                'نوع الحجز',
+                'التاريخ',
+                'الساعات',
+                'التأكيد',
+              ],
+              activeStep: _wizardStep,
+              accentColor: _kYouthPrimary,
             ),
             const SizedBox(height: 12),
 
-            // التقويم الشهري
-            _MonthCalendarCard(
-              focusedMonth: _focusedMonth,
-              today: _todayDate(),
-              selectedDate: _selectedDate,
-              multiMode: _bookingMode == 1,
-              multiDateKeys: _multiDateKeys,
-              countsByDate: countsByDate,
-              totalHoursPerDay: totalHoursPerDay,
-              maxAdvanceDays: _isSportsAdmin ? 365 : settings.maxAdvanceDays,
-              onPrevMonth: () => setState(() {
-                _focusedMonth =
-                    DateTime(_focusedMonth.year, _focusedMonth.month - 1);
-              }),
-              onNextMonth: () => setState(() {
-                _focusedMonth =
-                    DateTime(_focusedMonth.year, _focusedMonth.month + 1);
-              }),
-              onSelectDay: (day) {
-                final key = PitchBooking.formatDateKey(day);
-                setState(() {
-                  if (_bookingMode == 0) {
-                    _selectedDate = day;
-                    _selectedHours.clear();
-                  } else {
-                    if (_multiDateKeys.contains(key)) {
-                      _multiDateKeys.remove(key);
-                    } else {
-                      _multiDateKeys.add(key);
-                    }
-                  }
-                });
-              },
-            ),
-            const SizedBox(height: 12),
-
-            if (_bookingMode == 0)
-              _buildSingleDayHoursSection(
+            if (_wizardStep == 0)
+              _buildStep0BookingType(theme)
+            else if (_wizardStep == 1)
+              _buildStep1DateOrRecurring(
                 theme: theme,
-                isDark: isDark,
                 settings: settings,
-                selectedDateKey: selectedDateKey,
-                uid: uid,
+                countsByDate: countsByDate,
+                totalHoursPerDay: totalHoursPerDay,
               )
+            else if (_wizardStep == 2)
+              (_bookingMode == 0
+                  ? _buildSingleDayHoursSection(
+                      theme: theme,
+                      isDark: isDark,
+                      settings: settings,
+                      selectedDateKey: selectedDateKey,
+                      uid: uid,
+                    )
+                  : _buildMultiDayBookingSection(
+                      theme: theme,
+                      isDark: isDark,
+                      settings: settings,
+                      monthBookings: monthBookings,
+                      uid: uid,
+                    ))
             else
-              _buildMultiDayBookingSection(
+              _buildStep3ConfirmDetails(
                 theme: theme,
-                isDark: isDark,
                 settings: settings,
                 monthBookings: monthBookings,
                 uid: uid,
@@ -966,6 +941,225 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
           ],
         );
       },
+    );
+  }
+
+  Widget _buildStep0BookingType(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'اختر نوع الحجز المطلوب:',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
+        ),
+        const SizedBox(height: 10),
+        _BookingTypeCard(
+          title: 'ساعة أو أكثر',
+          subtitle: 'اختر يوماً من التقويم ثم حدد ساعة أو عدة ساعات متتالية',
+          icon: Icons.today_rounded,
+          selected: _bookingMode == 0,
+          onTap: () => setState(() {
+            _bookingMode = 0;
+            _wizardStep = 1;
+          }),
+        ),
+        const SizedBox(height: 10),
+        _BookingTypeCard(
+          title: 'موعد ثابت',
+          subtitle:
+              'احجز ساعات محددة في يوم أو أكثر أسبوعياً (حتى 4 أسابيع كحد أقصى)',
+          icon: Icons.repeat_rounded,
+          selected: _bookingMode == 1,
+          onTap: () => setState(() {
+            _bookingMode = 1;
+            _wizardStep = 1;
+          }),
+        ),
+      ],
+    );
+  }
+
+  void _rebuildRecurringDates() {
+    if (_selectedWeekdays.isEmpty) {
+      _multiDateKeys.clear();
+      return;
+    }
+    final today = _todayDate();
+    final end = today.add(Duration(days: _recurringWeeks * 7));
+    final picked = <String>{};
+    var cursor = today;
+    while (cursor.isBefore(end)) {
+      if (_selectedWeekdays.contains(cursor.weekday)) {
+        picked.add(PitchBooking.formatDateKey(cursor));
+      }
+      cursor = cursor.add(const Duration(days: 1));
+    }
+    _multiDateKeys
+      ..clear()
+      ..addAll(picked);
+  }
+
+  Widget _buildStep1DateOrRecurring({
+    required ThemeData theme,
+    required PitchSettings settings,
+    required Map<String, int> countsByDate,
+    required int totalHoursPerDay,
+  }) {
+    if (_bookingMode == 0) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _MonthCalendarCard(
+            focusedMonth: _focusedMonth,
+            today: _todayDate(),
+            selectedDate: _selectedDate,
+            multiMode: false,
+            multiDateKeys: const {},
+            countsByDate: countsByDate,
+            totalHoursPerDay: totalHoursPerDay,
+            maxAdvanceDays: _isSportsAdmin ? 365 : settings.maxAdvanceDays,
+            onPrevMonth: () => setState(() {
+              _focusedMonth =
+                  DateTime(_focusedMonth.year, _focusedMonth.month - 1);
+            }),
+            onNextMonth: () => setState(() {
+              _focusedMonth =
+                  DateTime(_focusedMonth.year, _focusedMonth.month + 1);
+            }),
+            onSelectDay: (day) {
+              setState(() {
+                _selectedDate = day;
+                _selectedHours.clear();
+              });
+            },
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => setState(() => _wizardStep = 0),
+                  child: const Text('السابق'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: FilledButton.icon(
+                  style:
+                      FilledButton.styleFrom(backgroundColor: _kYouthPrimary),
+                  onPressed: () => setState(() => _wizardStep = 2),
+                  icon: const Icon(Icons.schedule_rounded, size: 18),
+                  label: Text(
+                      'التالي: ساعات ${PitchBooking.formatDateKey(_selectedDate)}'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    // وضع الموعد الثابت: اختيار أكثر من يوم في الأسبوع + حتى 4 أسابيع
+    final sortedDates = _multiDateKeys.toList()..sort();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _InfoSectionCard(
+          title: 'اختر أيام الأسبوع الثابتة (يمكن اختيار أكثر من يوم)',
+          icon: Icons.calendar_view_week_rounded,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final wd in const <(int, String)>[
+                (DateTime.saturday, 'السبت'),
+                (DateTime.sunday, 'الأحد'),
+                (DateTime.monday, 'الإثنين'),
+                (DateTime.tuesday, 'الثلاثاء'),
+                (DateTime.wednesday, 'الأربعاء'),
+                (DateTime.thursday, 'الخميس'),
+                (DateTime.friday, 'الجمعة'),
+              ])
+                FilterChip(
+                  label: Text(wd.$2, style: const TextStyle(fontSize: 12)),
+                  selected: _selectedWeekdays.contains(wd.$1),
+                  selectedColor: _kYouthPrimary.withValues(alpha: 0.18),
+                  onSelected: (v) {
+                    setState(() {
+                      if (v) {
+                        _selectedWeekdays.add(wd.$1);
+                      } else {
+                        _selectedWeekdays.remove(wd.$1);
+                      }
+                      _rebuildRecurringDates();
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        _InfoSectionCard(
+          title: 'مدة التكرار (4 أسابيع كحد أقصى)',
+          icon: Icons.repeat_rounded,
+          child: Wrap(
+            spacing: 6,
+            children: [1, 2, 3, 4].map((w) {
+              return ChoiceChip(
+                label: Text('$w ${w == 1 ? "أسبوع" : "أسابيع"}',
+                    style: const TextStyle(fontSize: 12)),
+                selected: _recurringWeeks == w,
+                selectedColor: _kYouthPrimary.withValues(alpha: 0.18),
+                onSelected: (_) {
+                  setState(() {
+                    _recurringWeeks = w;
+                    _rebuildRecurringDates();
+                  });
+                },
+              );
+            }).toList(),
+          ),
+        ),
+        if (sortedDates.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: _kYouthPrimary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              'التواريخ الناتجة (${sortedDates.length} أيام): ${sortedDates.join(" • ")}',
+              style:
+                  const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => setState(() => _wizardStep = 0),
+                child: const Text('السابق'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: _kYouthPrimary),
+                onPressed: _multiDateKeys.isEmpty
+                    ? null
+                    : () => setState(() => _wizardStep = 2),
+                icon: const Icon(Icons.schedule_rounded, size: 18),
+                label: const Text('التالي: اختيار الساعات'),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -1052,18 +1246,9 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
                           backgroundColor: _kYouthPrimary),
-                      onPressed: () {
-                        final slots = sortedSelected
-                            .map((h) => (dateKey: selectedDateKey, hour: h))
-                            .toList();
-                        _openBatchBookingWizard(
-                          slots: slots,
-                          settings: settings,
-                          uid: uid,
-                        );
-                      },
+                      onPressed: () => setState(() => _wizardStep = 3),
                       icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                      label: const Text('متابعة لبيانات الحاجز والتأكيد'),
+                      label: const Text('التالي: بيانات الحاجز والتأكيد'),
                     ),
                   ],
                 ),
@@ -1109,11 +1294,12 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                   onQuickBook: () {
                     if (booking != null || isPast) return;
                     if (!settings.isBookingEnabled && !_isSportsAdmin) return;
-                    _openBatchBookingWizard(
-                      slots: [(dateKey: selectedDateKey, hour: h)],
-                      settings: settings,
-                      uid: uid,
-                    );
+                    setState(() {
+                      _selectedHours
+                        ..clear()
+                        ..add(h);
+                      _wizardStep = 3;
+                    });
                   },
                   onAdminTap: () => _openSlotAdminActions(
                     dateKey: selectedDateKey,
@@ -1123,6 +1309,11 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                   ),
                 );
               },
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => setState(() => _wizardStep = 1),
+              child: const Text('السابق: تغيير التاريخ'),
             ),
           ],
         );
@@ -1143,7 +1334,6 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
     final sortedDays = _multiDateKeys.toList()..sort();
     final sortedHours = _multiHours.toList()..sort();
 
-    // حساب الساعات المتاحة والمتعارضة
     final bookedMap = <String, PitchBooking>{
       for (final b in monthBookings) '${b.dateKey}_${b.hour}': b,
     };
@@ -1168,46 +1358,6 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _InfoSectionCard(
-          title: 'اختيار سريع لتكرار أسبوعي',
-          icon: Icons.repeat_rounded,
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final wd in const <(int, String)>[
-                (DateTime.saturday, 'كل سبت'),
-                (DateTime.sunday, 'كل أحد'),
-                (DateTime.monday, 'كل إثنين'),
-                (DateTime.tuesday, 'كل ثلاثاء'),
-                (DateTime.wednesday, 'كل أربعاء'),
-                (DateTime.thursday, 'كل خميس'),
-                (DateTime.friday, 'كل جمعة'),
-              ])
-                ActionChip(
-                  label: Text('${wd.$2} (4 أسابيع)',
-                      style: const TextStyle(fontSize: 11.5)),
-                  onPressed: () {
-                    final today = _todayDate();
-                    final picked = <String>{};
-                    var cursor = today;
-                    while (picked.length < 4) {
-                      if (cursor.weekday == wd.$1) {
-                        picked.add(PitchBooking.formatDateKey(cursor));
-                      }
-                      cursor = cursor.add(const Duration(days: 1));
-                    }
-                    setState(() {
-                      _multiDateKeys
-                        ..clear()
-                        ..addAll(picked);
-                    });
-                  },
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
         _InfoSectionCard(
           title: 'اختر الساعة / الساعات المطلوبة (${_multiHours.length})',
           icon: Icons.schedule_rounded,
@@ -1253,7 +1403,8 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                   const SizedBox(height: 6),
                   Text(
                     'مواعيد مستبعدة: ${conflictedSlots.take(4).map((c) => "${c.dateKey} (${_shortHour(c.hour)}: ${c.reason})").join("، ")}',
-                    style: TextStyle(fontSize: 11.5, color: Colors.orange.shade800),
+                    style:
+                        TextStyle(fontSize: 11.5, color: Colors.orange.shade800),
                   ),
                 ],
                 const SizedBox(height: 10),
@@ -1261,17 +1412,10 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                   FilledButton.icon(
                     style:
                         FilledButton.styleFrom(backgroundColor: _kYouthPrimary),
-                    onPressed: () {
-                      _openBatchBookingWizard(
-                        slots: availableSlots,
-                        settings: settings,
-                        uid: uid,
-                      );
-                    },
-                    icon: const Icon(Icons.check_circle_outline_rounded,
-                        size: 18),
+                    onPressed: () => setState(() => _wizardStep = 3),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                     label: Text(
-                      'تأكيد حجز ${availableSlots.length} ساعة (${total.toInt()} ج.م)',
+                      'التالي: تأكيد ${availableSlots.length} ساعة (${total.toInt()} ج.م)',
                     ),
                   )
                 else
@@ -1281,23 +1425,199 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                   ),
               ],
             ),
-          )
-        else
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.grey.withValues(alpha: 0.25)),
-            ),
-            child: const Text(
-              'اختر يوماً أو أكثر من التقويم أعلاه (أو استخدم التكرار الأسبوعي) ثم حدد الساعات المطلوبة.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5),
-            ),
           ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: () => setState(() => _wizardStep = 1),
+          child: const Text('السابق: تعديل الأيام والمدة'),
+        ),
       ],
     );
+  }
+
+  Widget _buildStep3ConfirmDetails({
+    required ThemeData theme,
+    required PitchSettings settings,
+    required List<PitchBooking> monthBookings,
+    required String uid,
+  }) {
+    if (!_bookerPrefilled && uid.isNotEmpty) {
+      _bookerPrefilled = true;
+      _userService?.getUser(uid).then((profile) {
+        if (profile != null && mounted) {
+          if (_bookerNameCtrl.text.isEmpty) {
+            _bookerNameCtrl.text = profile.name;
+          }
+          if (_bookerPhoneCtrl.text.isEmpty && (profile.phone ?? '').isNotEmpty) {
+            _bookerPhoneCtrl.text = profile.phone!;
+          }
+        }
+      }).catchError((_) {});
+    }
+
+    final selectedDateKey = PitchBooking.formatDateKey(_selectedDate);
+    final slots = <({String dateKey, int hour})>[];
+    if (_bookingMode == 0) {
+      final sorted = _selectedHours.toList()..sort();
+      for (final h in sorted) {
+        slots.add((dateKey: selectedDateKey, hour: h));
+      }
+    } else {
+      final bookedKeys = {
+        for (final b in monthBookings) '${b.dateKey}_${b.hour}',
+      };
+      final sortedDays = _multiDateKeys.toList()..sort();
+      final sortedHours = _multiHours.toList()..sort();
+      for (final d in sortedDays) {
+        for (final h in sortedHours) {
+          if (!PitchBookingService.isSlotInPast(d, h, _now) &&
+              !bookedKeys.contains('${d}_$h')) {
+            slots.add((dateKey: d, hour: h));
+          }
+        }
+      }
+    }
+
+    final total = slots.fold<double>(
+        0.0, (sum, s) => sum + settings.priceForHour(s.hour));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _InfoSectionCard(
+          title: 'ملخص طلب الحجز',
+          icon: Icons.receipt_long_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _bookingMode == 0
+                    ? 'النوع: ساعة أو أكثر • التاريخ: $selectedDateKey'
+                    : 'النوع: موعد ثابت (${_multiDateKeys.length} أيام)',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'عدد الساعات: ${slots.length} • الإجمالي: ${total.toInt()} ج.م',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w900, color: _kYouthPrimary),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _bookerNameCtrl,
+          decoration: const InputDecoration(
+            labelText: 'اسم الحاجز / الكابتن *',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _teamNameCtrl,
+          decoration: const InputDecoration(
+            labelText: 'اسم الحجز / الفريق (اختياري)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _bookerPhoneCtrl,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'رقم الهاتف للتواصل *',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _bookingNotesCtrl,
+          maxLines: 2,
+          decoration: const InputDecoration(
+            labelText: 'ملاحظات إضافية (اختياري)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _submittingBooking
+                    ? null
+                    : () => setState(() => _wizardStep = 2),
+                child: const Text('السابق'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: _kYouthPrimary),
+                onPressed: (_submittingBooking || slots.isEmpty)
+                    ? null
+                    : () => _submitWizardBooking(slots: slots, uid: uid),
+                icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                label: Text(_submittingBooking
+                    ? 'جاري إرسال الطلب...'
+                    : 'تأكيد طلب الحجز ⚽'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _submitWizardBooking({
+    required List<({String dateKey, int hour})> slots,
+    required String uid,
+  }) async {
+    if (uid.isEmpty) {
+      AppHelpers.showToast('يرجى تسجيل الدخول أولاً لإتمام الحجز');
+      return;
+    }
+    if (_bookerNameCtrl.text.trim().isEmpty) {
+      AppHelpers.showToast('يرجى كتابة اسم الحاجز');
+      return;
+    }
+    if (!PhoneValidator.isValidEgyptianPhone(_bookerPhoneCtrl.text)) {
+      AppHelpers.showToast('يرجى إدخال رقم هاتف مصري صحيح');
+      return;
+    }
+
+    setState(() => _submittingBooking = true);
+    try {
+      final created = await _bookingService.bookSlotsBatch(
+        slots: slots,
+        userId: uid,
+        userName: _bookerNameCtrl.text.trim(),
+        userPhone: _bookerPhoneCtrl.text.trim(),
+        teamName: _teamNameCtrl.text.trim(),
+        notes: _bookingNotesCtrl.text.trim(),
+        isSportsAdmin: _isSportsAdmin,
+        nowOverride: _now,
+      );
+      if (!mounted) return;
+      setState(() {
+        _wizardStep = 0;
+        _selectedHours.clear();
+        _multiDateKeys.clear();
+        _multiHours.clear();
+        _selectedWeekdays.clear();
+        _teamNameCtrl.clear();
+        _bookingNotesCtrl.clear();
+      });
+      _tabController.animateTo(3);
+      await _showBookingTicketSheet(created);
+    } on PitchSlotAlreadyBookedException catch (e) {
+      AppHelpers.showToast(e.message);
+    } on PitchBookingDisabledException catch (e) {
+      AppHelpers.showToast(e.message);
+    } finally {
+      if (mounted) setState(() => _submittingBooking = false);
+    }
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -1459,6 +1779,9 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
             final b = bookings[i];
             final isConfirmed = b.status == PitchBookingStatus.confirmed;
             final isPending = b.status == PitchBookingStatus.pending;
+            final isEnded = !b.isActiveSlot ||
+                b.status == PitchBookingStatus.completed ||
+                PitchBookingService.isSlotInPast(b.dateKey, b.hour, _now);
             final canCancel = PitchBookingService.canUserCancelSlot(
               b,
               _now,
@@ -1466,13 +1789,15 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
             );
             return _BookingHistoryCard(
               booking: b,
+              isEnded: isEnded,
               canCancel: canCancel,
+              onTap: () => _showBookingTicketSheet([b]),
               onShareInvite: isConfirmed
                   ? () {
                       ShareService.shareContent(
                         title: 'دعوة مباراة كرة قدم — مركز شباب أبودشيشة ⚽',
                         body:
-                            'التاريخ: ${b.dateKey}\nالساعة: ${PitchBooking.formatHourRange(b.hour)}\nالفريق: ${b.teamName.isNotEmpty ? b.teamName : b.userName}\nرقم الحجز: ${b.bookingNumber}',
+                            'رقم الحجز: ${b.bookingNumber}\nاسم الحاجز: ${b.userName}${b.teamName.isNotEmpty ? "\nاسم الحجز: ${b.teamName}" : ""}\nالتاريخ: ${b.dateKey}\nالوقت: ${PitchBooking.formatHourRange(b.hour)}',
                       );
                     }
                   : null,
@@ -1499,159 +1824,108 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
   // نافذة الحجز (خطوتين: التفاصيل -> بيانات الحاجز والتأكيد)
   // ═══════════════════════════════════════════════════════════════
 
-  Future<void> _openBatchBookingWizard({
-    required List<({String dateKey, int hour})> slots,
-    required PitchSettings settings,
-    required String uid,
-  }) async {
-    if (uid.isEmpty) {
-      AppHelpers.showToast('يرجى تسجيل الدخول أولاً لإتمام الحجز');
-      return;
-    }
+  Future<void> _showBookingTicketSheet(List<PitchBooking> bookings) async {
+    final first = bookings.first;
+    final isPending = first.status == PitchBookingStatus.pending;
+    final statusColor = isPending ? Colors.amber.shade800 : _kYouthPrimary;
+    final datesText = bookings.map((b) => b.dateKey).toSet().join(' • ');
+    final timesText = bookings
+        .map((b) => PitchBooking.formatHourRange(b.hour))
+        .toSet()
+        .join(' ، ');
 
-    UserModel? profile;
-    try {
-      profile = await _userService?.getUser(uid);
-    } catch (_) {}
-
-    if (!mounted) return;
-    final created = await showModalBottomSheet<List<PitchBooking>>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _PitchBatchBookingSheet(
-        slots: slots,
-        settings: settings,
-        userId: uid,
-        initialName: profile?.name ?? '',
-        initialPhone: profile?.phone ?? '',
-        bookingService: _bookingService,
-        isSportsAdmin: _isSportsAdmin,
-        nowOverride: _now,
-      ),
-    );
-
-    if (created != null && created.isNotEmpty && mounted) {
-      setState(() {
-        _selectedHours.clear();
-        _multiDateKeys.clear();
-        _multiHours.clear();
-      });
-      await _showBookingSuccessDialog(created);
-    }
-  }
-
-  Future<void> _showBookingSuccessDialog(List<PitchBooking> bookings) async {
-    final first = bookings.first;
-    final total = bookings.fold<double>(0.0, (s, b) => s + b.price);
-    final isPending = first.status == PitchBookingStatus.pending;
-    final summaryText = bookings.length == 1
-        ? 'رقم الحجز: ${first.bookingNumber}'
-        : 'تم تسجيل ${bookings.length} ساعات (كود: ${first.bookingCode})';
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Icon(
-              isPending ? Icons.hourglass_top_rounded : Icons.verified_rounded,
-              color: isPending ? Colors.amber.shade800 : _kYouthPrimary,
-              size: 28,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                isPending
-                    ? 'تم إرسال طلب الحجز! ⏳'
-                    : 'تم حجز الملعب بنجاح! ⚽',
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: (isPending ? Colors.amber : _kYouthPrimary)
-                    .withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                isPending
-                    ? 'الحالة: بانتظار موافقة إدارة مركز الشباب'
-                    : 'الحالة: حجز مؤكد',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: isPending ? Colors.amber.shade900 : _kYouthPrimary,
+            Row(
+              children: [
+                Icon(
+                  isPending
+                      ? Icons.hourglass_top_rounded
+                      : Icons.verified_rounded,
+                  color: statusColor,
+                  size: 30,
                 ),
-              ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isPending
+                        ? 'طلب حجز بانتظار موافقة الإدارة ⏳'
+                        : 'بطاقة حجز ملعب مركز الشباب ⚽',
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ],
             ),
-            Text(summaryText,
-                style: const TextStyle(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
-            Text('التاريخ: ${first.dateKey}'),
-            Text(bookings.length == 1
-                ? 'الساعة: ${PitchBooking.formatHourRange(first.hour)}'
-                : 'عدد الساعات: ${bookings.length} ساعة'),
-            Text('الإجمالي: ${total.toInt()} ج.م'),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: _kYouthPrimary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+                color: statusColor.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: statusColor.withValues(alpha: 0.35)),
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('كود تأكيد الحجز للمشرف',
-                      style: TextStyle(fontSize: 11.5)),
-                  const SizedBox(height: 4),
-                  Text(
-                    first.bookingCode,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 4,
-                      color: _kYouthPrimary,
-                    ),
-                  ),
+                  _TicketDetailRow(
+                      label: 'رقم الحجز', value: first.bookingNumber),
+                  _TicketDetailRow(
+                      label: 'اسم الحاجز', value: first.userName),
+                  if (first.teamName.isNotEmpty)
+                    _TicketDetailRow(
+                        label: 'اسم الحجز', value: first.teamName),
+                  _TicketDetailRow(label: 'تاريخ الحجز', value: datesText),
+                  _TicketDetailRow(label: 'وقت الحجز', value: timesText),
+                  _TicketDetailRow(
+                      label: 'الحالة', value: first.status.labelArabic),
                 ],
               ),
             ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style:
+                        FilledButton.styleFrom(backgroundColor: _kYouthPrimary),
+                    onPressed: () {
+                      ShareService.shareContent(
+                        title: 'بطاقة حجز ملعب مركز شباب أبودشيشة ⚽',
+                        body: [
+                          'رقم الحجز: ${first.bookingNumber}',
+                          'اسم الحاجز: ${first.userName}',
+                          if (first.teamName.isNotEmpty)
+                            'اسم الحجز: ${first.teamName}',
+                          'تاريخ الحجز: $datesText',
+                          'وقت الحجز: $timesText',
+                        ].join('\n'),
+                      );
+                    },
+                    icon: const Icon(Icons.share_rounded, size: 18),
+                    label: const Text('مشاركة عبر وسائل التواصل'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إغلاق'),
+                ),
+              ],
+            ),
           ],
         ),
-        actions: [
-          TextButton.icon(
-            onPressed: () {
-              ShareService.shareContent(
-                title: 'حجز ملعب مركز شباب أبودشيشة ⚽',
-                body: bookings.length == 1
-                    ? 'تم حجز الملعب ليوم ${first.dateKey} الساعة ${PitchBooking.formatHourRange(first.hour)}\nرقم الحجز: ${first.bookingNumber}'
-                    : 'تم حجز ${bookings.length} ساعات بالملعب بدءاً من ${first.dateKey}\nالإجمالي: ${total.toInt()} ج.م',
-              );
-            },
-            icon: const Icon(Icons.share_rounded, size: 17),
-            label: const Text('دعوة الفريق'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: _kYouthPrimary),
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('تم'),
-          ),
-        ],
       ),
     );
   }
@@ -1696,7 +1970,7 @@ class _YouthCenterScreenState extends State<YouthCenterScreen>
                 ListTile(
                   title: Text('الحاجز: ${existing.userName}'),
                   subtitle: Text(
-                      'هاتف: ${existing.userPhone} • كود: ${existing.bookingCode}'),
+                      'رقم الحجز: ${existing.bookingNumber} • هاتف: ${existing.userPhone}'),
                 ),
                 if (existing.status == PitchBookingStatus.pending) ...[
                   FilledButton.icon(
@@ -1981,60 +2255,6 @@ class _WeekdayHeader extends StatelessWidget {
   }
 }
 
-class _ModeTabButton extends StatelessWidget {
-  const _ModeTabButton({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-        decoration: BoxDecoration(
-          color: selected ? _kYouthPrimary : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            Icon(icon,
-                size: 15,
-                color: selected
-                    ? Colors.white
-                    : Theme.of(context).colorScheme.onSurfaceVariant),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  color: selected
-                      ? Colors.white
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _HeroChip extends StatelessWidget {
   const _HeroChip({required this.icon, required this.label});
   final IconData icon;
@@ -2222,13 +2442,17 @@ class _PitchSlotCard extends StatelessWidget {
 class _BookingHistoryCard extends StatelessWidget {
   const _BookingHistoryCard({
     required this.booking,
+    required this.isEnded,
     required this.canCancel,
+    required this.onTap,
     this.onShareInvite,
     this.onCancel,
   });
 
   final PitchBooking booking;
+  final bool isEnded;
   final bool canCancel;
+  final VoidCallback onTap;
   final VoidCallback? onShareInvite;
   final VoidCallback? onCancel;
 
@@ -2245,77 +2469,81 @@ class _BookingHistoryCard extends StatelessWidget {
                 ? Colors.blue
                 : Colors.grey));
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${booking.dateKey} • ${PitchBooking.formatHourRange(booking.hour)}',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 13.5),
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${booking.dateKey} • ${PitchBooking.formatHourRange(booking.hour)}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w900, fontSize: 13.5),
+                  ),
                 ),
-              ),
-              _MiniBadge(label: booking.status.labelArabic, color: color),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'رقم الحجز: ${booking.bookingNumber}  •  كود التأكيد: ${booking.bookingCode}',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-          if (booking.groupBookingId.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text(
-                'ضمن حجز متعدد (${booking.groupBookingId})',
-                style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade600),
-              ),
+                _MiniBadge(
+                  label: isEnded ? 'حجز منتهي ⏹️' : 'حجز مفتوح 🟢',
+                  color: isEnded ? Colors.blueGrey : _kYouthPrimary,
+                ),
+                const SizedBox(width: 6),
+                _MiniBadge(label: booking.status.labelArabic, color: color),
+              ],
             ),
-          if (booking.teamName.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text('الفريق: ${booking.teamName}',
-                style: const TextStyle(fontSize: 12)),
-          ],
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'القيمة: ${booking.price.toInt()} ج.م',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800, color: color, fontSize: 12),
-                ),
-              ),
-              if (onShareInvite != null)
-                TextButton.icon(
-                  onPressed: onShareInvite,
-                  icon: const Icon(Icons.share_rounded, size: 16),
-                  label: const Text('دعوة الفريق'),
-                ),
-              if (onCancel != null)
-                TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: Colors.red),
-                  onPressed: onCancel,
-                  icon: const Icon(Icons.cancel_outlined, size: 16),
-                  label: const Text('إلغاء الحجز'),
-                )
-              else if ((isConfirmed || isPending) && !canCancel)
-                const Text(
-                  'متبقٍ أقل من ساعتين',
-                  style: TextStyle(fontSize: 10.5, color: Colors.grey),
-                ),
+            const SizedBox(height: 6),
+            Text(
+              'رقم الحجز: ${booking.bookingNumber}  •  الحاجز: ${booking.userName}',
+              style:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            if (booking.teamName.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text('اسم الحجز: ${booking.teamName}',
+                  style: const TextStyle(fontSize: 12)),
             ],
-          ),
-        ],
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'القيمة: ${booking.price.toInt()} ج.م • اضغط لعرض البطاقة',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: color,
+                        fontSize: 11.5),
+                  ),
+                ),
+                if (onShareInvite != null)
+                  TextButton.icon(
+                    onPressed: onShareInvite,
+                    icon: const Icon(Icons.share_rounded, size: 16),
+                    label: const Text('مشاركة'),
+                  ),
+                if (onCancel != null)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: Colors.red),
+                    onPressed: onCancel,
+                    icon: const Icon(Icons.cancel_outlined, size: 16),
+                    label: const Text('إلغاء'),
+                  )
+                else if ((isConfirmed || isPending) && !canCancel && !isEnded)
+                  const Text(
+                    'متبقٍ أقل من ساعتين',
+                    style: TextStyle(fontSize: 10.5, color: Colors.grey),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2451,223 +2679,6 @@ class _YouthArchiveCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════
-// نافذة تأكيد الحجز (ساعة واحدة أو ساعات متتالية / أيام متعددة)
-// ═══════════════════════════════════════════════════════════════
-
-class _PitchBatchBookingSheet extends StatefulWidget {
-  const _PitchBatchBookingSheet({
-    required this.slots,
-    required this.settings,
-    required this.userId,
-    required this.initialName,
-    required this.initialPhone,
-    required this.bookingService,
-    required this.isSportsAdmin,
-    this.nowOverride,
-  });
-
-  final List<({String dateKey, int hour})> slots;
-  final PitchSettings settings;
-  final String userId;
-  final String initialName;
-  final String initialPhone;
-  final PitchBookingService bookingService;
-  final bool isSportsAdmin;
-  final DateTime? nowOverride;
-
-  @override
-  State<_PitchBatchBookingSheet> createState() =>
-      _PitchBatchBookingSheetState();
-}
-
-class _PitchBatchBookingSheetState extends State<_PitchBatchBookingSheet> {
-  int _step = 0;
-  late final TextEditingController _nameCtrl =
-      TextEditingController(text: widget.initialName);
-  late final TextEditingController _phoneCtrl =
-      TextEditingController(text: widget.initialPhone);
-  final TextEditingController _teamCtrl = TextEditingController();
-  final TextEditingController _notesCtrl = TextEditingController();
-  bool _submitting = false;
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _phoneCtrl.dispose();
-    _teamCtrl.dispose();
-    _notesCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _confirm() async {
-    if (_nameCtrl.text.trim().isEmpty) {
-      AppHelpers.showToast('يرجى كتابة اسم الكابتن أو الحاجز');
-      return;
-    }
-    if (!PhoneValidator.isValidEgyptianPhone(_phoneCtrl.text)) {
-      AppHelpers.showToast('يرجى إدخال رقم هاتف مصري صحيح');
-      return;
-    }
-
-    setState(() => _submitting = true);
-    try {
-      final created = await widget.bookingService.bookSlotsBatch(
-        slots: widget.slots,
-        userId: widget.userId,
-        userName: _nameCtrl.text.trim(),
-        userPhone: _phoneCtrl.text.trim(),
-        teamName: _teamCtrl.text.trim(),
-        notes: _notesCtrl.text.trim(),
-        isSportsAdmin: widget.isSportsAdmin,
-        nowOverride: widget.nowOverride,
-      );
-      if (mounted) Navigator.pop(context, created);
-    } on PitchSlotAlreadyBookedException catch (e) {
-      AppHelpers.showToast(e.message);
-    } on PitchBookingDisabledException catch (e) {
-      AppHelpers.showToast(e.message);
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final total = widget.slots.fold<double>(
-        0.0, (sum, s) => sum + widget.settings.priceForHour(s.hour));
-    final first = widget.slots.first;
-
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'حجز ملعب كرة القدم ⚽',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 10),
-            ServiceStepHeader(
-              steps: const [
-                'تفاصيل الموعد والفريق',
-                'بيانات الكابتن والتأكيد',
-              ],
-              activeStep: _step,
-              accentColor: _kYouthPrimary,
-            ),
-            const SizedBox(height: 12),
-            if (_step == 0) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: _kYouthPrimary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.slots.length == 1
-                          ? 'التاريخ: ${first.dateKey}'
-                          : 'عدد الساعات المختارة: ${widget.slots.length} ساعة',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    Text(
-                      widget.slots.length == 1
-                          ? 'الساعة: ${PitchBooking.formatHourRange(first.hour)}'
-                          : 'تبدأ من ${first.dateKey} (${PitchBooking.formatHourRange(first.hour)})',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    Text(
-                      'الإجمالي: ${total.toInt()} ج.م',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: _kYouthPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _teamCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'اسم الفريق أو المجموعة (اختياري)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _notesCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'ملاحظات إضافية (اختياري)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: _kYouthPrimary),
-                onPressed: () => setState(() => _step = 1),
-                child: const Text('التالي'),
-              ),
-            ] else ...[
-              TextField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'اسم الكابتن / الحاجز *',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'رقم الهاتف للتواصل *',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed:
-                          _submitting ? null : () => setState(() => _step = 0),
-                      child: const Text('السابق'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                          backgroundColor: _kYouthPrimary),
-                      onPressed: _submitting ? null : _confirm,
-                      child: Text(
-                        _submitting ? 'جاري الحجز...' : 'تأكيد حجز الملعب ⚽',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }
@@ -3203,4 +3214,116 @@ void _showFullScreenImage(BuildContext context, String imageUrl,
       ),
     ),
   );
+}
+
+class _BookingTypeCard extends StatelessWidget {
+  const _BookingTypeCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: selected
+                ? _kYouthPrimary.withValues(alpha: 0.1)
+                : theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected
+                  ? _kYouthPrimary
+                  : _kYouthPrimary.withValues(alpha: 0.25),
+              width: selected ? 2 : 1.2,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _kYouthPrimary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: _kYouthPrimary, size: 28),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w900, fontSize: 15.5),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: _kYouthPrimary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TicketDetailRow extends StatelessWidget {
+  const _TicketDetailRow({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

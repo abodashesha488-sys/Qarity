@@ -35,6 +35,11 @@ class PitchBookingService {
   static const String defaultSettingsDoc = 'main';
   static const String defaultPitchId = 'main_5v5';
 
+  /// ضوابط منع التخريب والحجوزات العشوائية:
+  static const int maxPendingSlotsPerUser = 8;
+  static const int maxActiveUpcomingSlotsPerUser = 12;
+  static const int maxHoursPerDayPerUser = 3;
+
   FirebaseFirestore? get _db {
     if (_firestore != null) return _firestore;
     if (Firebase.apps.isEmpty) return null;
@@ -308,6 +313,55 @@ class PitchBookingService {
       if (isSlotInPast(s.dateKey, s.hour, now)) {
         throw PitchSlotAlreadyBookedException(
           'انتهى وقت الساعة ${PitchBooking.formatHourRange(s.hour)} ليوم ${s.dateKey}',
+        );
+      }
+    }
+
+    if (!isSportsAdmin) {
+      // 1) الحد الأقصى في اليوم الواحد للمستخدم
+      final perDayCount = <String, int>{};
+      for (final s in orderedSlots) {
+        perDayCount[s.dateKey] = (perDayCount[s.dateKey] ?? 0) + 1;
+        if (perDayCount[s.dateKey]! > maxHoursPerDayPerUser) {
+          throw PitchSlotAlreadyBookedException(
+            'الحد الأقصى للحجز في اليوم الواحد هو $maxHoursPerDayPerUser ساعات (${s.dateKey})',
+          );
+        }
+      }
+
+      // 2) فحص الحجوزات المعلقة والقادمة الحالية لهذا المستخدم لمنع إغراق النظام
+      final userSnap = await db
+          .collection(collection)
+          .where('userId', isEqualTo: userId)
+          .get();
+      var existingPending = 0;
+      var existingUpcomingActive = 0;
+      final existingPerDay = <String, int>{};
+      for (final doc in userSnap.docs) {
+        final b = PitchBooking.fromJson(doc.data(), doc.id);
+        if (!b.isActiveSlot || isSlotInPast(b.dateKey, b.hour, now)) continue;
+        existingUpcomingActive++;
+        if (b.status == PitchBookingStatus.pending) existingPending++;
+        existingPerDay[b.dateKey] = (existingPerDay[b.dateKey] ?? 0) + 1;
+      }
+
+      for (final entry in perDayCount.entries) {
+        final totalForDay = (existingPerDay[entry.key] ?? 0) + entry.value;
+        if (totalForDay > maxHoursPerDayPerUser) {
+          throw PitchSlotAlreadyBookedException(
+            'لا يمكنك حجز أكثر من $maxHoursPerDayPerUser ساعات في نفس اليوم (${entry.key})',
+          );
+        }
+      }
+      if (existingPending + orderedSlots.length > maxPendingSlotsPerUser) {
+        throw PitchSlotAlreadyBookedException(
+          'لديك طلبات معلقة كثيرة — الحد الأقصى $maxPendingSlotsPerUser ساعات بانتظار الموافقة',
+        );
+      }
+      if (existingUpcomingActive + orderedSlots.length >
+          maxActiveUpcomingSlotsPerUser) {
+        throw PitchSlotAlreadyBookedException(
+          'الحد الأقصى للحجوزات القادمة النشطة هو $maxActiveUpcomingSlotsPerUser ساعة',
         );
       }
     }
