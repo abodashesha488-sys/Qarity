@@ -1520,12 +1520,14 @@ class EducationalStaffMember {
     this.roleTitle = '',
     this.subject = '',
     this.phone = '',
+    this.photoUrl = '',
   });
 
   final String name;
   final String roleTitle;
   final String subject;
   final String phone;
+  final String photoUrl;
 
   factory EducationalStaffMember.fromJson(Map<String, dynamic> j) =>
       EducationalStaffMember(
@@ -1533,6 +1535,7 @@ class EducationalStaffMember {
         roleTitle: (j['roleTitle'] as String? ?? '').trim(),
         subject: (j['subject'] as String? ?? '').trim(),
         phone: (j['phone'] as String? ?? '').trim(),
+        photoUrl: (j['photoUrl'] as String? ?? '').trim(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -1540,6 +1543,7 @@ class EducationalStaffMember {
         'roleTitle': roleTitle,
         'subject': subject,
         'phone': phone,
+        'photoUrl': photoUrl,
       };
 }
 
@@ -1563,6 +1567,7 @@ class VillageInstitution implements VillageContentItem {
   final String directorImageUrl; // صورة المدير أو شيخ المعهد
   final String deputyName; // اسم الوكيل
   final String deputyPhone; // هاتف الوكيل
+  final String deputyImageUrl; // صورة الوكيل
   final List<EducationalStaffMember> facultyMembers; // أعضاء هيئة التدريس
 
   const VillageInstitution({
@@ -1584,6 +1589,7 @@ class VillageInstitution implements VillageContentItem {
     this.directorImageUrl = '',
     this.deputyName = '',
     this.deputyPhone = '',
+    this.deputyImageUrl = '',
     this.facultyMembers = const [],
   });
 
@@ -1608,6 +1614,7 @@ class VillageInstitution implements VillageContentItem {
         directorImageUrl: j['directorImageUrl'] as String? ?? '',
         deputyName: j['deputyName'] as String? ?? '',
         deputyPhone: j['deputyPhone'] as String? ?? '',
+        deputyImageUrl: j['deputyImageUrl'] as String? ?? '',
         facultyMembers: (j['facultyMembers'] as List<dynamic>?)
                 ?.whereType<Map<String, dynamic>>()
                 .map(EducationalStaffMember.fromJson)
@@ -1635,6 +1642,7 @@ class VillageInstitution implements VillageContentItem {
         'directorImageUrl': directorImageUrl,
         'deputyName': deputyName,
         'deputyPhone': deputyPhone,
+        'deputyImageUrl': deputyImageUrl,
         'facultyMembers': facultyMembers.map((e) => e.toJson()).toList(),
       };
 
@@ -1643,6 +1651,7 @@ class VillageInstitution implements VillageContentItem {
     String? directorImageUrl,
     String? deputyName,
     String? deputyPhone,
+    String? deputyImageUrl,
     List<EducationalStaffMember>? facultyMembers,
     List<String>? imageUrls,
     String? supervisor,
@@ -1668,6 +1677,7 @@ class VillageInstitution implements VillageContentItem {
         directorImageUrl: directorImageUrl ?? this.directorImageUrl,
         deputyName: deputyName ?? this.deputyName,
         deputyPhone: deputyPhone ?? this.deputyPhone,
+        deputyImageUrl: deputyImageUrl ?? this.deputyImageUrl,
         facultyMembers: facultyMembers ?? this.facultyMembers,
       );
 

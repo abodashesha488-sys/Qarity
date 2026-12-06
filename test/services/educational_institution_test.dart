@@ -113,7 +113,7 @@ void main() {
       await tester.tap(find.text('الملف والأرشيف'));
       await tester.pumpAndSettle();
 
-      expect(find.text('البيانات والتواصل 📋'), findsOneWidget);
+      expect(find.text('الإدارة والتواصل'), findsOneWidget);
       expect(find.text('مدير المدرسة'), findsOneWidget);
       expect(find.text('وكيل المدرسة'), findsOneWidget);
       expect(find.text('أ. خالد علي'), findsOneWidget);
@@ -121,8 +121,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('أ. سارة أحمد'), findsOneWidget);
       expect(find.text('اتصال: 01055556666'), findsOneWidget);
-      expect(find.textContaining('أرشيف المنشأة'), findsOneWidget);
       expect(find.textContaining('لوحة المتفوقين'), findsOneWidget);
+      expect(find.textContaining('الأرشيف'), findsOneWidget);
     });
 
     testWidgets(
@@ -196,6 +196,104 @@ void main() {
       expect(find.text('أحمد محمد علي'), findsOneWidget);
       expect(find.text('📊 98%'), findsOneWidget);
       expect(find.text('📅 2025'), findsOneWidget);
+
+      // الضغط على كرت المتفوق يفتح التقرير التفصيلي مع زر المشاركة
+      await tester.tap(find.text('أحمد محمد علي'));
+      await tester.pumpAndSettle();
+      expect(find.text('مشاركة بطاقة المتفوق 📸'), findsOneWidget);
+      await tester.tap(find.text('إغلاق'));
+      await tester.pumpAndSettle();
+
+      // فتح نموذج إضافة متفوق والتحقق من القوائم المنسدلة للصف والترتيب (معهد أزهري)
+      await tester.tap(find.text('إضافة متفوق 🏆'));
+      await tester.pumpAndSettle();
+      expect(find.text('الأول الابتدائي الأزهري'), findsOneWidget);
+      expect(find.text('الأول'), findsOneWidget);
+
+      await tester.tap(find.text('الأول'));
+      await tester.pumpAndSettle();
+      expect(find.text('الأول مكرر'), findsOneWidget);
+      expect(find.text('الخامس مكرر'), findsOneWidget);
+    });
+
+    testWidgets(
+        'groups honor students by gradeLevel and sorts by rank including repeated ranks',
+        (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = FakeFirebaseFirestore();
+      final contentService = VillageContentService(db);
+      final archiveService = InstitutionArchiveService(firestore: db);
+      final eduService = InstitutionEducationalService(firestore: db);
+
+      await eduService.addHonor(
+        const InstitutionHonorItem(
+          institutionId: 'school_1',
+          institutionName: 'مدرسة القرية',
+          facilityType: InstitutionType.schools,
+          studentName: 'سارة الثاني',
+          gradeLevel: 'السادس الابتدائي',
+          academicYear: '2026',
+          rank: 'الثاني',
+        ),
+      );
+      await eduService.addHonor(
+        const InstitutionHonorItem(
+          institutionId: 'school_1',
+          institutionName: 'مدرسة القرية',
+          facilityType: InstitutionType.schools,
+          studentName: 'محمد الأول مكرر',
+          gradeLevel: 'السادس الابتدائي',
+          academicYear: '2026',
+          rank: 'الأول مكرر',
+        ),
+      );
+      await eduService.addHonor(
+        const InstitutionHonorItem(
+          institutionId: 'school_1',
+          institutionName: 'مدرسة القرية',
+          facilityType: InstitutionType.schools,
+          studentName: 'يوسف الأول',
+          gradeLevel: 'السادس الابتدائي',
+          academicYear: '2026',
+          rank: 'الأول',
+        ),
+      );
+
+      final schoolsFacility =
+          kVillageFacilities.firstWhere((f) => f.id == 'schools');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: EducationalBranchDetailScreen(
+              facility: schoolsFacility,
+              branch: const VillageInstitution(
+                id: 'school_1',
+                name: 'مدرسة القرية',
+                type: InstitutionType.schools,
+              ),
+              contentService: contentService,
+              archiveService: archiveService,
+              educationalService: eduService,
+              isAdminOverride: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.textContaining('لوحة المتفوقين'));
+      await tester.pumpAndSettle();
+
+      final yFirst = tester.getTopLeft(find.text('يوسف الأول')).dy;
+      final yFirstRep = tester.getTopLeft(find.text('محمد الأول مكرر')).dy;
+      final ySecond = tester.getTopLeft(find.text('سارة الثاني')).dy;
+      expect(yFirst, lessThan(yFirstRep));
+      expect(yFirstRep, lessThan(ySecond));
     });
   });
 
@@ -294,6 +392,27 @@ void main() {
       expect(user.hasRole('institution_admin'), isTrue);
       expect(user.managedInstitutionIds, ['school_1', 'school_2']);
       expect(user.toJson()['managedInstitutionIds'], ['school_1', 'school_2']);
+    });
+
+    test('VillageInstitution & EducationalStaffMember serialize deputy and faculty photos', () {
+      const inst = VillageInstitution(
+        id: 'sch_1',
+        name: 'مدرسة القرية',
+        deputyName: 'أ. خالد',
+        deputyImageUrl: 'https://example.com/deputy.jpg',
+        facultyMembers: [
+          EducationalStaffMember(
+            name: 'أ. منى',
+            photoUrl: 'https://example.com/faculty.jpg',
+          ),
+        ],
+      );
+      final json = inst.toJson();
+      expect(json['deputyImageUrl'], 'https://example.com/deputy.jpg');
+      final decoded = VillageInstitution.fromJson(json, 'sch_1');
+      expect(decoded.deputyImageUrl, 'https://example.com/deputy.jpg');
+      expect(decoded.facultyMembers.first.photoUrl,
+          'https://example.com/faculty.jpg');
     });
   });
 }
