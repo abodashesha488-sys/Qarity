@@ -99,4 +99,17 @@ void main() {
     expect(CommentStyle.photoProvider('   '), isNull);
     expect(CommentStyle.photoProvider('https://cdn.test/a.jpg'), isNotNull);
   });
+
+  testWidgets('خلفيات فقاعات التعليقات واضحة ومميزة في الفاتح والداكن',
+      (tester) async {
+    final lightCtx = await _contextUnder(tester, AppTheme.lightTheme);
+    final lightBubble = CommentStyle.bubbleColor(lightCtx);
+    expect(lightBubble, isNot(Colors.white));
+    expect(lightBubble, const Color(0xFFE4E6EB));
+
+    final darkCtx = await _contextUnder(tester, AppTheme.darkTheme);
+    await tester.pump(const Duration(milliseconds: 300));
+    final darkBubble = CommentStyle.bubbleColor(darkCtx);
+    expect(darkBubble, const Color(0xFF3A3B3C));
+  });
 }

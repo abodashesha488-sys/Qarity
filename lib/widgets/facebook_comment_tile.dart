@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/constants/app_colors.dart';
 import '../core/utils/comment_style.dart';
 
 /// بطاقة تعليق تفاعلية على طريقة فيسبوك:
@@ -149,39 +148,31 @@ class FacebookCommentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final bubbleBg = isDark
-        ? const Color(0xFF242424)
-        : (isReply ? const Color(0xFFF0F2F5) : const Color(0xFFF7F8FA));
+    final bubbleBg = CommentStyle.bubbleColor(context, isReply: isReply);
+    final bubbleBorder = CommentStyle.bubbleBorderColor(context);
+    final threadColor = CommentStyle.threadLineColor(context);
 
     return Padding(
       padding: EdgeInsets.only(
         right: isReply ? 32 : 0,
-        bottom: 8,
+        bottom: 10,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // خط الشجرة للردود المتفرعة
+          // خط الشجرة للردود المتفرعة على طريقة فيسبوك
           if (isReply) ...[
             Container(
-              width: 14,
+              width: 16,
               height: 28,
               margin: const EdgeInsets.only(left: 4, top: 4),
               decoration: BoxDecoration(
                 border: Border(
-                  right: BorderSide(
-                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    width: 2,
-                  ),
-                  bottom: BorderSide(
-                    color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-                    width: 2,
-                  ),
+                  right: BorderSide(color: threadColor, width: 2),
+                  bottom: BorderSide(color: threadColor, width: 2),
                 ),
                 borderRadius: const BorderRadius.only(
-                  bottomRight: Radius.circular(8),
+                  bottomRight: Radius.circular(10),
                 ),
               ),
             ),
@@ -190,7 +181,8 @@ class FacebookCommentTile extends StatelessWidget {
           // الصورة الشخصية
           CircleAvatar(
             radius: isReply ? 16 : (avatarRadius ?? CommentStyle.avatarRadius),
-            backgroundColor: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+            backgroundColor:
+                theme.colorScheme.primaryContainer.withValues(alpha: 0.6),
             backgroundImage: CommentStyle.photoProvider(authorPhotoUrl),
             child: (authorPhotoUrl == null || authorPhotoUrl!.trim().isEmpty)
                 ? Icon(
@@ -202,26 +194,25 @@ class FacebookCommentTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
 
-          // محتوى التعليق + الأزرار
+          // فقاعة التعليق + شريط التفاعل أسفلها (فيسبوك)
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // فقاعة التعليق
+                // فقاعة التعليق الواضحة
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: bubbleBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-                      width: 0.8,
-                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: bubbleBorder),
                   ),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // اسم الكاتب والوقت وشارة معدل
+                      // اسم الكاتب وشارة معدل
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -229,29 +220,20 @@ class FacebookCommentTile extends StatelessWidget {
                             child: Text(
                               authorName.isEmpty ? 'زائر' : authorName,
                               style: CommentStyle.author(context).copyWith(
-                                fontSize: isReply ? 12.5 : 13.5,
+                                fontSize: isReply ? 13 : 13.5,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (createdAt != null) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              '· ${_formatTime(createdAt)}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                              ),
-                            ),
-                          ],
                           if (isEdited) ...[
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 6),
                             Text(
                               '(معدّل)',
                               style: TextStyle(
-                                fontSize: 10,
-                                color: theme.colorScheme.primary.withValues(alpha: 0.8),
-                                fontWeight: FontWeight.bold,
+                                fontSize: 10.5,
+                                color: theme.colorScheme.primary
+                                    .withValues(alpha: 0.85),
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
@@ -262,23 +244,25 @@ class FacebookCommentTile extends StatelessWidget {
                       if (replyToUser != null && replyToUser!.isNotEmpty) ...[
                         const SizedBox(height: 3),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(4),
+                            color: CommentStyle.facebookBlue
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             'ردًا على @$replyToUser',
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: theme.colorScheme.primary,
+                              color: CommentStyle.facebookBlue,
                             ),
                           ),
                         ),
                       ],
 
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 4),
 
                       // نص التعليق
                       Text(
@@ -289,53 +273,40 @@ class FacebookCommentTile extends StatelessWidget {
                   ),
                 ),
 
-                // شريط التفاعل والردود (أزرار فيسبوك)
+                // شريط الوقت والتفاعل أسفل الفقاعة (فيسبوك)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4, right: 6, left: 6),
+                  padding: const EdgeInsets.only(top: 4, right: 10, left: 6),
                   child: Row(
                     children: [
+                      if (createdAt != null) ...[
+                        Text(
+                          _formatTime(createdAt),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+
                       // زر الإعجاب
                       InkWell(
                         onTap: onLike,
                         borderRadius: BorderRadius.circular(8),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isLiked ? Icons.thumb_up_rounded : Icons.thumb_up_alt_outlined,
-                                size: 14,
-                                color: isLiked ? AppColors.primary : theme.colorScheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                isLiked ? 'أعجبني' : 'إعجاب',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: isLiked ? FontWeight.w800 : FontWeight.w600,
-                                  color: isLiked ? AppColors.primary : theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (likes > 0) ...[
-                                const SizedBox(width: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    '$likes',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 2),
+                          child: Text(
+                            isLiked ? 'أعجبني' : 'إعجاب',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight:
+                                  isLiked ? FontWeight.w900 : FontWeight.w700,
+                              color: isLiked
+                                  ? CommentStyle.facebookBlue
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
@@ -347,25 +318,15 @@ class FacebookCommentTile extends StatelessWidget {
                           onTap: onReply,
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.reply_rounded,
-                                  size: 15,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'رد',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 2),
+                            child: Text(
+                              'رد',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ),
@@ -378,25 +339,15 @@ class FacebookCommentTile extends StatelessWidget {
                           onTap: () => _handleEdit(context),
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.edit_outlined,
-                                  size: 13,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  'تعديل',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 2),
+                            child: Text(
+                              'تعديل',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ),
@@ -404,32 +355,70 @@ class FacebookCommentTile extends StatelessWidget {
                       ],
 
                       // زر الحذف
-                      if (canDelete && onDelete != null) ...[
+                      if (canDelete && onDelete != null)
                         InkWell(
                           key: key,
                           onTap: () => _handleDelete(context),
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 13,
-                                  color: theme.colorScheme.error,
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  'حذف',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.colorScheme.error,
-                                  ),
-                                ),
-                              ],
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 4, vertical: 2),
+                            child: Text(
+                              'حذف',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.error,
+                              ),
                             ),
+                          ),
+                        ),
+
+                      if (likes > 0) ...[
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: bubbleBorder,
+                              width: 0.8,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.06),
+                                blurRadius: 4,
+                                offset: const Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: const BoxDecoration(
+                                  color: CommentStyle.facebookBlue,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.thumb_up_rounded,
+                                  size: 10,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '$likes',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],

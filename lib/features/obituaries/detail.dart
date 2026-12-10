@@ -849,17 +849,33 @@ class _CondolenceTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(c.userName, style: CommentStyle.author(context))),
-                    if (time.isNotEmpty)
-                      Text(time,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant)),
-                  ],
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: CommentStyle.bubbleColor(context),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: CommentStyle.bubbleBorderColor(context),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(c.userName, style: CommentStyle.author(context)),
+                      const SizedBox(height: 4),
+                      Text(c.message, style: CommentStyle.body(context)),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 5),
-                Text(c.message, style: CommentStyle.body(context)),
+                if (time.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, right: 10),
+                    child: Text(time,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant)),
+                  ),
               ],
             ),
           ),

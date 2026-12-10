@@ -977,35 +977,63 @@ class _ServiceProviderDetailScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                        child: Text(c.userName, style: CommentStyle.author(context))),
-                    RatingBarIndicator(
-                      rating: c.rating.toDouble(),
-                      itemSize: 14,
-                      unratedColor: Colors.grey.withValues(alpha: 0.25),
-                      itemBuilder: (_, __) =>
-                          const Icon(Icons.star_rounded, color: Colors.amber),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: CommentStyle.bubbleColor(context),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: CommentStyle.bubbleBorderColor(context),
                     ),
-                    if (deletable)
-                      IconButton(
-                        key: ValueKey('comment-delete-${c.id}'),
-                        tooltip: 'حذف التعليق',
-                        iconSize: 18,
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(),
-                        padding: EdgeInsets.zero,
-                        icon: Icon(Icons.delete_outline_rounded,
-                            color: theme.colorScheme.error),
-                        onPressed: () => _deleteComment(c),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                              child: Text(c.userName,
+                                  style: CommentStyle.author(context))),
+                          RatingBarIndicator(
+                            rating: c.rating.toDouble(),
+                            itemSize: 14,
+                            unratedColor: Colors.grey.withValues(alpha: 0.25),
+                            itemBuilder: (_, __) => const Icon(
+                                Icons.star_rounded,
+                                color: Colors.amber),
+                          ),
+                        ],
                       ),
-                  ],
+                      if (c.text.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(c.text, style: CommentStyle.body(context)),
+                      ],
+                    ],
+                  ),
                 ),
-                if (c.text.isNotEmpty) ...[
-                  const SizedBox(height: 5),
-                  Text(c.text, style: CommentStyle.body(context)),
-                ],
+                if (deletable)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, right: 10),
+                    child: InkWell(
+                      key: ValueKey('comment-delete-${c.id}'),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => _deleteComment(c),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
+                        child: Text(
+                          'حذف',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
