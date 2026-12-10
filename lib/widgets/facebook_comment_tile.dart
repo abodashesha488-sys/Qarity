@@ -53,10 +53,13 @@ class FacebookCommentTile extends StatelessWidget {
   final Future<void> Function()? onDelete;
 
   bool get isOwner =>
-      currentUserId.isNotEmpty && authorId.isNotEmpty && currentUserId == authorId;
+      currentUserId.isNotEmpty &&
+      authorId.isNotEmpty &&
+      currentUserId == authorId;
   bool get canEdit => isOwner || isAdmin;
   bool get canDelete => isOwner || isAdmin;
-  bool get isLiked => currentUserId.isNotEmpty && likedBy.contains(currentUserId);
+  bool get isLiked =>
+      currentUserId.isNotEmpty && likedBy.contains(currentUserId);
   bool get isReply => parentId != null && parentId!.isNotEmpty;
   bool get isEdited => updatedAt != null;
 
@@ -89,10 +92,12 @@ class FacebookCommentTile extends StatelessWidget {
             autofocus: true,
             decoration: InputDecoration(
               hintText: 'اكتب التعديل هنا...',
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'لا يمكن ترك التعليق فارغاً' : null,
+            validator: (v) => (v == null || v.trim().isEmpty)
+                ? 'لا يمكن ترك التعليق فارغاً'
+                : null,
           ),
         ),
         actions: [
@@ -148,6 +153,7 @@ class FacebookCommentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     final bubbleBg = CommentStyle.bubbleColor(context, isReply: isReply);
     final bubbleBorder = CommentStyle.bubbleBorderColor(context);
     final threadColor = CommentStyle.threadLineColor(context);
