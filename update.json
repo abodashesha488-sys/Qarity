@@ -1,7 +1,7 @@
 {
-  "versionCode": 51,
-  "versionName": "1.5.1",
-  "apkUrl": "https://github.com/abodashesha488-sys/Qarity/releases/latest/download/Qarity.apk",
-  "forceUpdate": false,
-  "releaseNotes": "chore: release 1.5.1+51"
+    "versionCode":  52,
+    "versionName":  "1.5.2",
+    "apkUrl":  "https://github.com/abodashesha488-sys/Qarity/releases/latest/download/Qarity.apk",
+    "forceUpdate":  false,
+    "releaseNotes":  "feat: إضافة ميزة جديدة"
 }
