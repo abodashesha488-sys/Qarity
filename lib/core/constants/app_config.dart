@@ -3,16 +3,12 @@ class AppConfig {
   // مثال: flutter build web --dart-define=CLOUDINARY_CLOUD_NAME=xxx --dart-define=CLOUDINARY_UPLOAD_PRESET=yyy
   static const String cloudinaryCloudName = String.fromEnvironment(
     'CLOUDINARY_CLOUD_NAME',
+    defaultValue: 'ygfhtwug',
   );
 
   static const String cloudinaryUploadPreset = String.fromEnvironment(
     'CLOUDINARY_UPLOAD_PRESET',
-  );
-
-  // مفتاح ImgBB الاحتياطي يُقرأ من dart-define عند البناء.
-  // مثال: flutter build web --dart-define=IMGBB_API_KEY=xxxxx
-  static const String imgbbApiKey = String.fromEnvironment(
-    'IMGBB_API_KEY',
+    defaultValue: 'eleraki',
   );
 
   // البريد الافتراضي للمالك يُقرأ من dart-define (اختياري)، يُستخدم فقط في
