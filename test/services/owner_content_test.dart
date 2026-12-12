@@ -77,7 +77,7 @@ void main() {
         expect(block, contains('ownerDelete('), reason: '$c بلا رخصة حذف مالك');
       }
       // العقد عامّ في المتحقّقين، لا مكررًا في كل كتلة على حدة.
-      expect(rules, contains('function ownerEdit(ownerId, incomingOwnerId)'));
+      expect(rules, contains('function ownerEdit(ownerId, incomingOwnerId, minorEdit)'));
       expect(rules, contains('function ownerDelete(ownerId)'));
       expect(rules, contains('request.resource.data.isApproved == false'),
           reason: 'ownerEdit تحسم أن الوثيقة الناتجة غير معتمدة، فكل تعديل يعود '

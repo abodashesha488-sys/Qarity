@@ -242,7 +242,8 @@ void main() {
     final badge =
         slice('Widget _badge(String text,', 'static String _typeLabel(');
     final detail =
-        slice('void _showUserDetail(Map<String, dynamic> u)', 'Widget _buildDetailRow(');
+        slice('void _showUserDetail(Map<String, dynamic> u, String actingRole)',
+            'Widget _buildDetailRow(');
 
     test('سطر واحد: `Row` واحد بلا عمود خارجي ولا التفاف', () {
       expect(card, contains('child: Row('));
@@ -293,7 +294,7 @@ void main() {
       expect(detail, contains("'آخر تسجيل دخول'"));
       expect(detail, contains("'نوع البائع'"));
       expect(detail, contains('sellerType'));
-      expect(card, contains('_showUserDetail(u)'),
+      expect(card, contains('_showUserDetail(u, actingRole)'),
           reason: 'النقر على البطاقة يفتح التفاصيل الكاملة');
     });
 
@@ -303,7 +304,7 @@ void main() {
       expect(card, contains('minimumSize: const Size(36, 36)'));
       expect(card, isNot(contains('chevron_left_rounded')),
           reason: 'السهم كان زرًا ثانيًا يوحي بإجراء مستقل');
-      expect(card, contains('onPressed: protected ? null : () => _manage(context, u)'));
+      expect(card, contains('onPressed: protected ? null : () => _manage(context, u, actingRole)'));
       expect(card, contains("'محمي — للمدير العام فقط'"));
       expect(card, contains('if (disabled) ...['),
           reason: 'الحساب المعطّل يفقد شارة «معطّل» فلا يُقرأ رفضه من إطار أحمر وحده');
