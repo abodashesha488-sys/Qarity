@@ -129,8 +129,13 @@ service cloud.firestore {
     match /users/{userId} {
       // القراءة الفردية مسموحة للمسجّلين (عرض اسم/هاتف البائع في الطلبات والمراجعات)
       // أما سرد القائمة كلها فللأدمن فقط (لوحة التحكم ← المستخدمون).
+      // يُقرأ الدور مباشرة من مستند المستخدم في Firestore كبديل للتوكن،
+      // فالحسابات القديمة قد لا تحمل custom claims في Firebase Auth.
       allow get: if isSignedIn();
-      allow list: if isAdmin() || isCommercialAdmin();
+      allow list: if isSignedIn()
+        && (('role' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+          ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'assistant_admin']
+          : false);
 
       // الإنشاء للمالك نفسه فقط، بحساب عادي، ولا يُنشئ نفسه أدمن/أدمن مساعد/مدير طبي/معطّلاً.
       allow create: if isSignedIn() && request.auth.uid == userId
