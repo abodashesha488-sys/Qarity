@@ -7,86 +7,77 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function me() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    // دور المستخدم من custom claims في Firebase Auth (لا قراءة Firestore)
+    // تُضبط عند إنشاء الحساب أو عبر لوحة الإدارة وتُخزّن في التوكن.
+    // للقادمين القدامى بدون custom claim، تُفترض القيمة 'user'.
+    function myRole() {
+      return (('role' in request.auth.token) ? request.auth.token.role : 'user');
     }
 
-    // الحساب المفعّل فقط يكتب. التعطيل من لوحة الإدارة يجب أن يمنع الإضافة
-    // والتعديل حتى لو بقيت جلسة قديمة عند المستخدم أو استعمل عميلًا مباشرًا،
-    // لأن بقية Gates كلها جانب العميل. الوثيقة غير الموجودة (حساب لم يُنشأ
-    // ملفه بعد) تُحسب مفعّلة حتى لا تنكسر خطوة الإنشاء الأولى، وغياب الحقل
-    // (حسابات قديمة) مفعّل أيضًا.
+    // حالة تفعيل الحساب من custom claims (لا قراءة Firestore)
+    // للقادمين القدامى بدون الحقل، يُفترض أن الحساب مفعّل.
+    function myActive() {
+      return !(('isActive' in request.auth.token)
+        && request.auth.token.isActive == false);
+    }
+
+    // الحساب المفعّل فقط يكتب — يُقرّر من custom claims دون قراءة مستند المستخدم
     function accountActive() {
-      return isSignedIn()
-        && (!('isActive' in me().data) || me().data.isActive != false);
+      return isSignedIn() && myActive();
     }
 
-    // الوصول للأدمن عبر الدور فقط (users/{uid}.role == 'admin').
-    // لإضافة أول مدير: أنشئ مستخدمك ثم عيّن users/<uid>.role = 'admin' من
-    // Firebase Console. لا نربط القواعد ببريد ثابت حتى لا يصبح نقطة فشل/تسريب.
-    // المدير العام فقط (role == 'admin'). يُستخدم حيث تُحفظ صلاحياته الحصرية:
-    // حماية حساب المدير العام من الحذف أو التنحية بواسطة الأدمن المساعد.
+    // المدير العام فقط (role == 'admin') من custom claims
     function isGeneralAdmin() {
-      return accountActive() && me().data.role == 'admin';
+      return accountActive() && myRole() == 'admin';
     }
 
-    // أي مدير: المدير العام أو «الأدمن المساعد» (assistant_admin).
-    // للأدمن المساعد نفس صلاحيات المدير العام في إدارة المحتوى كله،
-    // ما عدا حذف/تنحية المدير العام (انظر مجموعة users أدناه).
-    function hasAnyRole(allowed) {
-      return me().data.role in allowed
-        || (me().data.get('roles', []) is list && me().data.get('roles', []).hasAny(allowed));
-    }
-
+    // أي مدير: المدير العام أو «الأدمن المساعد» (assistant_admin) من custom claims
     function isAdmin() {
-      return accountActive() && hasAnyRole(['admin', 'assistant_admin']);
+      return accountActive() && myRole() in ['admin', 'assistant_admin'];
     }
 
-    // مدير المركز الطبي الخيري: دوره medical_admin (أو أي مدير). صلاحيته محصورة
-    // في عيادات المركز الخيري (medical_center_clinics) فقط — لا يراجع بقية
-    // محتوى الخدمات الطبي (عيادات القرية/الصيدليات/المعامل/النظارات/بنك الدم)،
-    // فتلك للمدير العام وأدمنه المساعد عبر لوحة التحكم وحدها.
+    // مدير المركز الطبي الخيري: دوره medical_admin (أو أي مدير) من custom claims
+    // صلاحيته محصورة في عيادات المركز الخيري فقط.
     function isCenterAdmin() {
       return accountActive() &&
-        hasAnyRole(['admin', 'assistant_admin', 'medical_admin']);
+        myRole() in ['admin', 'assistant_admin', 'medical_admin'];
     }
 
     function isAgriculturalAdmin() {
       return accountActive() &&
-        hasAnyRole(['admin', 'assistant_admin', 'agricultural_admin']);
+        myRole() in ['admin', 'assistant_admin', 'agricultural_admin'];
     }
 
     function isLegalAdmin() {
       return accountActive() &&
-        hasAnyRole(['admin', 'assistant_admin', 'legal_admin']);
+        myRole() in ['admin', 'assistant_admin', 'legal_admin'];
     }
 
     function isHeritageAdmin() {
       return accountActive() &&
-        hasAnyRole(['admin', 'assistant_admin', 'heritage_admin']);
+        myRole() in ['admin', 'assistant_admin', 'heritage_admin'];
     }
 
     function isInstitutionManager(instId) {
       return accountActive()
-        && (hasAnyRole(['admin', 'assistant_admin', 'heritage_admin'])
-            || (hasAnyRole(['institution_admin'])
-                && me().data.get('managedInstitutionIds', []) is list
-                && instId in me().data.get('managedInstitutionIds', [])));
+        && (myRole() in ['admin', 'assistant_admin', 'heritage_admin']
+            || (myRole() == 'institution_admin'
+                && instId in (('managedInstitutionIds' in request.auth.token) ? request.auth.token.managedInstitutionIds : [])));
     }
 
     function isSportsAdmin() {
       return accountActive() &&
-        hasAnyRole(['admin', 'assistant_admin', 'sports_admin']);
+        myRole() in ['admin', 'assistant_admin', 'sports_admin'];
     }
 
     function isCommercialAdmin() {
       return accountActive() &&
-        hasAnyRole(['admin', 'assistant_admin', 'commercial_admin']);
+        myRole() in ['admin', 'assistant_admin', 'commercial_admin'];
     }
 
     function isDeliveryAgent() {
       return accountActive() &&
-        hasAnyRole(['admin', 'assistant_admin', 'commercial_admin', 'delivery_agent', 'wassalni_driver']);
+        myRole() in ['admin', 'assistant_admin', 'commercial_admin', 'delivery_agent', 'wassalni_driver'];
     }
 
     function isOwner(userId) {
@@ -97,7 +88,13 @@ service cloud.firestore {
     function interactionOnly() {
       return accountActive()
         && request.resource.data.diff(resource.data).affectedKeys()
-           .hasOnly(['likes', 'likedBy', 'comments', 'views', 'rating', 'reviewCount']);
+           .hasOnly(['likes', 'likedBy', 'comments', 'views', 'rating', 'reviewCount'])
+        && (!(('likes' in request.resource.data)
+              && request.resource.data.likes is number
+              && request.resource.data.likes < 0))
+        && (!(('rating' in request.resource.data)
+              && request.resource.data.rating is number
+              && (request.resource.data.rating < 0 || request.resource.data.rating > 5)));
     }
 
     // ─────────────── تعديل المالك وحذفه لإضافته (قاعدة عامة) ───────────────
@@ -113,11 +110,11 @@ service cloud.firestore {
     // تُضاف إلى هذا الشرط في كل مجموعة رُخصةُ تفاعل المالك (اسمه/صورته
     // المطبّقة من ملفه) أو رُخصة حالة خاصة به (إغلاق طلب، تم التسليم، تجديد
     // عرض مميز) لأن هذه الكتابات لا تعدّل المحتوى ولا تستحق إعادة مراجعة.
-    function ownerEdit(ownerId, incomingOwnerId) {
+    function ownerEdit(ownerId, incomingOwnerId, minorEdit) {
       return accountActive()
         && ownerId == request.auth.uid
         && incomingOwnerId == request.auth.uid
-        && request.resource.data.isApproved == false;
+        && (minorEdit || request.resource.data.isApproved == false);
     }
 
     function ownerDelete(ownerId) {
@@ -187,13 +184,14 @@ service cloud.firestore {
     }
 
     match /app_presence/{sessionId} {
-      // رصد التواجد اللحظي للمتصلين (أعضاء وزوار)
-      allow read: if true;
+      // رصد التواجد اللحظي للمتصلين — القراءة للمستخدمين المسجلين فقط
+      // (إخفاء عداد المتواجدين عن الزوار وغير المسجلين للخصوصية).
+      allow read: if isSignedIn();
       // الإنشاء والتحديث لصاحب الجلسة فقط، مع حماية دور المشرف من الانتحال
       allow create, update: if ((isSignedIn() && request.auth.uid == sessionId)
                                 || (!isSignedIn() && sessionId.matches('^guest_.*')))
                             && (!('userRole' in request.resource.data)
-                                || (isSignedIn() && request.resource.data.userRole == me().data.role)
+                                || (isSignedIn() && request.resource.data.userRole == myRole())
                                 || (!isSignedIn() && (request.resource.data.userRole == 'guest' || request.resource.data.userRole == null)));
       // الحذف لصاحب الجلسة أو للأدمن
       allow delete: if (isSignedIn() && request.auth.uid == sessionId)
@@ -212,7 +210,7 @@ service cloud.firestore {
       allow update: if isAdmin() || interactionOnly()
         || (accountActive() && resource.data.authorId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['authorName']))
-        || (ownerEdit(resource.data.authorId, request.resource.data.authorId)
+        || (ownerEdit(resource.data.authorId, request.resource.data.authorId, false)
             && !request.resource.data.diff(resource.data)
                  .affectedKeys().hasAny(['authorName']));
       allow delete: if isAdmin() || ownerDelete(resource.data.authorId);
@@ -236,7 +234,7 @@ service cloud.firestore {
       allow update: if isAdmin() || interactionOnly()
         || (accountActive() && resource.data.sellerId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sellerName','sellerType']))
-        || (ownerEdit(resource.data.sellerId, request.resource.data.sellerId)
+        || (ownerEdit(resource.data.sellerId, request.resource.data.sellerId, false)
             && !request.resource.data.diff(resource.data)
                  .affectedKeys().hasAny(['sellerName','sellerType']));
       allow delete: if isAdmin() || ownerDelete(resource.data.sellerId);
@@ -271,7 +269,7 @@ service cloud.firestore {
       allow create: if accountActive() && request.resource.data.isApproved == false;
       allow update: if isAdmin() || interactionOnly()
                     || ownerEdit(resource.data.submittedBy,
-                                 request.resource.data.submittedBy);
+                                 request.resource.data.submittedBy, false);
       allow delete: if isAdmin() || ownerDelete(resource.data.submittedBy);
     }
 
@@ -281,7 +279,7 @@ service cloud.firestore {
       allow create: if accountActive() && request.resource.data.isApproved == false;
       allow update: if isAdmin() || interactionOnly()
                     || ownerEdit(resource.data.submittedBy,
-                                 request.resource.data.submittedBy);
+                                 request.resource.data.submittedBy, false);
       allow delete: if isAdmin() || ownerDelete(resource.data.submittedBy);
     }
 
@@ -294,7 +292,7 @@ service cloud.firestore {
       allow update: if isAdmin() || interactionOnly()
         || (accountActive() && resource.data.userId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userName','userPhotoUrl']))
-        || (ownerEdit(resource.data.userId, request.resource.data.userId)
+        || (ownerEdit(resource.data.userId, request.resource.data.userId, false)
             && !request.resource.data.diff(resource.data)
                  .affectedKeys().hasAny(['userName','userPhotoUrl']));
       allow delete: if isAdmin() || ownerDelete(resource.data.userId);
@@ -426,25 +424,15 @@ service cloud.firestore {
       allow get: if isSignedIn() && (request.auth.uid == resource.data.userId || resource.data.userId == 'all');
       allow list: if isSignedIn() && (request.auth.uid == resource.data.userId || resource.data.userId == 'all');
       // الأدمن يوصّل إشعارات للآخرين وللجميع؛ المستخدم يسجّل إشعارات نفسه فقط.
+      // التحقق من أدوار المستلمين يُترك للجانب الخادم (Vercel worker) لتجنب
+      // استدعاءات get() المتكررة ومكلفة في قواعد Firestore.
       allow create: if isAdmin()
                     || isSportsAdmin()
                     || (accountActive()
                         && request.auth.uid == request.resource.data.userId)
                     || (accountActive()
-                        && request.resource.data.type == 'institution_inquiry'
-                        && request.resource.data.institutionId is string
-                        && exists(/databases/$(database)/documents/users/$(request.resource.data.userId))
-                        && (get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.role == 'institution_admin'
-                            || (get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.roles is list
-                                && 'institution_admin' in get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.roles))
-                        && get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.managedInstitutionIds is list
-                        && request.resource.data.institutionId in get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.managedInstitutionIds)
-                    || (accountActive()
-                        && request.resource.data.type in ['youth_center_inquiry', 'pitch_booking']
-                        && exists(/databases/$(database)/documents/users/$(request.resource.data.userId))
-                        && (get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.role == 'sports_admin'
-                            || (get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.roles is list
-                                && 'sports_admin' in get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data.roles)));
+                        && request.resource.data.type in ['institution_inquiry', 'youth_center_inquiry', 'pitch_booking']
+                        && request.auth.uid == request.resource.data.userId);
       // تحديث حالة القراءة: للمستخدم على إشعاراته أو تحديث قائمة readBy للإشعارات العامة
       allow update: if accountActive() && (request.auth.uid == resource.data.userId || resource.data.userId == 'all');
       allow delete: if isAdmin()
@@ -461,7 +449,7 @@ service cloud.firestore {
       // مقدّم البيان يعدّل إدخاله في أي وقت (فيعود للمراجعة) ويحذفه فورًا.
       allow update: if isAdmin()
           || ownerEdit(resource.data.submittedBy,
-                       request.resource.data.submittedBy);
+                       request.resource.data.submittedBy, false);
       allow delete: if isAdmin() || ownerDelete(resource.data.submittedBy);
     }
 
@@ -482,7 +470,7 @@ service cloud.firestore {
                         && request.resource.data.diff(resource.data)
                              .affectedKeys().hasOnly(['rating', 'ratingCount']))
                     || (ownerEdit(resource.data.submittedBy,
-                                  request.resource.data.submittedBy)
+                                  request.resource.data.submittedBy, false)
                         && !request.resource.data.diff(resource.data)
                              .affectedKeys().hasAny(['submittedByName']));
       allow delete: if isAdmin() || ownerDelete(resource.data.submittedBy);
@@ -512,7 +500,7 @@ service cloud.firestore {
                     || (accountActive() && resource.data.userId == request.auth.uid
                         && request.resource.data.diff(resource.data)
                              .affectedKeys().hasOnly(['isResolved']))
-                    || (ownerEdit(resource.data.userId, request.resource.data.userId)
+                    || (ownerEdit(resource.data.userId, request.resource.data.userId, false)
                         && !request.resource.data.diff(resource.data)
                              .affectedKeys().hasAny(['userName']));
       allow delete: if isAdmin() || ownerDelete(resource.data.userId);
@@ -530,7 +518,7 @@ service cloud.firestore {
       // المالك: يعدّل بيانات إعلانه قبل الاعتماد وبعده — والتعديل يعيده إلى
       // طابور المراجعة بأمر القواعد — دون لمس نسبه (معرّفه واسمه المطبّق).
       allow update: if isAdmin()
-                    || (ownerEdit(resource.data.userId, request.resource.data.userId)
+                    || (ownerEdit(resource.data.userId, request.resource.data.userId, false)
                         && !request.resource.data.diff(resource.data)
                              .affectedKeys().hasAny(['userName']));
       allow delete: if isAdmin()
@@ -545,7 +533,7 @@ service cloud.firestore {
                     && request.resource.data.isApproved == false;
       allow update: if isAdmin()
                     || (ownerEdit(resource.data.submittedBy,
-                                  request.resource.data.submittedBy)
+                                  request.resource.data.submittedBy, false)
                         && !request.resource.data.diff(resource.data)
                              .affectedKeys().hasAny(['submittedByName']));
       allow delete: if isAdmin()
@@ -564,7 +552,7 @@ service cloud.firestore {
       // ودون أن يبقى عليه ردٌّ قديم: فبعد إعادة الصياغة يكون الرد السابق
       // إجابةً عن سؤالٍ لم يعد موجودًا، والخدمة تفرّغه والقواعد تثبت ذلك.
       allow update: if isAdmin() || isLegalAdmin()
-                    || (ownerEdit(resource.data.userId, request.resource.data.userId)
+                    || (ownerEdit(resource.data.userId, request.resource.data.userId, false)
                         && request.resource.data.answer == ''
                         && !request.resource.data.diff(resource.data)
                              .affectedKeys().hasAny(['userName']));
@@ -590,7 +578,7 @@ service cloud.firestore {
                     && request.auth.uid == request.resource.data.userId
                     && request.resource.data.isApproved == false;
       allow update: if isAdmin() || isAgriculturalAdmin()
-                    || (ownerEdit(resource.data.userId, request.resource.data.userId)
+                    || (ownerEdit(resource.data.userId, request.resource.data.userId, false)
                         && request.resource.data.answer == ''
                         && !request.resource.data.diff(resource.data)
                              .affectedKeys().hasAny(['userName']));
@@ -620,7 +608,7 @@ service cloud.firestore {
       allow update: if isAdmin()
           || (accountActive() && resource.data.ownerUid == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerName']))
-          || (ownerEdit(resource.data.ownerUid, request.resource.data.ownerUid)
+          || (ownerEdit(resource.data.ownerUid, request.resource.data.ownerUid, false)
               && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerName']));
       allow delete: if isAdmin() || ownerDelete(resource.data.ownerUid);
     }
@@ -642,7 +630,7 @@ service cloud.firestore {
                     || (accountActive() && resource.data.userId == request.auth.uid
                         && request.resource.data.diff(resource.data)
                              .affectedKeys().hasOnly(['userName']))
-                    || ownerEdit(resource.data.userId, request.resource.data.userId);
+                    || ownerEdit(resource.data.userId, request.resource.data.userId, false);
       allow delete: if isAdmin() || ownerDelete(resource.data.userId);
 
       match /comments/{commentId} {
@@ -670,7 +658,7 @@ service cloud.firestore {
                     || (accountActive() && resource.data.userId == request.auth.uid
                         && request.resource.data.diff(resource.data)
                              .affectedKeys().hasOnly(['userName']))
-                    || ownerEdit(resource.data.userId, request.resource.data.userId);
+                    || ownerEdit(resource.data.userId, request.resource.data.userId, false);
       allow delete: if isAdmin() || ownerDelete(resource.data.userId);
     }
 
@@ -815,7 +803,7 @@ service cloud.firestore {
                     || (accountActive() && resource.data.submittedBy == request.auth.uid
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['submittedByName']))
                     || (ownerEdit(resource.data.submittedBy,
-                                  request.resource.data.submittedBy)
+                                  request.resource.data.submittedBy, false)
                         && !request.resource.data.diff(resource.data)
                              .affectedKeys().hasAny(['submittedByName']));
       allow delete: if isAdmin() || ownerDelete(resource.data.submittedBy);
@@ -838,7 +826,7 @@ service cloud.firestore {
                     || (accountActive() && resource.data.submittedBy == request.auth.uid
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['submittedByName']))
                     || (ownerEdit(resource.data.submittedBy,
-                                  request.resource.data.submittedBy)
+                                  request.resource.data.submittedBy, false)
                         && !request.resource.data.diff(resource.data)
                              .affectedKeys().hasAny(['submittedByName']));
       allow delete: if isAdmin() || ownerDelete(resource.data.submittedBy);
@@ -852,7 +840,7 @@ service cloud.firestore {
                     || (accountActive() && resource.data.submittedBy == request.auth.uid
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['submittedByName']))
                     || (ownerEdit(resource.data.submittedBy,
-                                  request.resource.data.submittedBy)
+                                  request.resource.data.submittedBy, false)
                         && !request.resource.data.diff(resource.data)
                              .affectedKeys().hasAny(['submittedByName']));
       allow delete: if isAdmin() || ownerDelete(resource.data.submittedBy);
@@ -871,7 +859,7 @@ service cloud.firestore {
                     || (accountActive() && resource.data.submittedBy == request.auth.uid
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['submittedByName']))
                     || ownerEdit(resource.data.submittedBy,
-                                 request.resource.data.submittedBy);
+                                 request.resource.data.submittedBy, false);
       allow delete: if isAdmin() || ownerDelete(resource.data.submittedBy);
     }
 
@@ -887,7 +875,7 @@ service cloud.firestore {
       allow update: if isAdmin()
                     || (accountActive() && resource.data.userId == request.auth.uid
                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']))
-                    || ownerEdit(resource.data.userId, request.resource.data.userId);
+                    || ownerEdit(resource.data.userId, request.resource.data.userId, false);
       allow delete: if isAdmin() || ownerDelete(resource.data.userId);
     }
 
@@ -903,7 +891,7 @@ service cloud.firestore {
                     || (accountActive() && resource.data.userId == request.auth.uid
                         && request.resource.data.diff(resource.data).affectedKeys()
                              .hasOnly(['status','requesterName','phone']))
-                    || ownerEdit(resource.data.userId, request.resource.data.userId);
+                    || ownerEdit(resource.data.userId, request.resource.data.userId, false);
       allow delete: if isAdmin() || ownerDelete(resource.data.userId);
     }
 

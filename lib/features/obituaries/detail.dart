@@ -161,8 +161,8 @@ class _ObituaryDetailScreenState extends State<ObituaryDetailScreen> {
         }
         if (snapshot.hasError) {
           return _CenteredStateView(
-            child:
-                _ErrorStateView(message: 'تعذر تحميل التفاصيل', onRetry: _refresh),
+            child: _ErrorStateView(
+                message: 'تعذر تحميل التفاصيل', onRetry: _refresh),
           );
         }
         final loaded = snapshot.data;
@@ -312,8 +312,7 @@ class _ObituaryDetailContent extends StatelessWidget {
                       icon: Icons.schedule_rounded,
                       label: 'موعد العزاء',
                       value: obituaryTimeWithPrayer(
-                          obituary.condolenceTime,
-                          obituary.condolencePrayer)),
+                          obituary.condolenceTime, obituary.condolencePrayer)),
               ],
             ),
           ),
@@ -431,8 +430,7 @@ class _RelativeChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color:
-            theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
             color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3)),
@@ -444,8 +442,8 @@ class _RelativeChip extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Text(name,
-                style:
-                    theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -654,13 +652,13 @@ class _CondolenceSectionState extends State<_CondolenceSection> {
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
             hintText: 'رسالتك إلى أهل المتوفى ${widget.obituaryName}',
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء')),
+              onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
           FilledButton(
             onPressed: _submitting ? null : _submit,
             child: _submitting
@@ -704,7 +702,9 @@ class _CondolenceSectionState extends State<_CondolenceSection> {
                     label: Text(
                       done
                           ? 'لقد قدّمت تعازيك'
-                          : (count > 0 ? 'تقديم التعازي ($count)' : 'تقديم التعازي'),
+                          : (count > 0
+                              ? 'تقديم التعازي ($count)'
+                              : 'تقديم التعازي'),
                       style: const TextStyle(
                           fontWeight: FontWeight.w700, fontSize: 15),
                     ),
@@ -733,8 +733,7 @@ class _CondolenceSectionState extends State<_CondolenceSection> {
                 !snapshot.hasData) {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: 24),
-                child:
-                    Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               );
             }
             final list = snapshot.data ?? [];
@@ -837,8 +836,9 @@ class _CondolenceTile extends StatelessWidget {
             radius: CommentStyle.avatarRadius,
             backgroundColor:
                 theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
-            backgroundImage:
-                (c.photoUrl ?? '').isNotEmpty ? CachedNetworkImageProvider(c.photoUrl!) : null,
+            backgroundImage: (c.photoUrl ?? '').isNotEmpty
+                ? CachedNetworkImageProvider(c.photoUrl!)
+                : null,
             child: (c.photoUrl ?? '').isEmpty
                 ? Icon(Icons.person_rounded,
                     size: 20, color: theme.colorScheme.primary)

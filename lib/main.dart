@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, PlatformDispatcher;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +22,9 @@ import 'widgets/connectivity_overlay.dart';
 import 'widgets/global_nav_shell.dart';
 import 'widgets/promo_host.dart';
 
+/// whether Firebase initialized successfully at startup
+bool _firebaseReady = false;
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -34,6 +38,7 @@ void main() async {
     return true;
   };
 
+  _firebaseReady = false;
   try {
     await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform);
@@ -42,8 +47,10 @@ void main() async {
       persistenceEnabled: true,
       cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
     );
+    _firebaseReady = true;
   } catch (e) {
-    debugPrint('Firebase initialization failed: $e');
+    debugPrint('[Qarity Error] Firebase initialization failed: $e');
+    _firebaseReady = false;
   }
 
   // استهلاك نتيجة OAuth القادمة عبر إعادة التوجيه (وضع PWA المثبت على iOS)
@@ -127,8 +134,50 @@ class QarityApp extends StatelessWidget {
           navigatorObservers: [promoRouteObserver, appRouteTracker],
           initialRoute: AppRoutes.splash,
           onGenerateRoute: AppRoutes.onGenerateRoute,
+          home: _firebaseReady ? null : const _FirebaseUnavailableScreen(),
         );
       },
+    );
+  }
+}
+
+/// شاشة تُعرض عند فشل تهيئة Firebase — تُحذّر المستخدم بوضوح
+/// بدلاً من الاستمرار صامتاً والتسبب بأخطاء مربكة لاحقاً.
+class _FirebaseUnavailableScreen extends StatelessWidget {
+  const _FirebaseUnavailableScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.cloud_off, size: 64, color: Colors.redAccent),
+            const SizedBox(height: 16),
+            const Text(
+              'تعذر تهيئة خدمات Firebase',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'يرجى التحقق من الاتصال بالإنترنت وإعادة فتح التطبيق.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: Colors.grey),
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: () {
+                try {
+                  SystemChannels.platform.invokeMethod('SystemNavigator.pop');
+                } catch (_) {}
+              },
+              child: const Text('إنهاء التطبيق'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

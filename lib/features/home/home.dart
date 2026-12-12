@@ -20,7 +20,6 @@ import '../../services/notification_inbox_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/prayer_times_service.dart';
 import '../../services/update_service.dart';
-import '../../services/user_presence_service.dart';
 import '../../services/user_service.dart';
 import '../../services/weather_service.dart';
 import '../../widgets/alert_wisdom_bar.dart';
@@ -49,7 +48,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     GlobalNavShell.homeScrollToTopCallback = _scrollHomeToTop;
-    unawaited(UserPresenceService.instance.initialize());
     // اشتراك بقنوات البث الجماعي عند كل فتح — مع احترام إيقاف المستخدم
     // لها من «إعدادات الإشعارات» (يُعاد الاشتراك فقط إن كانت مفعّلة).
     WidgetsBinding.instance.addPostFrameCallback((_) async {

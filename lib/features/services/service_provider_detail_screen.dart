@@ -73,12 +73,14 @@ class _ServiceProviderDetailScreenState
       _resolved = routeArgs;
     } else if (routeArgs is Map && routeArgs['id'] != null) {
       final id = routeArgs['id'].toString();
-      _resolved = ServiceProvider(id: id, category: 'technicians', name: 'خدمة');
+      _resolved =
+          ServiceProvider(id: id, category: 'technicians', name: 'خدمة');
       _service.getById(id).then((p) {
         if (mounted && p != null) setState(() => _resolved = p);
       }).catchError((_) {});
     } else if (routeArgs is String && routeArgs.isNotEmpty) {
-      _resolved = ServiceProvider(id: routeArgs, category: 'technicians', name: 'خدمة');
+      _resolved =
+          ServiceProvider(id: routeArgs, category: 'technicians', name: 'خدمة');
       _service.getById(routeArgs).then((p) {
         if (mounted && p != null) setState(() => _resolved = p);
       }).catchError((_) {});
@@ -206,7 +208,8 @@ class _ServiceProviderDetailScreenState
       builder: (_) => ProviderFormSheet(
         category: provider.category,
         userId: _currentUid,
-        userName: authorName.isEmpty ? (provider.submittedByName ?? '') : authorName,
+        userName:
+            authorName.isEmpty ? (provider.submittedByName ?? '') : authorName,
         existing: provider,
         isAdmin: _canModerate,
       ),
@@ -223,7 +226,8 @@ class _ServiceProviderDetailScreenState
         _snack('تم حفظ التعديلات — عاد السجل إلى المراجعة');
       }
     } catch (e) {
-      _snack('تعذّر حفظ التعديل — تحقّق من الصلاحيات أو من الاتصال', error: true);
+      _snack('تعذّر حفظ التعديل — تحقّق من الصلاحيات أو من الاتصال',
+          error: true);
     }
   }
 
@@ -293,7 +297,8 @@ class _ServiceProviderDetailScreenState
                   item: FavoriteItem(
                     id: 'svc_${provider.id}',
                     targetId: provider.id,
-                    collection: provider.isEducational ? 'teachers' : 'technicians',
+                    collection:
+                        provider.isEducational ? 'teachers' : 'technicians',
                     title: provider.name,
                     subtitle: provider.displaySpecialty,
                     imageUrl: imageUrl,
@@ -344,7 +349,8 @@ class _ServiceProviderDetailScreenState
                       if (provider.isEducational) ...[
                         const SizedBox(height: 10),
                         _teachingCard(theme, provider, accent),
-                      ] else if (provider.category == ServiceCategory.agricultural) ...[
+                      ] else if (provider.category ==
+                          ServiceCategory.agricultural) ...[
                         const SizedBox(height: 10),
                         _agriculturalDetailCard(theme, provider, accent),
                       ],
@@ -510,7 +516,8 @@ class _ServiceProviderDetailScreenState
   static const double _kBody = 14.5;
 
   /// التمييز بلون القسم **حبرًا** لا أرضيةً: يبقى كما هو في الفاتح ويُفتّح في الداكن.
-  Color _ink(Color accent) => AppColors.inkOn(accent, Theme.of(context).brightness);
+  Color _ink(Color accent) =>
+      AppColors.inkOn(accent, Theme.of(context).brightness);
 
   Widget _photo(ThemeData theme, ServiceProvider provider, Color accent) {
     // الصورة الافتراضية للسجل التعليمي = صورة الصفة (mal / femal) ملء الإطار،
@@ -682,7 +689,8 @@ class _ServiceProviderDetailScreenState
             _factLine(theme, 'المراحل', provider.stageChips, accent,
                 icon: Icons.layers_rounded),
           if (provider.eduTypesLine.isNotEmpty)
-            _factLine(theme, 'النوع', provider.eduTypes, const Color(0xFF6A1B9A),
+            _factLine(
+                theme, 'النوع', provider.eduTypes, const Color(0xFF6A1B9A),
                 icon: Icons.category_rounded),
           if (university.isNotEmpty)
             _factLine(theme, 'جامعي', [university], accent,
@@ -713,13 +721,16 @@ class _ServiceProviderDetailScreenState
           ),
           const SizedBox(height: 10),
           if (provider.displaySpecialty.isNotEmpty)
-            _factLine(theme, 'نوع الخدمة / المعدة', [provider.displaySpecialty], accent,
+            _factLine(theme, 'نوع الخدمة / المعدة', [provider.displaySpecialty],
+                accent,
                 icon: Icons.handyman_rounded),
           if (provider.address.isNotEmpty)
-            _factLine(theme, 'نطاق العمل والموقع', [provider.address], const Color(0xFF2E7D32),
+            _factLine(theme, 'نطاق العمل والموقع', [provider.address],
+                const Color(0xFF2E7D32),
                 icon: Icons.location_on_rounded),
           if (provider.isFeatured)
-            _factLine(theme, 'حالة الاعتماد', ['مزود خدمة معتمد بالقرية ✓'], const Color(0xFFB8860B),
+            _factLine(theme, 'حالة الاعتماد', ['مزود خدمة معتمد بالقرية ✓'],
+                const Color(0xFFB8860B),
                 icon: Icons.verified_rounded),
         ],
       ),
@@ -969,7 +980,8 @@ class _ServiceProviderDetailScreenState
               c.photoUrl != null && c.photoUrl!.isNotEmpty
                   ? ''
                   : (c.userName.isNotEmpty ? c.userName.substring(0, 1) : '؟'),
-              style: TextStyle(color: _ink(accent), fontWeight: FontWeight.w900),
+              style:
+                  TextStyle(color: _ink(accent), fontWeight: FontWeight.w900),
             ),
           ),
           const SizedBox(width: 10),

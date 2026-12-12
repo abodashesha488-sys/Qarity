@@ -36,6 +36,15 @@ class WeatherService {
   static DateTime villageNow() =>
       DateTime.now().toUtc().add(Duration(seconds: tzOffsetSeconds));
 
+  /// تحويل سرعة الرياح من متر/ثانية (مخرج Open-Meteo) إلى كم/ساعة للعرض.
+  /// يُرجّع null إذا كانت القيمة غائبة، وصفرًا فقط إذا كانت السرعة حقيقية صفرًا.
+  static num? windSpeedKmh(dynamic speedMs) {
+    if (speedMs == null) return null;
+    final v = num.tryParse(speedMs.toString());
+    if (v == null) return null;
+    return (v * 3.6).roundToDouble();
+  }
+
   Uri _openMeteoUri() => Uri.parse(_openMeteoBase).replace(queryParameters: {
         'latitude': AppConfig.weatherLat.toStringAsFixed(4),
         'longitude': AppConfig.weatherLon.toStringAsFixed(4),

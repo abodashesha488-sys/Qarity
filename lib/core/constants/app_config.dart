@@ -3,12 +3,10 @@ class AppConfig {
   // مثال: flutter build web --dart-define=CLOUDINARY_CLOUD_NAME=xxx --dart-define=CLOUDINARY_UPLOAD_PRESET=yyy
   static const String cloudinaryCloudName = String.fromEnvironment(
     'CLOUDINARY_CLOUD_NAME',
-    defaultValue: 'ygfhtwug',
   );
 
   static const String cloudinaryUploadPreset = String.fromEnvironment(
     'CLOUDINARY_UPLOAD_PRESET',
-    defaultValue: 'eleraki',
   );
 
   // مفتاح ImgBB الاحتياطي يُقرأ من dart-define عند البناء.

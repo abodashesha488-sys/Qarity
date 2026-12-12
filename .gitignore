@@ -96,3 +96,7 @@ PROJECT_VAULT_GUIDE.md
 
 # Node modules
 node_modules/
+
+# بيانات المستخدمين الحساسة — لا تُرفع إلى جيت هب (تحتوي على passwordHash/salt)
+users.json
+*.json~

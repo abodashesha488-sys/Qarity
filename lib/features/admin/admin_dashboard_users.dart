@@ -30,10 +30,16 @@ class _UsersPageState extends State<_UsersPage> {
   /// طي وتوسيع شريط مرشحات النوع
   bool _showGenderFilter = false;
 
-  /// دور المستخدم الحالي من نفس سترة المستخدمين (يُحدّث في build).
-  /// يحدد ما إذا كان حساب المدير العام محمياً من إجراءاته: الأدمن المساعد
-  /// لا يستطيع حذف أو تنحية المدير العام (انظر _isProtectedGeneralAdmin).
-  String _actingRole = '';
+  /// يُحدّث الدور Acting من قائمة المستخدمين الحالية—يُستدعى من builder
+  // بعد توافر البيانات، وليس داخل build مباشرة.
+  String _computeActingRole(List<Map<String, dynamic>> all) {
+    for (final u in all) {
+      if (u['id'] == widget.currentUid) {
+        return (u['role'] ?? '').toString();
+      }
+    }
+    return '';
+  }
 
   static const _roleOptions = <String, (String, Color, IconData)>{
     'user': ('مستخدم', Colors.teal, Icons.person_rounded),
@@ -187,13 +193,9 @@ class _UsersPageState extends State<_UsersPage> {
 
         // دور المستخدم الحالي لمعرفة الحسابات المحمية من إجراءاته
         // (الأدمن المساعد لا يمسّ حساب المدير العام).
-        _actingRole = '';
-        for (final u in all) {
-          if (u['id'] == widget.currentUid) {
-            _actingRole = (u['role'] ?? '').toString();
-            break;
-          }
-        }
+        // يُحسب محلياً داخل builder وليس كتكليف للحقل، لتجنب تعديل
+        // حالة الويجت داخل طريقة البناء.
+        final actingRole = _computeActingRole(all);
 
         // الرقم التسلسلي = ترتيب التسجيل الفعلي (الأقدم = 1)، ثابت مهما تغيّر
         // الترتيب المعروض.
@@ -900,7 +902,8 @@ class _UsersPageState extends State<_UsersPage> {
                         }
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: _userCard(theme, row.user!, row.cardIndex),
+                          child: _userCard(theme, row.user!, row.cardIndex,
+                              actingRole),
                         );
                       },
                     ),
@@ -1129,7 +1132,8 @@ class _UsersPageState extends State<_UsersPage> {
   /// ونوع البائع وكل بيان يقرؤه المراجع بقي في `_showUserDetail` التي يفتحها
   /// النقر على البطاقة — فسطر ثانٍ تحتها كان يضاعف ارتفاع القائمة ويجعل عمود
   /// التاريخ يفيض على عرض الهاتف.
-  Widget _userCard(ThemeData theme, Map<String, dynamic> u, int index) {
+  Widget _userCard(ThemeData theme, Map<String, dynamic> u, int index,
+      String actingRole) {
     final uid = u['id'] as String;
     final role = (u['role'] ?? 'user').toString();
     final disabled = u['isActive'] == false;
@@ -1137,7 +1141,7 @@ class _UsersPageState extends State<_UsersPage> {
     final opt = _roleOptions[role] ?? _roleOptions['user']!;
     final serial = u['_serial'] as int? ?? index + 1;
     final photoUrl = (u['photoUrl'] ?? '').toString();
-    final protected = _isProtectedGeneralAdmin(role);
+    final protected = _isProtectedGeneralAdmin(role, actingRole);
 
     return Card(
       elevation: 0,
@@ -1150,7 +1154,7 @@ class _UsersPageState extends State<_UsersPage> {
             width: disabled ? 1.5 : 1),
       ),
       child: InkWell(
-        onTap: () => _showUserDetail(u),
+        onTap: () => _showUserDetail(u, actingRole),
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1229,7 +1233,7 @@ class _UsersPageState extends State<_UsersPage> {
                 icon: Icon(Icons.shield_rounded,
                     color: theme.colorScheme.primary, size: 20),
                 tooltip: protected ? 'محمي — للمدير العام فقط' : 'إدارة الحساب',
-                onPressed: protected ? null : () => _manage(context, u),
+                onPressed: protected ? null : () => _manage(context, u, actingRole),
                 visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
                     minimumSize: const Size(36, 36), padding: EdgeInsets.zero),
@@ -1267,7 +1271,7 @@ class _UsersPageState extends State<_UsersPage> {
   }
 
   // ───────────────────── شاشة تفاصيل المستخدم ─────────────────────
-  void _showUserDetail(Map<String, dynamic> u) {
+  void _showUserDetail(Map<String, dynamic> u, String actingRole) {
     final theme = Theme.of(context);
     // حذف الحساب فعلٌ لا رجعة فيه، فيبقى على الأحمر الهادئ لا `Colors.red`
     // الخام؛ وفي الداكن تُنار درجته حتى تُقرأ الكتابة والحدّ معًا.
@@ -1278,7 +1282,7 @@ class _UsersPageState extends State<_UsersPage> {
     final sellerType = (u['sellerType'] ?? '').toString();
     final disabled = u['isActive'] == false;
     final isSelf = u['id'] == widget.currentUid;
-    final protected = _isProtectedGeneralAdmin(role);
+    final protected = _isProtectedGeneralAdmin(role, actingRole);
 
     showModalBottomSheet(
       context: context,
@@ -1400,7 +1404,7 @@ class _UsersPageState extends State<_UsersPage> {
                             style: TextStyle(color: theme.colorScheme.primary)),
                         onPressed: () {
                           Navigator.pop(ctx);
-                          _manage(context, u);
+                          _manage(context, u, actingRole);
                         },
                       ),
                     ),
@@ -1418,7 +1422,8 @@ class _UsersPageState extends State<_UsersPage> {
                           Navigator.pop(ctx);
                           await _confirmDelete(context, u['id'] as String,
                               u['name']?.toString() ?? '',
-                              role: (u['role'] ?? 'user').toString());
+                              role: (u['role'] ?? 'user').toString(),
+                              actingRole: actingRole);
                         },
                       ),
                     ),
@@ -1495,7 +1500,8 @@ class _UsersPageState extends State<_UsersPage> {
   }
 
   // ───────────────────── لوحة إدارة الحساب ─────────────────────
-  Future<void> _manage(BuildContext context, Map<String, dynamic> u) async {
+  Future<void> _manage(BuildContext context, Map<String, dynamic> u,
+      String actingRole) async {
     final uid = u['id'] as String;
     final role = (u['role'] ?? 'user').toString();
     final name = u['name']?.toString() ?? '';
@@ -1504,9 +1510,9 @@ class _UsersPageState extends State<_UsersPage> {
     final active = u['isActive'] != false;
     final isSelf = uid == widget.currentUid;
     final service = widget.adminService;
-    final isGeneralAdmin = _actingRole == 'admin';
+    final isGeneralAdmin = actingRole == 'admin';
     // حساب المدير العام محمي: الأدمن المساعد لا يغيّر دوره ولا يحذفه.
-    final protected = _isProtectedGeneralAdmin(role);
+    final protected = _isProtectedGeneralAdmin(role, actingRole);
     // الحذف فعل لا رجعة فيه: الأحمر الهادئ لا `Colors.red` الخام، ويُزار
     // سطوعه في الداكن حتى تُقرأ الكتابة والحدّ معًا.
     final deleteInk =
@@ -1723,7 +1729,8 @@ class _UsersPageState extends State<_UsersPage> {
                         side: BorderSide(color: deleteInk)),
                     onPressed: () async {
                       Navigator.pop(ctx);
-                      await _confirmDelete(context, uid, name, role: role);
+                      await _confirmDelete(context, uid, name, role: role,
+                          actingRole: actingRole);
                     },
                     icon: const Icon(Icons.delete_outline_rounded),
                     label: const Text('حذف المستخدم نهائياً'),
@@ -1739,8 +1746,8 @@ class _UsersPageState extends State<_UsersPage> {
   /// حساب المدير العام محمي من المستخدم الحالي فقط إذا كان هذا المستخدم
   /// أدمن مساعد (ليس مديراً عاماً) — لا يستطيع حذفه أو تنحية دوره. القواعد
   /// في firestore.rules ترفض العملية من الخادم أيضاً كحماية مزدوجة.
-  bool _isProtectedGeneralAdmin(String targetRole) {
-    return targetRole == 'admin' && _actingRole == 'assistant_admin';
+  bool _isProtectedGeneralAdmin(String targetRole, String actingRole) {
+    return targetRole == 'admin' && actingRole == 'assistant_admin';
   }
 
   static String _roleHint(String role) {
@@ -1786,11 +1793,11 @@ class _UsersPageState extends State<_UsersPage> {
   }
 
   Future<void> _confirmDelete(BuildContext context, String uid, String name,
-      {required String role}) async {
+      {required String role, required String actingRole}) async {
     // حماية مزدوجة: القواعد ترفض ذلك أيضاً، لكن نمنع المحاولة هنا برسالة واضحة.
-    // الفحص بدور الهدف الحقيقي: تمرير دور ثابت كان يمنع الأدمن المساعد من حذف
+    // الفحص بدور الهدف الحقيقي: تمرير دور ثابت كان يمنع الأدمن مساعد من حذف
     // أي حساب برسالة مضلّلة عن المدير العام.
-    if (_isProtectedGeneralAdmin(role)) {
+    if (_isProtectedGeneralAdmin(role, actingRole)) {
       _snack('لا يمكنك حذف حساب المدير العام');
       return;
     }
