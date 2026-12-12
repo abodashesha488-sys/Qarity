@@ -13,7 +13,9 @@ service cloud.firestore {
     function myRole() {
       return (('role' in request.auth.token)
         ? request.auth.token.role
-        : roleFromDoc(request.auth.uid));
+        : (('role' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+          ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+          : 'user'));
     }
 
     // حالة تفعيل الحساب من custom claims (لا قراءة Firestore)
@@ -21,13 +23,6 @@ service cloud.firestore {
     function myActive() {
       return !(('isActive' in request.auth.token)
         && request.auth.token.isActive == false);
-    }
-
-    // بديل读取 من مستند Firestore إذا لم تكن custom claims محددة (للتوافق مع الحسابات القديمة)
-    function roleFromDoc(uid) {
-      return (('role' in get(/databases/$(database)/documents/users/$(uid)).data)
-        ? get(/databases/$(database)/documents/users/$(uid)).data.role
-        : 'user');
     }
 
     // الحساب المفعّل فقط يكتب — يُقرّر من custom claims دون قراءة مستند المستخدم
@@ -135,7 +130,7 @@ service cloud.firestore {
       // القراءة الفردية مسموحة للمسجّلين (عرض اسم/هاتف البائع في الطلبات والمراجعات)
       // أما سرد القائمة كلها فللأدمن فقط (لوحة التحكم ← المستخدمون).
       allow get: if isSignedIn();
-      allow list: if isSignedIn();
+      allow list: if isAdmin() || isCommercialAdmin();
 
       // الإنشاء للمالك نفسه فقط، بحساب عادي، ولا يُنشئ نفسه أدمن/أدمن مساعد/مدير طبي/معطّلاً.
       allow create: if isSignedIn() && request.auth.uid == userId
