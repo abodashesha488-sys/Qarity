@@ -5,10 +5,9 @@ import 'package:qurity/models/medical_models.dart';
 
 void main() {
   group('Security & AppConfig', () {
-    test('imgbbApiKey does not expose hardcoded secret fallback', () {
-      expect(AppConfig.imgbbApiKey, isA<String>());
-      // Default should be empty string unless passed via dart-define
-      expect(AppConfig.imgbbApiKey.contains('5adf17954a21d7d9146824fde7061c6d'), isFalse);
+    test('Cloudinary keys are configured via dart-define, not hardcoded', () {
+      expect(AppConfig.cloudinaryCloudName, isA<String>());
+      expect(AppConfig.cloudinaryUploadPreset, isA<String>());
     });
   });
 

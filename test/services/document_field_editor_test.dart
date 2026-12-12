@@ -25,9 +25,6 @@ class _FakeUploader implements ImageUploadService {
   }
 
   @override
-  String? extractDeleteKey(String imageUrl) => null;
-
-  @override
   Future<void> deleteImage(String imageUrl) async {}
 }
 

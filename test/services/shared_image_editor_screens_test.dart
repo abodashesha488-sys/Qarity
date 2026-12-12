@@ -409,16 +409,6 @@ void main() {
           contains('FullFitImage.measure('));
     });
 
-    test('(٤) مفتاح الحذف يُستخرج من الرابط فقط، والمسار القديم يمر بلا حذف',
-        () {
-      final service = ImageUploadService();
-      expect(service.extractDeleteKey('https://i.ibb.co/x/a.jpg?delete_key=k9'),
-          'k9');
-      expect(service.extractDeleteKey('https://i.ibb.co/x/a.jpg'), isNull,
-          reason: 'السجل القديم بلا delete_url يبقى كما هو ولا يُرمى طلب');
-      expect(service.extractDeleteKey(''), isNull);
-    });
-
     test('(٤) حذف المستند يزيل الروابط وينادي deleteImage لكل رابط', () {
       // مسار الأدمن الخاص به، ومسار المالك المشترك عبر OwnerContentService.
       for (final path in [
@@ -479,9 +469,6 @@ class _Uploader implements ImageUploadService {
     if (fail) throw Exception('لم يرجع الخدمة رابط الصورة');
     return 'https://cdn.test/up$calls.jpg';
   }
-
-  @override
-  String? extractDeleteKey(String imageUrl) => null;
 
   @override
   Future<void> deleteImage(String imageUrl) async {}
