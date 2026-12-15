@@ -530,6 +530,36 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       String collection, String docId, String action) async {
     final key = '${action}_${collection}_$docId';
     if (_busyActions.contains(key)) return;
+
+    // تأكيد قبل أي حذف
+    if (action == 'delete') {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18)),
+          title: const Text('تأكيد الحذف'),
+          content: Text(
+              'سيُحذف هذا العنصر نهائياً ولن يظهر لأي مستخدم. هل أنت متأكد؟'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.error,
+              ),
+              child: const Text('حذف',
+                  style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true) return;
+    }
+
     setState(() => _busyActions.add(key));
     try {
       if (collection == 'upgrade_requests') {
@@ -537,13 +567,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         final isGenAdmin = await _adminService.isGeneralAdminUser(uid);
         if (!isGenAdmin) {
           if (!mounted) return;
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            const SnackBar(
-              content: Text(
-                  'الموافقة على طلبات الترقية وتغيير الصلاحيات محصورة بالمدير العام فقط'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          ScaffoldMessenger.of(context)
+            ..clearSnackBars()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text(
+                    'الموافقة على طلبات الترقية وتغيير الصلاحيات محصورة بالمدير العام فقط'),
+                backgroundColor: Colors.red,
+              ),
+            );
           return;
         }
         if (!mounted) return;
@@ -584,23 +616,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         }
       }
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text(
-              'تم ${action == 'approve' ? 'الموافقة' : action == 'reject' ? 'الرفض' : 'الحذف'} بنجاح',
-              style: const TextStyle(color: Colors.white)),
-          backgroundColor: AppColors.primary,
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+                'تم ${action == 'approve' ? 'الموافقة' : action == 'reject' ? 'الرفض' : 'الحذف'} بنجاح',
+                style: const TextStyle(color: Colors.white)),
+            backgroundColor: AppColors.primary,
+          ),
+        );
       await _logAudit(action, collection, docId);
       _refreshStats();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
           // أرضية الشريط لون ثابت في السمتين بينما حبره الافتراضي في الداكن
           // داكن ⇒ البياض يُثبَّت، والأحمر هو الهادئ لا `Colors.red` الساطع.
           SnackBar(
-              content: Text('خطأ: $e',
+              content: Text('تعذّر تنفيذ الإجراء: $e',
                   style: const TextStyle(color: Colors.white)),
               backgroundColor: AppColors.error));
     } finally {
