@@ -1,6 +1,6 @@
 part of 'admin_dashboard.dart';
 
-// ═══════════════════════════ Users (إدارة الأدوار) ═══════════════════════════
+// ══════════════════════════ Users (إدارة الأدوار) ═══════════════════════════
 class _UsersPage extends StatefulWidget {
   const _UsersPage({
     required this.adminService,

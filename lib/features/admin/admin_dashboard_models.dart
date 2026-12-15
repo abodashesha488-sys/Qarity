@@ -103,7 +103,7 @@ class _PageHeader extends StatelessWidget {
     // الفاتح أصلًا.
     final badgeInk = AppColors.readableInk(color, theme.brightness);
     // القرص المصمت خلف الأيقونة يرسم التمييز نفسه، فيُفتَّح سطوعه وحده حتى
-    // يجتاز البياضُ فوقه 3.0 — وإلا اختفت أيقونة العنبري والسماوي.
+    // يجتاز البياضُ فوقه 3.0 — إلا اختفت أيقونة العنبري والسماوي.
     final plate = AppColors.readablePlate(color);
     final hasCount = count != null || countLabel != null;
     final badge = hasCount

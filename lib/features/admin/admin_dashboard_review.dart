@@ -1,6 +1,6 @@
 part of 'admin_dashboard.dart';
 
-// ═══════════════════════════ Review ═══════════════════════════
+// ══════════════════════════ Review ═══════════════════════════
 class _ReviewPage extends StatefulWidget {
   const _ReviewPage({
     super.key,
