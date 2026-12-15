@@ -208,7 +208,10 @@ class AdminService {
       {bool strict = false}) async {
     try {
       if (_clientFilteredPending.contains(collection)) {
-        final snap = await _firestore.collection(collection).get();
+        final snap = await _firestore
+            .collection(collection)
+            .limit(200)
+            .get();
         return snap.docs.where((d) => _isPendingDoc(d.data())).length;
       }
       final snap = await _firestore
