@@ -177,6 +177,23 @@ service cloud.firestore {
                     || (isOwner(userId) && resource.data.role != 'admin');
     }
 
+    // ───────────────────────── سجل التدقيق الإداري ─────────────────────────
+    match /admin_audit_log/{docId} {
+      // القراءة للأدمن فقط
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      // الكتابة فقط لل servidor (من خلال Dart كود اللوحة) — لا يمكن للمستخدمين الكتابة مباشرة
+      allow create: if isAdmin()
+        && ('action' in request.resource.data)
+        && ('targetCollection' in request.resource.data)
+        && ('targetDocId' in request.resource.data)
+        && ('performedBy' in request.resource.data)
+        && ('performedAt' in request.resource.data);
+      // لا تحديث ولا حذف لسجلات التدقيق — لا مسح للأدلة
+      allow update: if false;
+      allow delete: if false;
+    }
+
     // ───────────────────────── إحصائيات التطبيق وتواجد المستخدمين ─────────────────────────
     match /app_stats/{statId} {
       // إحصائيات عامة للقراءة للجميع (إجمالي المسجلين، عدادات عامة)

@@ -32,6 +32,7 @@ import '../../models/village_content_models.dart';
 import '../../routes/app_routes.dart';
 import '../../services/admin_service.dart';
 import '../../services/alert_service.dart';
+import '../../services/audit_service.dart';
 import '../../services/image_upload_service.dart';
 import '../../services/notification_inbox_service.dart';
 import '../../services/promo_service.dart';
@@ -68,6 +69,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     with SingleTickerProviderStateMixin {
   final AdminService _adminService = AdminService();
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   late TabController _tabController;
   int _reviewNav = 0;
@@ -590,6 +592,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           backgroundColor: AppColors.primary,
         ),
       );
+      await _logAudit(action, collection, docId);
       _refreshStats();
     } catch (e) {
       if (!mounted) return;
@@ -635,5 +638,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         ],
       ),
     );
+  }
+
+  /// تسجيل الإجراء الإداري في سجل التدقيق مع جلب اسم المستخدم المنفذ.
+  Future<void> _logAudit(String action, String collection, String docId) async {
+    try {
+      final uid = _auth.currentUser?.uid ?? '';
+      final userDoc = await _firestore.collection('users').doc(uid).get();
+      final userName = userDoc.exists
+          ? (userDoc.data()?['name'] ?? userDoc.data()?['email'] ?? 'مستخدم غير معروف')
+          : 'مستخدم غير معروف';
+      await AuditService().log(
+        action: action,
+        targetCollection: collection,
+        targetDocId: docId,
+        performedBy: uid,
+        performedByName: userName,
+      );
+    } catch (_) {
+      // فشل تسجيل التدقيق لا يجب أن يعيق سير العمل الأساسي
+    }
   }
 }
