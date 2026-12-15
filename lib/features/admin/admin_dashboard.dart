@@ -228,6 +228,41 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
     } catch (_) {}
   }
 
+  /// كاش عدادات المعلّقات محلياً لمدة 5 دقائق لتقليل قراءات Firestore المتكررة.
+  static const String _kPendingCountsCacheKey = 'admin_pending_counts_cache';
+  static const Duration _kPendingCountsCacheTtl = Duration(minutes: 5);
+
+  /// تحميل العدادات من الكاش المحلي إذا كانت غير منتهية الصلاحية.
+  Future<Map<String, int>?> _loadPendingCountsCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cached = prefs.getString(_kPendingCountsCacheKey);
+      final savedAt = prefs.getInt('${_kPendingCountsCacheKey}_at');
+      if (cached == null || savedAt == null) return null;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - savedAt > _kPendingCountsCacheTtl.inMilliseconds) return null;
+      final decoded = jsonDecode(cached) as Map<String, dynamic>;
+      return decoded.map((k, v) => MapEntry(k, v as int));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// حفظ العدادات في الكاش المحلي مع زمن الحفظ.
+  Future<void> _savePendingCountsCache(Map<String, int> counts) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _kPendingCountsCacheKey,
+        jsonEncode(counts),
+      );
+      await prefs.setInt(
+        '${_kPendingCountsCacheKey}_at',
+        DateTime.now().millisecondsSinceEpoch,
+      );
+    } catch (_) {}
+  }
+
   void _onTabChanged() {
     // تحديث عند التبديل بين التبويبات
     if (_tabController.indexIsChanging) {
@@ -258,11 +293,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
 
   Future<void> _loadPendingCounts() async {
     try {
+      // محاولة القراءة من الكاش المحلي أولاً لتقليل قراءات Firestore
+      final cached = await _loadPendingCountsCache();
+      if (cached != null) {
+        if (!mounted) return;
+        setState(() => _counts = cached);
+        // تحديث الكاش في الخلفية بدون انتظار
+        unawaited(_refreshPendingCountsFromServer());
+        return;
+      }
+
+      final counts = await _adminService.fetchPendingCounts();
+      final groups = await _loadGroupCounts();
+      if (!mounted) return;
+      final merged = <String, int>{};
+      merged.addAll(counts);
+      merged.addAll(groups);
+      merged.addAll(_recounted);
+      await _savePendingCountsCache(merged);
+      setState(() => _counts = merged);
+    } catch (_) {}
+  }
+
+  /// تحديث العدادات من السيرفر في الخلفية (بعد عرض الكاش للمستخدم).
+  Future<void> _refreshPendingCountsFromServer() async {
+    try {
       final counts = await _adminService.fetchPendingCounts();
       final groups = await _loadGroupCounts();
       if (!mounted) return;
       counts.addAll(groups);
       counts.addAll(_recounted);
+      await _savePendingCountsCache(counts);
+      if (!mounted) return;
       setState(() => _counts = counts);
     } catch (_) {}
   }
