@@ -1650,6 +1650,10 @@ class _UsersPageState extends State<_UsersPage> {
                               }
                             : null,
                     onSaveRoles: (rolesList, managedIds) async {
+                      // طلب تأكيد كلمة المرور قبل تغيير الأدوار (إجراء حساس)
+                      final confirmed = await _confirmPasswordDialog(ctx);
+                      if (confirmed != true) return;
+
                       await service.setUserRoles(
                         uid,
                         rolesList,
@@ -1790,6 +1794,72 @@ class _UsersPageState extends State<_UsersPage> {
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ));
+  }
+
+  /// طلب تأكيد كلمة المرور قبل إجراء حساس (تغيير أدوار، حذف حساب).
+  /// يعرض حقل كلمة مرور وتتحقق من مطابقتها لكلمة مرور الأدمن الحالي عبر
+  /// Firebase Auth (re-authenticate). إذا تعطلت المصادقة، يُرفض الإجراء.
+  Future<bool?> _confirmPasswordDialog(BuildContext context) async {
+    final passwordController = TextEditingController();
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text('تأكيد الهوية'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+                'هذا إجراء حساس (تغيير أدوار المستخدم). يرجى كتابة كلمة مرور حسابك للمتابعة:'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: passwordController,
+              decoration: const InputDecoration(
+                hintText: 'كلمة المرور',
+                border: OutlineInputBorder(),
+              ),
+              obscureText: true,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء')),
+          FilledButton(
+              onPressed: passwordController.text.isNotEmpty
+                  ? () async {
+                      try {
+                        final user = FirebaseAuth.instance.currentUser;
+                        if (user == null) {
+                          Navigator.pop(ctx, false);
+                          return;
+                        }
+                        await user.reauthenticateWithCredential(
+                          EmailAuthProvider.credential(
+                              email: user.email ?? '', password: passwordController.text),
+                        );
+                        Navigator.pop(ctx, true);
+                      } catch (_) {
+                        // كلمة مرور خاطئة - لا تفعل شيئًا، يبقى الحوار مفتوحاً
+                        ScaffoldMessenger.of(ctx)
+                          ..clearSnackBars()
+                          ..showSnackBar(const SnackBar(
+                            content: Text('كلمة المرور غير صحيحة'),
+                            backgroundColor: AppColors.error,
+                          ));
+                      }
+                    }
+                  : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+              ),
+              child: const Text('تأكيد',
+                  style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      );
   }
 
   Future<void> _confirmDelete(BuildContext context, String uid, String name,

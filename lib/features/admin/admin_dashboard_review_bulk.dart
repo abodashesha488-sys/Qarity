@@ -50,6 +50,7 @@ mixin _ReviewBulkMixin on State<_ReviewPage> {
 
   /// تنفيذ إجراء جماعي على كل العناصر المحددة. يطلب تأكيداً أولاً،
   /// وسبب رفض إلزامي (notes) كي يصل لمقدم المحتوى.
+  /// للحذف الجماعي: يُطلب كتابة كلمة "تأكيد" نصياً لمنع الحذف عن طريق الخطأ.
   Future<void> bulkAction(String action) async {
     if (selectedIds.isEmpty) return;
 
@@ -87,27 +88,53 @@ mixin _ReviewBulkMixin on State<_ReviewPage> {
     widget.onItemChanged();
   }
 
+  /// نافذة تأكيد الإجراء الجماعي.
+  /// للحذف: يُطلب كتابة كلمة "تأكيد" نصياً في حقل لمنع النقر الخاطئ.
   Future<bool?> _confirmBulkDialog(String action) {
     final verb = action == 'approve'
         ? 'الموافقة على'
         : action == 'reject'
             ? 'رفض'
             : 'حذف';
+    final isDelete = action == 'delete';
+
+    // حقل النص للتأكيد النصي (يُستخدم للحذف فقط)
+    final confirmController = TextEditingController();
+
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('تأكيد $verb الجماعي'),
-        content: Text(
-            'سيتم $verb ${selectedIds.length} عنصر. هل أنت متأكد؟'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+                'سيتم $verb ${selectedIds.length} عنصر. هل أنت متأكد؟'),
+            if (isDelete) ...[
+              const SizedBox(height: 16),
+              const Text('للحذف الجماعي، اكتب كلمة "تأكيد" أدناه:',
+                  style: TextStyle(fontSize: 12, color: AppColors.error)),
+              TextField(
+                controller: confirmController,
+                decoration: const InputDecoration(
+                  hintText: 'تأكيد',
+                  border: OutlineInputBorder(),
+                ),
+                maxLength: 10,
+              ),
+            ],
+          ],
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('إلغاء')),
-          if (action == 'delete')
-            // الحذف وحده أرضية حمراء هادئة، ومعها البياض يُثبَّت لأن
-            // `onPrimary` في الداكن داكنٌ مثله فلا يُقرأ فوق الأحمر.
+          if (isDelete)
+            // الزر معطل حتى يُكتب "تأكيد" 정확히
             FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
+              onPressed: confirmController.text.trim() == 'تأكيد'
+                  ? () => Navigator.pop(ctx, true)
+                  : null,
               style: FilledButton.styleFrom(
                   backgroundColor: AppColors.error,
                   foregroundColor: Colors.white),
