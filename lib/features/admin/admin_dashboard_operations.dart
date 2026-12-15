@@ -24,14 +24,14 @@ class _OperationsHubPageState extends State<_OperationsHubPage> {
   @override
   void initState() {
     super.initState();
-    _selectedTool = widget.initialTool.clamp(0, 4);
+    _selectedTool = widget.initialTool.clamp(0, 5);
   }
 
   @override
   void didUpdateWidget(covariant _OperationsHubPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialTool != oldWidget.initialTool) {
-      _selectedTool = widget.initialTool.clamp(0, 4);
+      _selectedTool = widget.initialTool.clamp(0, 5);
     }
   }
 
@@ -106,6 +106,13 @@ class _OperationsHubPageState extends State<_OperationsHubPage> {
                     icon: Icons.storefront_rounded,
                     color: const Color(0xFF16A34A),
                   ),
+                  const SizedBox(width: 8),
+                  _buildToolTab(
+                    index: 5,
+                    label: 'سجل التدقيق',
+                    icon: Icons.history_rounded,
+                    color: AppColors.primary,
+                  ),
                 ],
               ),
             ),
@@ -120,6 +127,7 @@ class _OperationsHubPageState extends State<_OperationsHubPage> {
                 _PromosPage(currentUid: widget.currentUid),
                 const _ReportsPage(),
                 const GroupDealsAdminScreen(isEmbedded: true),
+                const AdminAuditLogScreen(),
               ],
             ),
           ),

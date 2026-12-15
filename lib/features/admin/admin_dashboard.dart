@@ -46,6 +46,8 @@ import '../home/widgets/home_stats_sheet.dart';
 import 'all_users_directory_screen.dart';
 import 'group_deals_admin_screen.dart';
 
+import 'admin_dashboard_audit_log.dart';
+
 part 'admin_dashboard_alerts.dart';
 part 'admin_dashboard_broadcast.dart';
 part 'admin_dashboard_models.dart';
