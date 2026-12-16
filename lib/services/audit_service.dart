@@ -1,9 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// خدمة سجل التدقيق الإداري — تسجل كل إجراء إداري (موافقة/رفض/حذف/تعديل)
-/// في مجموعة `admin_audit_log` مع أمر cannot to be deleted or updated.
+/// في مجموعة `admin_audit_log` مع أمر لا يمكن حذفه أو تحديثه.
 class AuditService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseFirestore _firestore;
+
+  /// يُنشئ الخدمة مع مثيل Firestore معين (للاختبارات) أو يستخدم المثيل الافتراضي.
+  AuditService([FirebaseFirestore? firestore])
+      : _firestore = firestore ?? FirebaseFirestore.instance;
 
   /// تسجيل إجراء إداري في سجل التدقيق.
   /// [action] نوع الإجراء: approve / reject / delete / edit / publish / set_role / enable_user / disable_user
