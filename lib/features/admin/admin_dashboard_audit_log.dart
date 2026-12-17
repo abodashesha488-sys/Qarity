@@ -74,52 +74,69 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
   }
 
   void _showFilterDialog() {
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('تصفية سجل التدقيق'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('تصفية حسب الإجراء:'),
-            _FilterChipRow(
-              label: 'الكل',
-              value: null,
-              current: _filterAction,
-              onChanged: (v) => setState(() => _filterAction = v),
-            ),
-            _FilterChipRow(
-              label: 'موافقة',
-              value: 'approve',
-              current: _filterAction,
-              onChanged: (v) => setState(() => _filterAction = v),
-            ),
-            _FilterChipRow(
-              label: 'رفض',
-              value: 'reject',
-              current: _filterAction,
-              onChanged: (v) => setState(() => _filterAction = v),
-            ),
-            _FilterChipRow(
-              label: 'حذف',
-              value: 'delete',
-              current: _filterAction,
-              onChanged: (v) => setState(() => _filterAction = v),
-            ),
-            _FilterChipRow(
-              label: 'تعديل',
-              value: 'edit',
-              current: _filterAction,
-              onChanged: (v) => setState(() => _filterAction = v),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('تصفية سجل التدقيق'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('تصفية حسب الإجراء:'),
+              _FilterChipRow(
+                label: 'الكل',
+                value: null,
+                current: _filterAction,
+                onChanged: (v) {
+                  setState(() => _filterAction = v);
+                  setDialogState(() {});
+                },
+              ),
+              _FilterChipRow(
+                label: 'موافقة',
+                value: 'approve',
+                current: _filterAction,
+                onChanged: (v) {
+                  setState(() => _filterAction = v);
+                  setDialogState(() {});
+                },
+              ),
+              _FilterChipRow(
+                label: 'رفض',
+                value: 'reject',
+                current: _filterAction,
+                onChanged: (v) {
+                  setState(() => _filterAction = v);
+                  setDialogState(() {});
+                },
+              ),
+              _FilterChipRow(
+                label: 'حذف',
+                value: 'delete',
+                current: _filterAction,
+                onChanged: (v) {
+                  setState(() => _filterAction = v);
+                  setDialogState(() {});
+                },
+              ),
+              _FilterChipRow(
+                label: 'تعديل',
+                value: 'edit',
+                current: _filterAction,
+                onChanged: (v) {
+                  setState(() => _filterAction = v);
+                  setDialogState(() {});
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إغلاق'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('إغلاق'),
-          ),
-        ],
       ),
     );
   }
@@ -154,7 +171,7 @@ class _AuditSummaryCard extends StatelessWidget {
   }
 }
 
-/// 개별 سجل تدقيق
+/// عنصر سجل تدقيق مفرد
 class _AuditLogTile extends StatelessWidget {
   final Map<String, dynamic> data;
 

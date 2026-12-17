@@ -43,22 +43,25 @@ class AuditService {
     String? performedBy,
     int limit = 100,
   }) {
-    Query query = _firestore
+    final query = _firestore
         .collection('admin_audit_log')
         .orderBy('performedAt', descending: true)
         .limit(limit);
 
-    if (action != null) {
-      query = query.where('action', isEqualTo: action);
-    }
-    if (targetCollection != null) {
-      query = query.where('targetCollection', isEqualTo: targetCollection);
-    }
-    if (performedBy != null) {
-      query = query.where('performedBy', isEqualTo: performedBy);
-    }
-
-    return query.snapshots().map((snapshot) => snapshot.docs);
+    return query.snapshots().map((snapshot) {
+      return snapshot.docs.where((doc) {
+        final data = doc.data();
+        if (action != null && data['action'] != action) return false;
+        if (targetCollection != null &&
+            data['targetCollection'] != targetCollection) {
+          return false;
+        }
+        if (performedBy != null && data['performedBy'] != performedBy) {
+          return false;
+        }
+        return true;
+      }).toList();
+    });
   }
 
   /// عدد سجلات التدقيق (لشارة العداد).
