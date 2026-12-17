@@ -45,3 +45,4 @@ analyzer:
     invalid_assignment: warning
     missing_return: error
     dead_code: info
+    deprecated_member_use: ignore
