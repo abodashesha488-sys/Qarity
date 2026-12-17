@@ -1839,9 +1839,11 @@ class _UsersPageState extends State<_UsersPage> {
                           EmailAuthProvider.credential(
                               email: user.email ?? '', password: passwordController.text),
                         );
+                        if (!ctx.mounted) return;
                         Navigator.pop(ctx, true);
                       } catch (_) {
                         // كلمة مرور خاطئة - لا تفعل شيئًا، يبقى الحوار مفتوحاً
+                        if (!ctx.mounted) return;
                         ScaffoldMessenger.of(ctx)
                           ..clearSnackBars()
                           ..showSnackBar(const SnackBar(

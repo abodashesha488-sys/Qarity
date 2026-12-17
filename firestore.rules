@@ -7,81 +7,89 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // دور المستخدم من custom claims في Firebase Auth (لا قراءة Firestore)
-    // تُضبط عند إنشاء الحساب أو عبر لوحة الإدارة وتُخزّن في التوكن.
-    // للقادمين القدامى بدون custom claim، تُقرأ من مستند Firestore كبديل.
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // دور المستخدم من custom claims مع بديل قراءة مستند Firestore (لخطة Spark والحسابات القديمة).
     function myRole() {
       return (('role' in request.auth.token)
         ? request.auth.token.role
-        : (('role' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-          ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : (('role' in me().data)
+          ? me().data.role
           : 'user'));
     }
 
-    // حالة تفعيل الحساب من custom claims (لا قراءة Firestore)
-    // للقادمين القدامى بدون الحقل، يُفترض أن الحساب مفعّل.
-    function myActive() {
-      return !(('isActive' in request.auth.token)
-        && request.auth.token.isActive == false);
+    function hasAnyRole(allowed) {
+      return myRole() in allowed
+        || (me().data.get('roles', []) is list && me().data.get('roles', []).hasAny(allowed));
     }
 
-    // الحساب المفعّل فقط يكتب — يُقرّر من custom claims دون قراءة مستند المستخدم
+    // حالة تفعيل الحساب من custom claims مع بديل Firestore.
+    function myActive() {
+      return !(('isActive' in request.auth.token)
+        && request.auth.token.isActive == false)
+        && (!('isActive' in me().data) || me().data.isActive != false);
+    }
+
     function accountActive() {
       return isSignedIn() && myActive();
     }
 
-    // المدير العام فقط (role == 'admin') من custom claims
+    // المدير العام فقط (role == 'admin')
     function isGeneralAdmin() {
       return accountActive() && myRole() == 'admin';
     }
 
-    // أي مدير: المدير العام أو «الأدمن المساعد» (assistant_admin) من custom claims
+    // أي مدير: المدير العام أو «الأدمن المساعد» (assistant_admin)
     function isAdmin() {
-      return accountActive() && myRole() in ['admin', 'assistant_admin'];
+      return accountActive() && hasAnyRole(['admin', 'assistant_admin']);
     }
 
-    // مدير المركز الطبي الخيري: دوره medical_admin (أو أي مدير) من custom claims
+    // مدير المركز الطبي الخيري: دوره medical_admin (أو أي مدير)
     // صلاحيته محصورة في عيادات المركز الخيري فقط.
     function isCenterAdmin() {
       return accountActive() &&
-        myRole() in ['admin', 'assistant_admin', 'medical_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'medical_admin']);
     }
 
     function isAgriculturalAdmin() {
       return accountActive() &&
-        myRole() in ['admin', 'assistant_admin', 'agricultural_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'agricultural_admin']);
     }
 
     function isLegalAdmin() {
       return accountActive() &&
-        myRole() in ['admin', 'assistant_admin', 'legal_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'legal_admin']);
     }
 
     function isHeritageAdmin() {
       return accountActive() &&
-        myRole() in ['admin', 'assistant_admin', 'heritage_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'heritage_admin']);
     }
 
     function isInstitutionManager(instId) {
       return accountActive()
-        && (myRole() in ['admin', 'assistant_admin', 'heritage_admin']
-            || (myRole() == 'institution_admin'
-                && instId in (('managedInstitutionIds' in request.auth.token) ? request.auth.token.managedInstitutionIds : [])));
+        && (hasAnyRole(['admin', 'assistant_admin', 'heritage_admin'])
+            || (hasAnyRole(['institution_admin'])
+                && instId in (('managedInstitutionIds' in request.auth.token)
+                    ? request.auth.token.managedInstitutionIds
+                    : me().data.get('managedInstitutionIds', []))));
     }
 
     function isSportsAdmin() {
       return accountActive() &&
-        myRole() in ['admin', 'assistant_admin', 'sports_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'sports_admin']);
     }
 
     function isCommercialAdmin() {
       return accountActive() &&
-        myRole() in ['admin', 'assistant_admin', 'commercial_admin'];
+        hasAnyRole(['admin', 'assistant_admin', 'commercial_admin']);
     }
 
     function isDeliveryAgent() {
       return accountActive() &&
-        myRole() in ['admin', 'assistant_admin', 'commercial_admin', 'delivery_agent', 'wassalni_driver'];
+        hasAnyRole(['admin', 'assistant_admin', 'commercial_admin', 'delivery_agent', 'wassalni_driver']);
     }
 
     function isOwner(userId) {
@@ -132,10 +140,7 @@ service cloud.firestore {
       // يُقرأ الدور مباشرة من مستند المستخدم في Firestore كبديل للتوكن،
       // فالحسابات القديمة قد لا تحمل custom claims في Firebase Auth.
       allow get: if isSignedIn();
-      allow list: if isSignedIn()
-        && (('role' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-          ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'assistant_admin']
-          : false);
+      allow list: if isAdmin() || isCommercialAdmin();
 
       // الإنشاء للمالك نفسه فقط، بحساب عادي، ولا يُنشئ نفسه أدمن/أدمن مساعد/مدير طبي/معطّلاً.
       allow create: if isSignedIn() && request.auth.uid == userId

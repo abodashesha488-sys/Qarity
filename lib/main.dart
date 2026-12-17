@@ -132,7 +132,7 @@ class QarityApp extends StatelessWidget {
             ),
           ),
           navigatorObservers: [promoRouteObserver, appRouteTracker],
-          initialRoute: AppRoutes.splash,
+          initialRoute: _firebaseReady ? AppRoutes.splash : null,
           onGenerateRoute: AppRoutes.onGenerateRoute,
           home: _firebaseReady ? null : const _FirebaseUnavailableScreen(),
         );

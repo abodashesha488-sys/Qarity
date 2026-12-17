@@ -43,10 +43,9 @@ import '../../widgets/edu_kind_mark.dart';
 import '../../widgets/promo_host.dart';
 import '../../widgets/qurity_app_bar.dart';
 import '../home/widgets/home_stats_sheet.dart';
+import 'admin_dashboard_audit_log.dart';
 import 'all_users_directory_screen.dart';
 import 'group_deals_admin_screen.dart';
-
-import 'admin_dashboard_audit_log.dart';
 
 part 'admin_dashboard_alerts.dart';
 part 'admin_dashboard_broadcast.dart';
@@ -603,7 +602,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18)),
           title: const Text('تأكيد الحذف'),
-          content: Text(
+          content: const Text(
               'سيُحذف هذا العنصر نهائياً ولن يظهر لأي مستخدم. هل أنت متأكد؟'),
           actions: [
             TextButton(
@@ -621,8 +620,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           ],
         ),
       );
-      if (confirm != true) return;
+      if (confirm != true || !mounted) return;
     }
+    if (!mounted) return;
 
     setState(() => _busyActions.add(key));
     try {
