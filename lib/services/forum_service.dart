@@ -193,6 +193,40 @@ class ForumService {
         .snapshots();
   }
 
+  /// جلب التعليقات بالتقسيم (pagination) — أول 20 تعليق، ثم يمكن جلب المزيد
+  Stream<QuerySnapshot> getCommentsStreamPaginated(String postId,
+      {int limit = 20}) {
+    return _firestore
+        .collection('forum_posts')
+        .doc(postId)
+        .collection('comments')
+        .orderBy('createdAt', descending: false)
+        .limit(limit)
+        .snapshots();
+  }
+
+  /// جلب دفعة إضافية من التعليقات بعد مستند معين (للتقسيم اليدوي)
+  Future<List<Map<String, dynamic>>> getMoreComments(String postId,
+      {int limit = 20, DocumentSnapshot? startAfter}) async {
+    var query = _firestore
+        .collection('forum_posts')
+        .doc(postId)
+        .collection('comments')
+        .orderBy('createdAt', descending: false)
+        .limit(limit);
+
+    if (startAfter != null) {
+      query = query.startAfterDocument(startAfter);
+    }
+
+    final snapshot = await query.get();
+    return snapshot.docs.map((d) {
+      final data = d.data();
+      data['id'] = d.id;
+      return data;
+    }).toList();
+  }
+
   /// تعديل نص التعليق (للصاحب أو الأدمن)
   Future<void> editComment(String postId, String commentId, String newText) async {
     if (postId.isEmpty || commentId.isEmpty || newText.trim().isEmpty) return;

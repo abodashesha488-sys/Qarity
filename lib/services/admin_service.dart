@@ -330,9 +330,8 @@ class AdminService {
     try {
       final snapshot = await _firestore.collection('users').count().get();
       final c = snapshot.count ?? 0;
-      if (c > 0) {
-        unawaited(UserPresenceService.instance.syncTotalUsersFromAdmin());
-      }
+      // مزامنة العداد دائماً مع عدد المستندات الفعلية في Firestore
+      unawaited(UserPresenceService.instance.syncTotalUsersFromAdmin());
       return c;
     } catch (_) {
       return 0;

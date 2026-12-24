@@ -384,19 +384,19 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surfaceContainerLow : theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(20),
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: post.isPinned
-              ? const Color(0xFFB8860B).withValues(alpha: 0.5)
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
-          width: post.isPinned ? 1.4 : 1.0,
+              ? const Color(0xFFB8860B).withValues(alpha: 0.6)
+              : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+          width: post.isPinned ? 1.5 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -404,15 +404,16 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           onTap: () => Navigator.pushNamed(context, AppRoutes.forumPostDetail, arguments: post),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 1. رأس المنشور: الكاتب والرتبة والوقت والتثبيت
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
                       padding: const EdgeInsets.all(2),
@@ -421,27 +422,27 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                         border: Border.all(
                           color: post.isPinned
                               ? const Color(0xFFB8860B)
-                              : theme.colorScheme.primary.withValues(alpha: 0.4),
+                              : theme.colorScheme.primary.withValues(alpha: 0.5),
                           width: 1.5,
                         ),
                       ),
                       child: SizedBox(
-                        width: 40,
-                        height: 40,
+                        width: 42,
+                        height: 42,
                         child: ClipOval(
                           child: post.userPhotoUrl.isNotEmpty
                               ? AppImageCache.image(
                                   url: post.userPhotoUrl,
-                                  width: 40,
-                                  height: 40,
+                                  width: 42,
+                                  height: 42,
                                   fit: BoxFit.cover,
                                   errorWidget: (_, __, ___) => Icon(
                                       Icons.person_rounded,
                                       color: theme.colorScheme.primary,
-                                      size: 22),
+                                      size: 24),
                                 )
                               : Icon(Icons.person_rounded,
-                                  color: theme.colorScheme.primary, size: 22),
+                                  color: theme.colorScheme.primary, size: 24),
                         ),
                       ),
                     ),
@@ -482,12 +483,12 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                     if (post.isPinned)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        margin: const EdgeInsets.only(left: 4),
+                        margin: const EdgeInsets.only(left: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFD54F).withValues(alpha: 0.2),
+                          color: const Color(0xFFFFD54F).withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: const Color(0xFFB8860B).withValues(alpha: 0.4),
+                            color: const Color(0xFFB8860B).withValues(alpha: 0.5),
                             width: 0.8,
                           ),
                         ),
@@ -495,12 +496,12 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.push_pin_rounded, size: 12, color: Color(0xFFB8860B)),
-                            SizedBox(width: 3),
+                            SizedBox(width: 4),
                             Text(
                               'مثبّت',
                               style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w900,
                                 color: Color(0xFFB8860B),
                               ),
                             ),
@@ -513,7 +514,7 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                       icon: Icon(Icons.share_rounded,
-                          size: 17, color: theme.colorScheme.onSurfaceVariant),
+                          size: 18, color: theme.colorScheme.onSurfaceVariant),
                       onPressed: () => ShareService.shareForumPost(post),
                     ),
                     ModerationService.instance.buildMoreOptionsButton(
@@ -533,12 +534,12 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                 if (post.category.isNotEmpty && post.category != 'عام') ...[
                   const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.25),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.3),
                         width: 0.8,
                       ),
                     ),
@@ -546,7 +547,7 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                       '# ${post.category}',
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w900,
                         color: theme.colorScheme.primary,
                       ),
                     ),
@@ -608,15 +609,16 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                       child: AppImageCache.image(
                         url: post.imageUrl!,
                         width: double.infinity,
-                        height: 190,
+                        height: 200,
                         fit: BoxFit.cover,
+                        memCacheWidth: 800,
                         placeholder: (context, url) => Container(
-                          height: 190,
+                          height: 200,
                           color: theme.colorScheme.surfaceContainerHighest,
                           child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
                         ),
                         errorWidget: (context, url, error) => Container(
-                          height: 190,
+                          height: 200,
                           color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
                           child: Center(
                             child: Icon(Icons.broken_image_rounded,
@@ -635,7 +637,7 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                   decoration: BoxDecoration(
                     border: Border(
                       top: BorderSide(
-                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+                        color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
                       ),
                     ),
                   ),
@@ -646,11 +648,11 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                         borderRadius: BorderRadius.circular(20),
                         onTap: _currentUserId.isEmpty ? null : () => _toggleLike(post),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
                             color: isLiked
-                                ? Colors.red.withValues(alpha: 0.12)
-                                : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                                ? Colors.red.withValues(alpha: 0.15)
+                                : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Row(
@@ -658,15 +660,15 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                             children: [
                               Icon(
                                 isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                size: 16,
+                                size: 17,
                                 color: isLiked ? Colors.red : theme.colorScheme.onSurfaceVariant,
                               ),
-                              const SizedBox(width: 5),
+                              const SizedBox(width: 6),
                               Text(
                                 '${post.likes} إعجاب',
                                 style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w900,
                                   color: isLiked ? Colors.red : theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -674,16 +676,16 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 10),
 
                       // زر التعليقات
                       InkWell(
                         borderRadius: BorderRadius.circular(20),
                         onTap: () => _showComments(post),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Row(
@@ -691,15 +693,15 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                             children: [
                               Icon(
                                 Icons.chat_bubble_outline_rounded,
-                                size: 15,
+                                size: 16,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
-                              const SizedBox(width: 5),
+                              const SizedBox(width: 6),
                               Text(
                                 '${post.comments} تعليق',
                                 style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w900,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -715,13 +717,13 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.remove_red_eye_outlined,
-                              size: 14, color: theme.colorScheme.onSurfaceVariant),
-                          const SizedBox(width: 4),
+                              size: 15, color: theme.colorScheme.onSurfaceVariant),
+                          const SizedBox(width: 5),
                           Text(
                             '${post.views} مشاهدة',
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -735,7 +737,7 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> with AutomaticKeepA
           ),
         ),
       ),
-    ).animate(delay: (index * 45).ms).fade(duration: 300.ms).slideY(begin: 0.08);
+    ).animate(delay: (index * 40).ms).fade(duration: 300.ms).slideY(begin: 0.06);
   }
 
   Widget _buildErrorState(ThemeData theme) {

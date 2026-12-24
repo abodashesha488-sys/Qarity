@@ -47,6 +47,12 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
   String? _replyToCommentId;
   String? _replyToAuthorName;
 
+  /// متغيرات التقسيم للتعليقات
+  int _commentPage = 20; // عدد التعليقات المعروضة حالياً
+  DocumentSnapshot? _lastCommentDoc; // آخر مستند تم تحميله للتقسيم التالي
+  bool _hasMoreComments = true; // هل هناك تعليقات إضافية يمكن تحميلها
+  bool _loadingMoreComments = false; // هل جاري تحميل المزيد
+
   @override
   void initState() {
     super.initState();
@@ -312,21 +318,35 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
     final hasDetailTitle = post.title.trim().isNotEmpty;
     final isContentSame = hasDetailTitle && post.content.trim() == post.title.trim();
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: post.isPinned
+              ? const Color(0xFFB8860B).withValues(alpha: 0.6)
+              : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+          width: post.isPinned ? 1.5 : 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CircleAvatar(
-                  radius: 26,
+                  radius: 30,
                   backgroundColor: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
                   backgroundImage:
                       post.userPhotoUrl.isNotEmpty ? AppImageCache.provider(post.userPhotoUrl) : null,
@@ -340,15 +360,44 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       RoleNameText(
-                        name: post.userName,
+                        name: post.userName.trim().isNotEmpty ? post.userName : 'أحد أهالي القرية',
                         role: post.userRole,
                         sellerType: post.userSellerType,
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        AppHelpers.formatRelativeDate(post.createdAt),
-                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      Row(
+                        children: [
+                          Icon(Icons.schedule_rounded,
+                              size: 12, color: theme.colorScheme.onSurfaceVariant),
+                          const SizedBox(width: 4),
+                          Text(
+                            AppHelpers.formatRelativeDate(post.createdAt),
+                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                          if (post.isPinned) ...[
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFD54F).withValues(alpha: 0.25),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: const Color(0xFFB8860B).withValues(alpha: 0.5),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: const Text(
+                                'مثبّت',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFB8860B),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
@@ -363,14 +412,18 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.secondary.withValues(alpha: 0.12),
+                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                      width: 0.8,
+                    ),
                   ),
                   child: Text(post.category,
                       style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: theme.colorScheme.secondary)),
+                          fontWeight: FontWeight.w900,
+                          color: theme.colorScheme.primary)),
                 ),
               ),
             if (hasDetailTitle && !isContentSame)
@@ -382,20 +435,26 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
                 ),
               ),
             if (post.content.trim().isNotEmpty)
-              Text(
-                post.content,
-                style: theme.textTheme.bodyLarge?.copyWith(height: 1.8, color: theme.colorScheme.onSurface),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  post.content,
+                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.7, color: theme.colorScheme.onSurface),
+                ),
               )
             else if (hasDetailTitle)
-              Text(
-                post.title,
-                style: theme.textTheme.bodyLarge?.copyWith(height: 1.8, color: theme.colorScheme.onSurface),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  post.title,
+                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.7, color: theme.colorScheme.onSurface),
+                ),
               ),
             if (post.imageUrl != null && post.imageUrl!.isNotEmpty) ...[
               const SizedBox(height: 14),
               Container(
                 width: double.infinity,
-                height: 240,
+                height: 260,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
@@ -407,15 +466,16 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
                 child: AppImageCache.image(
                   url: post.imageUrl!,
                   width: double.infinity,
-                  height: 240,
+                  height: 260,
                   fit: BoxFit.cover,
+                  memCacheWidth: 1000,
                   placeholder: (context, url) => Container(
-                    height: 240,
+                    height: 260,
                     color: theme.colorScheme.surfaceContainerHighest,
                     child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
                   ),
                   errorWidget: (context, url, error) => Container(
-                    height: 240,
+                    height: 260,
                     color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
                     child: Center(
                       child: Icon(Icons.broken_image_rounded, color: theme.colorScheme.onSurfaceVariant),
@@ -480,88 +540,141 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
       );
     }
 
-    return StreamBuilder<QuerySnapshot>(
-      stream: _forumService.getCommentsStream(post.id),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          );
-        }
-        if (snapshot.hasError) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: Text(
-                'تعذر تحميل التعليقات',
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
-              ),
-            ),
-          );
-        }
-        final rawComments = snapshot.data?.docs ?? const [];
-        if (rawComments.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: EmptyContentState(icon: Icons.chat_bubble_outline_rounded, message: 'لا توجد تعليقات بعد'),
-          );
-        }
-        final comments = CommentThreadHelper.orderDocs(rawComments);
-        return ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: comments.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 6),
-          itemBuilder: (context, index) {
-            final doc = comments[index];
-            final data = doc.data() as Map<String, dynamic>? ?? <String, dynamic>{};
-            final photo = (data['userPhotoUrl'] as String? ?? '').trim();
-            final commentText = data['text'] as String? ?? '';
-            final commentAuthor = (data['userId'] as String? ?? '').trim();
-            final createdAt = (data['createdAt'] as Timestamp?)?.toDate();
-            final updatedAt = (data['updatedAt'] as Timestamp?)?.toDate();
-            final likes = (data['likes'] as num?)?.toInt() ?? 0;
-            final likedBy = (data['likedBy'] as List?)
-                    ?.map((e) => e.toString())
-                    .toList() ??
-                <String>[];
-            final parentId = data['parentId'] as String?;
-            final replyToUser = data['replyToUser'] as String?;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        StreamBuilder<QuerySnapshot>(
+          stream: _forumService.getCommentsStreamPaginated(post.id, limit: _commentPage),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              );
+            }
+            if (snapshot.hasError) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: Text(
+                    'تعذر تحميل التعليقات',
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
+                  ),
+                ),
+              );
+            }
+            final rawComments = snapshot.data?.docs ?? const [];
+            _lastCommentDoc = rawComments.isNotEmpty ? rawComments.last : null;
+            _hasMoreComments = rawComments.length == _commentPage;
 
-            return FacebookCommentTile(
-              key: ValueKey('forum-comment-delete-${doc.id}'),
-              avatarRadius: CommentStyle.avatarRadius,
-              textStyle: CommentStyle.body(context),
-              commentId: doc.id,
-              authorId: commentAuthor,
-              authorName: data['userName'] as String? ?? 'زائر',
-              authorPhotoUrl: photo,
-              text: commentText,
-              createdAt: createdAt,
-              updatedAt: updatedAt,
-              likes: likes,
-              likedBy: likedBy,
-              parentId: parentId,
-              replyToUser: replyToUser,
-              currentUserId: _currentUserId,
-              isAdmin: _canModerate,
-              onLike: () => _forumService.toggleCommentLike(
-                  post.id, doc.id, _currentUserId),
-              onReply: () {
-                setState(() {
-                  _replyToCommentId = doc.id;
-                  _replyToAuthorName = data['userName'] as String? ?? 'مستخدم';
-                });
-              },
-              onEdit: (newText) =>
-                  _forumService.editComment(post.id, doc.id, newText),
-              onDelete: () => _deleteComment(post, doc.id, commentText),
+            if (rawComments.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: EmptyContentState(icon: Icons.chat_bubble_outline_rounded, message: 'لا توجد تعليقات بعد'),
+              );
+            }
+            final comments = CommentThreadHelper.orderDocs(rawComments);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: comments.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 6),
+                  itemBuilder: (context, index) {
+                    final doc = comments[index];
+                    final data = doc.data() as Map<String, dynamic>? ?? <String, dynamic>{};
+                    final photo = (data['userPhotoUrl'] as String? ?? '').trim();
+                    final commentText = data['text'] as String? ?? '';
+                    final commentAuthor = (data['userId'] as String? ?? '').trim();
+                    final createdAt = (data['createdAt'] as Timestamp?)?.toDate();
+                    final updatedAt = (data['updatedAt'] as Timestamp?)?.toDate();
+                    final likes = (data['likes'] as num?)?.toInt() ?? 0;
+                    final likedBy = (data['likedBy'] as List?)
+                            ?.map((e) => e.toString())
+                            .toList() ??
+                        <String>[];
+                    final parentId = data['parentId'] as String?;
+                    final replyToUser = data['replyToUser'] as String?;
+
+                    return FacebookCommentTile(
+                      key: ValueKey('forum-comment-delete-${doc.id}'),
+                      avatarRadius: CommentStyle.avatarRadius,
+                      textStyle: CommentStyle.body(context),
+                      commentId: doc.id,
+                      authorId: commentAuthor,
+                      authorName: data['userName'] as String? ?? 'زائر',
+                      authorPhotoUrl: photo,
+                      text: commentText,
+                      createdAt: createdAt,
+                      updatedAt: updatedAt,
+                      likes: likes,
+                      likedBy: likedBy,
+                      parentId: parentId,
+                      replyToUser: replyToUser,
+                      currentUserId: _currentUserId,
+                      isAdmin: _canModerate,
+                      onLike: () => _forumService.toggleCommentLike(
+                          post.id, doc.id, _currentUserId),
+                      onReply: () {
+                        setState(() {
+                          _replyToCommentId = doc.id;
+                          _replyToAuthorName = data['userName'] as String? ?? 'مستخدم';
+                        });
+                      },
+                      onEdit: (newText) =>
+                          _forumService.editComment(post.id, doc.id, newText),
+                      onDelete: () => _deleteComment(post, doc.id, commentText),
+                    );
+                  },
+                ),
+                // زر "عرض المزيد" للتعليقات الإضافية
+                if (_hasMoreComments && !_loadingMoreComments)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _loadMoreComments,
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('عرض المزيد من التعليقات'),
+                      ),
+                    ),
+                  ),
+                if (_loadingMoreComments)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  ),
+              ],
             );
           },
-        );
-      },
+        ),
+      ],
     );
+  }
+
+  /// تحميل دفعة إضافية من التعليقات (للتقسيم)
+  Future<void> _loadMoreComments() async {
+    if (_loadingMoreComments || _lastCommentDoc == null) return;
+    setState(() => _loadingMoreComments = true);
+    try {
+      final more = await _forumService.getMoreComments(
+        _post!.id,
+        startAfter: _lastCommentDoc,
+      );
+      if (!mounted) return;
+      setState(() {
+        _commentPage += 20;
+        _loadingMoreComments = false;
+        if (more.isEmpty || more.length < 20) {
+          _hasMoreComments = false;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingMoreComments = false);
+    }
   }
 
   Widget _buildCommentBar(ThemeData theme, ForumPost post) {

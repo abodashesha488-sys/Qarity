@@ -13,9 +13,9 @@ void main() {
       final initialOnline = await service.onlineUsersStream.first;
       expect(initialOnline, greaterThanOrEqualTo(1));
 
-      // totalUsersStream emits fallback >= 19
+      // totalUsersStream emits fallback >= 0
       final initialTotal = await service.totalUsersStream.first;
-      expect(initialTotal, greaterThanOrEqualTo(19));
+      expect(initialTotal, greaterThanOrEqualTo(0));
     });
 
     test('online status can be observed and lifecycle handled safely', () {
@@ -70,7 +70,7 @@ void main() {
       expect(snapshot.users, isA<List<OnlineUserInfo>>());
 
       final total = await service.fetchTotalRegisteredUsersOnDemand();
-      expect(total, greaterThanOrEqualTo(19));
+      expect(total, greaterThanOrEqualTo(0));
     });
   });
 }

@@ -160,25 +160,21 @@ class FacebookCommentTile extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.only(
-        right: isReply ? 32 : 0,
-        bottom: 10,
+        right: isReply ? 28 : 0,
+        bottom: 12,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // خط الشجرة للردود المتفرعة على طريقة فيسبوك
+          // خط الشجرة للردود المتفرعة (محسّن)
           if (isReply) ...[
             Container(
-              width: 16,
-              height: 28,
-              margin: const EdgeInsets.only(left: 4, top: 4),
+              width: 14,
+              height: double.infinity,
+              margin: const EdgeInsets.only(left: 4, top: 2),
               decoration: BoxDecoration(
                 border: Border(
                   right: BorderSide(color: threadColor, width: 2),
-                  bottom: BorderSide(color: threadColor, width: 2),
-                ),
-                borderRadius: const BorderRadius.only(
-                  bottomRight: Radius.circular(10),
                 ),
               ),
             ),
@@ -186,14 +182,14 @@ class FacebookCommentTile extends StatelessWidget {
 
           // الصورة الشخصية
           CircleAvatar(
-            radius: isReply ? 16 : (avatarRadius ?? CommentStyle.avatarRadius),
+            radius: isReply ? 14 : (avatarRadius ?? CommentStyle.avatarRadius),
             backgroundColor:
                 theme.colorScheme.primaryContainer.withValues(alpha: 0.6),
             backgroundImage: CommentStyle.photoProvider(authorPhotoUrl),
             child: (authorPhotoUrl == null || authorPhotoUrl!.trim().isEmpty)
                 ? Icon(
                     Icons.person_rounded,
-                    size: isReply ? 16 : 20,
+                    size: isReply ? 14 : 20,
                     color: theme.colorScheme.primary,
                   )
                 : null,
@@ -246,28 +242,6 @@ class FacebookCommentTile extends StatelessWidget {
                         ],
                       ),
 
-                      // الرد على شخص معين
-                      if (replyToUser != null && replyToUser!.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: CommentStyle.facebookBlue
-                                .withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            'ردًا على @$replyToUser',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: CommentStyle.facebookBlue,
-                            ),
-                          ),
-                        ),
-                      ],
-
                       const SizedBox(height: 4),
 
                       // نص التعليق
@@ -281,7 +255,7 @@ class FacebookCommentTile extends StatelessWidget {
 
                 // شريط الوقت والتفاعل أسفل الفقاعة (فيسبوك)
                 Padding(
-                  padding: const EdgeInsets.only(top: 4, right: 10, left: 6),
+                  padding: const EdgeInsets.only(top: 6, right: 10, left: 6),
                   child: Row(
                     children: [
                       if (createdAt != null) ...[

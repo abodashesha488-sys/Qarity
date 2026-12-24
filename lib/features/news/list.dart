@@ -10,6 +10,7 @@ import '../../routes/app_routes.dart';
 import '../../services/cache_service.dart';
 import '../../services/image_upload_service.dart';
 import '../../services/news_service.dart';
+import '../../services/share_service.dart';
 import '../../widgets/common_appbar_actions.dart';
 import '../../widgets/header_action_buttons.dart';
 import '../../widgets/offline_stream_builder.dart';
@@ -18,7 +19,6 @@ import '../../widgets/qurity_app_bar.dart';
 class NewsScreen extends StatefulWidget {
   const NewsScreen({super.key, this.newsService});
 
-  /// اختياري لحقن Firestore في الاختبارات (الإنتاج يتركه فارغاً).
   final NewsService? newsService;
 
   @override
@@ -33,6 +33,8 @@ class _NewsScreenState extends State<NewsScreen>
   String _selectedCategory = 'الكل';
   String _searchQuery = '';
   bool _loading = true;
+
+  final Map<String, int> _categoryCounts = {};
 
   static const List<String> _categories = [
     'الكل',
@@ -101,6 +103,14 @@ class _NewsScreenState extends State<NewsScreen>
     return list.take(8).toList();
   }
 
+  void _clearSearch() {
+    _searchController.clear();
+    if (mounted) setState(() => _searchQuery = '');
+  }
+
+  void _open(NewsItem item) =>
+      Navigator.pushNamed(context, AppRoutes.newsView, arguments: item);
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -117,6 +127,11 @@ class _NewsScreenState extends State<NewsScreen>
             return _ErrorState(onRetry: () => setState(() {}));
           }
           final all = _sortedByDate(snapshot.data ?? const []);
+          _categoryCounts.clear();
+          for (final c in _categories) {
+            if (c == 'الكل') continue;
+            _categoryCounts[c] = all.where((n) => n.category == c).length;
+          }
           _loading = false;
           return _buildContent(theme, all);
         },
@@ -124,22 +139,33 @@ class _NewsScreenState extends State<NewsScreen>
           future: CacheService.getNews(),
           builder: (context, snapshot) {
             if (!snapshot.hasData) return const _NewsSkeleton();
-            final all = (snapshot.data ?? []).map((j) => NewsItem.fromJson(j, 'cache')).toList();
-             return Scaffold(
-               body: ColoredBox(
-                 color: theme.colorScheme.surface,
-                 child: Column(
+            final all = (snapshot.data ?? [])
+                .map((j) => NewsItem.fromJson(j, 'cache'))
+                .toList();
+            _categoryCounts.clear();
+            for (final c in _categories) {
+              if (c == 'الكل') continue;
+              _categoryCounts[c] = all.where((n) => n.category == c).length;
+            }
+            return Scaffold(
+              body: ColoredBox(
+                color: theme.colorScheme.surface,
+                child: Column(
                   children: [
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                      color: theme.colorScheme.errorContainer.withValues(alpha: 0.3),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 8, horizontal: 16),
+                      color: theme.colorScheme.errorContainer.withValues(
+                          alpha: 0.3),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.wifi_off_rounded, size: 16, color: Theme.of(context).colorScheme.error),
+                          Icon(Icons.wifi_off_rounded, size: 16,
+                              color: Theme.of(context).colorScheme.error),
                           const SizedBox(width: 8),
-                          const Text('وضع غير متصل', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                          const Text('وضع غير متصل',
+                              style: TextStyle(color: Colors.grey, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -159,14 +185,12 @@ class _NewsScreenState extends State<NewsScreen>
     final showHero = _selectedCategory == 'الكل' && _searchQuery.isEmpty;
     final featured = showHero && all.isNotEmpty ? all.first : null;
     final trending = showHero ? _trending(all) : <NewsItem>[];
-    // «كل الأخبار» تعرض كل الأخبار مرتّبة الأحدث أولًا (بما فيها الخبر الرئيسي).
     final rest = filtered;
 
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
         _buildAppBar(theme),
-        // التصنيف أعلى الأخبار وتحت الهيدر مباشرة (لا داخل تكوينه).
         SliverToBoxAdapter(child: _buildCategoryChips(theme)),
         if (featured != null)
           SliverToBoxAdapter(child: _FeaturedHero(item: featured)),
@@ -182,14 +206,9 @@ class _NewsScreenState extends State<NewsScreen>
           SliverFillRemaining(
             hasScrollBody: false,
             child: _EmptyNews(
-              filtered: _searchQuery.isNotEmpty || _selectedCategory != 'الكل',
-              onClear: () {
-                setState(() {
-                  _selectedCategory = 'الكل';
-                  _searchController.clear();
-                  _searchQuery = '';
-                });
-              },
+              filtered: _searchQuery.isNotEmpty ||
+                  _selectedCategory != 'الكل',
+              onClear: _clearSearch,
             ),
           )
         else
@@ -239,32 +258,28 @@ class _NewsScreenState extends State<NewsScreen>
       ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(74),
-child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            child: TextField(
-              controller: _searchController,
-              style: TextStyle(color: theme.colorScheme.onSurface),
-              decoration: InputDecoration(
-                hintText: 'ابحث في الأخبار...',
-                prefixIcon: Icon(Icons.search_rounded,
-                    color: theme.colorScheme.onSurfaceVariant),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded),
-                        onPressed: _clearSearch,
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: TextField(
+            controller: _searchController,
+            style: TextStyle(color: theme.colorScheme.onSurface),
+            decoration: InputDecoration(
+              hintText: 'ابحث في الأخبار...',
+              prefixIcon: Icon(Icons.search_rounded,
+                  color: theme.colorScheme.onSurfaceVariant),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear_rounded),
+                      onPressed: _clearSearch,
+                    )
+                  : null,
+              contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16, vertical: 12),
             ),
           ),
+        ),
       ),
     );
-  }
-
-  void _clearSearch() {
-    _searchController.clear();
-    if (mounted) setState(() => _searchQuery = '');
   }
 
   Widget _buildCategoryChips(ThemeData theme) {
@@ -298,7 +313,8 @@ child: Padding(
                 boxShadow: selected
                     ? [
                         BoxShadow(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.25),
+                          color: theme.colorScheme.primary
+                              .withValues(alpha: 0.25),
                           blurRadius: 8,
                           offset: const Offset(0, 3),
                         ),
@@ -306,6 +322,7 @@ child: Padding(
                     : null,
               ),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     _categoryIcons[cat] ?? Icons.label_outline_rounded,
@@ -325,6 +342,27 @@ child: Padding(
                           : theme.colorScheme.onSurface,
                     ),
                   ),
+                  if (cat != 'الكل' && (_categoryCounts[cat] ?? 0) > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? Colors.white.withValues(alpha: 0.25)
+                            : theme.colorScheme.primary
+                                .withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${_categoryCounts[cat]}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: selected
+                              ? Colors.white
+                              : theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -367,7 +405,7 @@ child: Padding(
             itemBuilder: (context, i) {
               final n = trending[i];
               return GestureDetector(
-                onTap: () => _open(n),
+                onTap: () => Navigator.pushNamed(context, AppRoutes.newsView, arguments: n),
                 child: SizedBox(
                   width: 152,
                   child: Column(
@@ -381,7 +419,6 @@ child: Padding(
                               borderRadius: BorderRadius.circular(14),
                               child: _thumb(n),
                             ),
-                            // ترتيب القراءة (رقم الزاوية)
                             Positioned(
                               top: 8,
                               right: 8,
@@ -421,145 +458,98 @@ child: Padding(
     );
   }
 
-  void _open(NewsItem item) =>
-      Navigator.pushNamed(context, AppRoutes.newsView, arguments: item);
-
   Widget _thumb(NewsItem item) => _NewsThumb(item: item, iconSize: 40);
-}
 
-/// صورة الخبر في أي موضع (رئيسي/شبكة/بطاقة): تملأ المساحة المخصّصة لها بالكامل،
-/// صغيرة كانت الصورة أم كبيرة، فتظهر كل الأخبار بقالب واحد.
-class _NewsThumb extends StatelessWidget {
-  const _NewsThumb({required this.item, this.iconSize = 36});
+  class _FeaturedHero extends StatelessWidget {
+    const _FeaturedHero({required this.item});
+    final NewsItem item;
 
-  final NewsItem item;
-  final double iconSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final url = item.imageUrls.isNotEmpty ? item.imageUrls.first : item.imageUrl;
-    if (url.isEmpty) {
-      return ColoredBox(
-        color: theme.colorScheme.surfaceContainerHighest,
-        child: Center(
-          child: Icon(Icons.newspaper_rounded,
-              size: iconSize, color: theme.colorScheme.onSurfaceVariant),
-        ),
-      );
-    }
-    return CachedNetworkImage(
-      cacheManager: AppImageCache.instance,
-      cacheKey: AppImageCache.canonicalKey(url),
-      imageUrl: ImageUploadService.optimizeUrl(url, width: 800),
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      maxWidthDiskCache: 1000,
-      maxHeightDiskCache: 1000,
-      placeholder: (c, u) => ColoredBox(
-        color: theme.colorScheme.surfaceContainerHighest,
-        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      ),
-      errorWidget: (c, u, e) => ColoredBox(
-        color: theme.colorScheme.surfaceContainerHighest,
-        child: Icon(Icons.broken_image_rounded,
-            size: iconSize, color: theme.colorScheme.onSurfaceVariant),
-      ),
-    );
-  }
-}
-
-// ═══════════════════════ Featured hero ═══════════════════════
-class _FeaturedHero extends StatelessWidget {
-  const _FeaturedHero({required this.item});
-  final NewsItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return GestureDetector(
-      onTap: () => Navigator.pushNamed(context, AppRoutes.newsView,
-          arguments: item),
-      child: Container(
-        height: 250,
-        margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _NewsThumb(item: item, iconSize: 60),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0.0, 0.45, 1.0],
-                    colors: [
-                      Colors.black.withValues(alpha: 0.25),
-                      Colors.black.withValues(alpha: 0.15),
-                      Colors.black.withValues(alpha: 0.88),
-                    ],
+    @override
+    Widget build(BuildContext context) {
+      final theme = Theme.of(context);
+      return GestureDetector(
+        onTap: () => Navigator.pushNamed(context, AppRoutes.newsView,
+            arguments: item),
+        child: Container(
+          height: 250,
+          margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _NewsThumb(item: item, iconSize: 60),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.0, 0.45, 1.0],
+                      colors: [
+                        Colors.black.withValues(alpha: 0.25),
+                        Colors.black.withValues(alpha: 0.15),
+                        Colors.black.withValues(alpha: 0.88),
+                      ],
+                    ),
                   ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          if (item.category.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary,
-                                borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            if (item.category.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(item.category,
+                                    style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800)),
                               ),
-                              child: Text(item.category,
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800)),
-                            ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.star_rounded,
-                              size: 13, color: Color(0xFFFFC107)),
-                          const SizedBox(width: 4),
-                          const Text('الخبر الرئيسي',
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800)),
-                        ],
-                      ),
-                      const Spacer(),
-                      Text(item.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 21,
-                              height: 1.25)),
-                      const SizedBox(height: 6),
-                      if (item.subtitle.isNotEmpty)
-                        Text(item.subtitle,
+                            const SizedBox(width: 8),
+                            const Icon(Icons.star_rounded,
+                                size: 13, color: Color(0xFFFFC107)),
+                            const SizedBox(width: 4),
+                            const Text('الخبر الرئيسي',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                        const Spacer(),
+                        Text(item.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 13,
-                                height: 1.4)),
-                      const SizedBox(height: 10),
-                      _NewsMeta(item: item, light: true),
-                    ],
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 21,
+                                height: 1.25)),
+                        const SizedBox(height: 6),
+                        if (item.subtitle.isNotEmpty)
+                          Text(item.subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontSize: 13,
+                                  height: 1.4)),
+                        const SizedBox(height: 10),
+                        _NewsMeta(item: item, light: true),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -567,7 +557,6 @@ class _FeaturedHero extends StatelessWidget {
   }
 }
 
-// ═══════════════════════ Section header ═══════════════════════
 class _SectionHeader extends StatelessWidget {
   const _SectionHeader({required this.title, required this.count});
   final String title;
@@ -613,28 +602,41 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-// ═══════════════════════ News card (compact list row) ═══════════════════════
 class _NewsCard extends StatelessWidget {
   const _NewsCard({required this.item, required this.index});
   final NewsItem item;
   final int index;
 
+  String get _readingTime {
+    final words =
+        (item.subtitle.isNotEmpty ? '${item.title} ${item.subtitle}' : item.title)
+            .split(RegExp(r'\s+'))
+            .where((w) => w.isNotEmpty)
+            .length;
+    final minutes = (words / 200).ceil();
+    return minutes < 1 ? 'دقيقة' : '$minutes دقائق';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final hasTitle = item.title.trim().isNotEmpty;
+    final authorName = item.authorName?.trim();
+    final imageUrl = item.imageUrl;
+
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surfaceContainerLow : theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(20),
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -642,70 +644,178 @@ class _NewsCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           onTap: () => Navigator.pushNamed(context, AppRoutes.newsView,
               arguments: item),
           child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
+            padding: const EdgeInsets.all(14),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-              Expanded(
-                child: Column(
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (item.category.isNotEmpty)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(6),
+                    Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: theme.colorScheme.primary.withValues(alpha: 0.5),
+                          width: 1.5,
                         ),
-                        child: Text(item.category,
-                            style: TextStyle(
-                                color: theme.colorScheme.primary,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800)),
                       ),
-                    Text(item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                            height: 1.35)),
-                    if (item.subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 5),
-                      Text(item.subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.45,
-                              color: theme.colorScheme.onSurfaceVariant)),
-                    ],
-                    const SizedBox(height: 10),
-                    _NewsMeta(item: item),
+                      child: const SizedBox(
+                        width: 42,
+                        height: 42,
+                        child: Icon(Icons.person_rounded, size: 24),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            (authorName?.isNotEmpty ?? false)
+                                ? authorName ?? 'أحد أهالي القرية'
+                                : 'أحد أهالي القرية',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.date.isNotEmpty
+                                ? item.date
+                                : relativeTimeLabelAr(item.createdAt),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'مشاركة الخبر',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                          minWidth: 32, minHeight: 32),
+                      icon: Icon(Icons.share_rounded,
+                          size: 18, color: theme.colorScheme.onSurfaceVariant),
+                      onPressed: () => ShareService.shareContent(
+                        title: item.title,
+                        body: item.subtitle,
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: SizedBox(
-                  width: 104,
-                  height: 104,
-                  child: _NewsThumb(item: item),
+
+                if (item.category.isNotEmpty && item.category != 'عام') ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.3),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Text(
+                      '# ${item.category}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
+
+                if (hasTitle) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    item.title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15.5,
+                      height: 1.35,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+                if (item.subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    item.subtitle,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      height: 1.6,
+                      fontSize: 13.5,
+                      color: theme.colorScheme.onSurface
+                          .withValues(alpha: 0.9),
+                    ),
+                    maxLines: hasTitle ? 3 : 5,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ] else if (hasTitle) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    item.title,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      height: 1.6,
+                      fontSize: 13.5,
+                      color: theme.colorScheme.onSurface
+                          .withValues(alpha: 0.9),
+                    ),
+                    maxLines: 5,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+
+                if (imageUrl.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 200,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: AppImageCache.image(
+                        url: imageUrl,
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                        memCacheWidth: 800,
+                      ),
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.only(top: 8),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(
+                        color: theme.colorScheme.outlineVariant
+                            .withValues(alpha: 0.3),
+                      ),
+                    ),
+                  ),
+                  child: _NewsMeta(item: item),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  ).animate(delay: (index * 45).ms).fadeIn(duration: 350.ms).slideY(begin: 0.06);
+    ).animate(delay: (index * 40).ms).fade(duration: 300.ms).slideY(begin: 0.06);
   }
 }
 
@@ -714,13 +824,22 @@ class _NewsMeta extends StatelessWidget {
   final NewsItem item;
   final bool light;
 
+  String get _readingTime {
+    final words =
+        (item.subtitle.isNotEmpty ? '${item.title} ${item.subtitle}' : item.title)
+            .split(RegExp(r'\s+'))
+            .where((w) => w.isNotEmpty)
+            .length;
+    final minutes = (words / 200).ceil();
+    return minutes < 1 ? 'دقيقة' : '$minutes دقائق';
+  }
+
   @override
   Widget build(BuildContext context) {
     final color =
         light ? Colors.white70 : Theme.of(context).colorScheme.onSurfaceVariant;
     final style =
         TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color);
-    // الوقت الحقيقي منذ إنشاء الخبر (كان سطرًا تقديرًا لدقائق القراءة).
     final since = relativeTimeLabelAr(item.createdAt);
     return Wrap(
       spacing: 10,
@@ -730,7 +849,8 @@ class _NewsMeta extends StatelessWidget {
         _chip(Icons.visibility_rounded, '${item.views}', style),
         _chip(Icons.favorite_rounded, '${item.likes}', style),
         _chip(Icons.mode_comment_outlined, '${item.comments}', style),
-        if (since.isNotEmpty) _chip(Icons.schedule_rounded, since, style),
+        _chip(Icons.schedule_rounded, _readingTime, style),
+        if (since.isNotEmpty) _chip(Icons.access_time_rounded, since, style),
       ],
     );
   }
@@ -745,7 +865,6 @@ class _NewsMeta extends StatelessWidget {
       );
 }
 
-// ═══════════════════════ States ═══════════════════════
 class _EmptyNews extends StatelessWidget {
   const _EmptyNews({required this.filtered, required this.onClear});
   final bool filtered;
@@ -769,7 +888,6 @@ class _EmptyNews extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               filtered ? 'جرّب تغيير الفئة أو كلمة البحث' : 'كن أول من ينشر خبراً عن القرية',
-
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -848,4 +966,47 @@ class _NewsSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+}
+class _NewsThumb extends StatelessWidget {
+  const _NewsThumb({required this.item, this.iconSize = 36});
+
+  final NewsItem item;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final url = item.imageUrls.isNotEmpty ? item.imageUrls.first : item.imageUrl;
+    if (url.isEmpty) {
+      return ColoredBox(
+        color: theme.colorScheme.surfaceContainerHighest,
+        child: Center(
+          child: Icon(Icons.newspaper_rounded,
+              size: iconSize, color: theme.colorScheme.onSurfaceVariant),
+        ),
+      );
+    }
+    return CachedNetworkImage(
+      cacheManager: AppImageCache.instance,
+      cacheKey: AppImageCache.canonicalKey(url),
+      imageUrl: ImageUploadService.optimizeUrl(url, width: 800),
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      maxWidthDiskCache: 1000,
+      maxHeightDiskCache: 1000,
+      placeholder: (c, u) => ColoredBox(
+        color: theme.colorScheme.surfaceContainerHighest,
+        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      ),
+      errorWidget: (c, u, e) => ColoredBox(
+        color: theme.colorScheme.surfaceContainerHighest,
+        child: Icon(Icons.broken_image_rounded,
+            size: iconSize, color: theme.colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+}
 }

@@ -379,13 +379,13 @@ class UserPresenceService with WidgetsBindingObserver {
           .doc(_statsDocId)
           .snapshots()
           .map((snapshot) {
-        if (!snapshot.exists) return 19;
+        if (!snapshot.exists) return 0;
         final data = snapshot.data();
         final count = (data?['totalUsers'] as num?)?.toInt();
-        return (count != null && count > 0) ? count : 19;
-      }).handleError((_) => 19);
+        return (count != null && count > 0) ? count : 0;
+      }).handleError((_) => 0);
     } catch (_) {
-      return Stream.value(19);
+      return Stream.value(0);
     }
   }
 
@@ -522,10 +522,10 @@ class UserPresenceService with WidgetsBindingObserver {
       }
 
       final fallbackSnap = await _firestore.collection('users').count().get();
-      return fallbackSnap.count ?? 19;
+      return fallbackSnap.count ?? 0;
     } catch (e) {
       debugPrint('fetchTotalRegisteredUsersOnDemand error: $e');
-      return 19;
+      return 0;
     }
   }
 
