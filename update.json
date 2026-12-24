@@ -1,7 +1,7 @@
 {
-    "versionCode":  56,
-    "versionName":  "1.5.6",
+    "versionCode":  57,
+    "versionName":  "1.5.7",
     "apkUrl":  "https://github.com/abodashesha488-sys/Qarity/releases/latest/download/Qarity.apk",
     "forceUpdate":  false,
-    "releaseNotes":  "إصلاح كود قواعد Firestore الذي منع نشر القواعد: إزالة تصريح المتغير غير المدعوم في CEL واستبدال get(key, default) بالصيغة الصحيحة"
+    "releaseNotes":  "تحديث صفحة تعرف على القرية بتصميم احترافي وتقسيم التبويبات وإضافة أزرار تعديل وحذف للأدمن"
 }
