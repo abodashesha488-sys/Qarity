@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -105,34 +106,90 @@ class ImageUploadService {
   }
 
   /// يحذف صورة من Cloudinary بأمان عبر سيرفر المشروع.
-  Future<void> deleteImage(String imageUrl) async {
+  /// يعيد [DeleteImageResult] الذي يحمل حالة العملية ورمز الخطأ إن وُجد.
+  /// لا يلتقط الأخطاء بصمت — يُرجع النتيجة للواجهة لاتخاذ الإجراء المناسب.
+  Future<DeleteImageResult> deleteImage(String imageUrl) async {
     final trimmed = imageUrl.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty) {
+      return const DeleteImageResult(DeleteImageStatus.invalidUrl);
+    }
 
     // حذف آمن من Cloudinary عبر سيرفر المشروع
     if (trimmed.contains('cloudinary.com')) {
       try {
         final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-        if (token != null) {
-          final endpoint = AppConfig.pushEndpoint.trim();
-          if (endpoint.isNotEmpty) {
-            await http
-                .post(
-                  Uri.parse(endpoint),
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer $token',
-                  },
-                  body: jsonEncode({
-                    'action': 'delete_image',
-                    'url': trimmed,
-                  }),
-                )
-                .timeout(const Duration(seconds: 8));
-          }
+        if (token == null) {
+          return const DeleteImageResult(DeleteImageStatus.noSession);
         }
-      } catch (_) {}
-      return;
+        final endpoint = AppConfig.pushEndpoint.trim();
+        if (endpoint.isEmpty) {
+          return const DeleteImageResult(DeleteImageStatus.noEndpoint);
+        }
+        final response = await http
+            .post(
+              Uri.parse(endpoint),
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $token',
+              },
+              body: jsonEncode({
+                'action': 'delete_image',
+                'url': trimmed,
+              }),
+            )
+            .timeout(const Duration(seconds: 8));
+        final code = response.statusCode;
+        if (code >= 200 && code < 300) {
+          try {
+            final decoded = jsonDecode(response.body);
+            if (decoded is Map && decoded['success'] == true) {
+              return const DeleteImageResult(DeleteImageStatus.deleted);
+            }
+          } catch (_) {}
+          return DeleteImageResult(DeleteImageStatus.serverFailed,
+              statusCode: code, workerError: response.body);
+        }
+        if (code == 401 || code == 403) {
+          return const DeleteImageResult(DeleteImageStatus.rejected);
+        }
+        if (code == 400) {
+          return const DeleteImageResult(DeleteImageStatus.badRequest);
+        }
+        if (code >= 500) {
+          return const DeleteImageResult(DeleteImageStatus.serverFailed);
+        }
+        return DeleteImageResult(DeleteImageStatus.badResponse, statusCode: code);
+      } on TimeoutException {
+        return const DeleteImageResult(DeleteImageStatus.timeout);
+      } catch (_) {
+        return const DeleteImageResult(DeleteImageStatus.network);
+      }
     }
+    return const DeleteImageResult(DeleteImageStatus.invalidUrl);
   }
+}
+
+/// نتيجة محاولة حذف صورة — لا تُرمى الاستثناءات أبدًا.
+enum DeleteImageStatus {
+  deleted, // حُذفت بنجاح
+  invalidUrl, // الرابط فارغ أو ليس رابط Cloudinary
+  noSession, // لا مستخدم مسجّل دخوله
+  noEndpoint, // نقطة النهاية فارغة
+  timeout, // مهلة الانتهاء
+  network, // فشل شبكة
+  rejected, // رفض المصادقة أو الدور (401/403)
+  badRequest, // طلب غير صحيح (400)
+  serverFailed, // فشل الخادم (5xx أو خطأ صريح في الاستجابة)
+  badResponse, // استجابة غير معروفة
+}
+
+/// حامل لنتيجة حذف الصورة.
+class DeleteImageResult {
+  const DeleteImageResult(this.status, {this.statusCode, this.workerError});
+
+  final DeleteImageStatus status;
+  final int? statusCode;
+  final String? workerError;
+
+  bool get isDeleted => status == DeleteImageStatus.deleted;
 }

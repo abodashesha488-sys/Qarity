@@ -14,6 +14,7 @@ class AppHelpers {
   static const TextStyle _snackInk =
       TextStyle(color: Colors.white, fontWeight: FontWeight.w600);
 
+  /// إشعار عائم صادق — يُستخدم عند نجاح/فشل أي عملية في أي شاشة.
   static void showToast(String message, {bool isError = false}) {
     final ctx = navigatorKey.currentContext;
     if (ctx != null && ctx.mounted) {
@@ -29,7 +30,9 @@ class AppHelpers {
     }
   }
 
-  static void showSnackBar(BuildContext context, String message, {bool isError = false, bool isSuccess = false}) {
+  /// شريط إشعارات في سياق محدد مع لون حسب النوع.
+  static void showSnackBar(BuildContext context, String message,
+      {bool isError = false, bool isSuccess = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message, style: _snackInk),
@@ -39,6 +42,71 @@ class AppHelpers {
         margin: const EdgeInsets.all(16),
       ),
     );
+  }
+
+  /// إشعار نجاح صادق.
+  static void showSuccess(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: _snackInk),
+        backgroundColor: AppColors.success,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.all(16),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  /// إشعار خطأ صادق مع النص الحرفي من الاستثناء.
+  static void showError(BuildContext context, Object error,
+      {String? fallbackMessage}) {
+    final message = fallbackMessage ??
+        (error is Exception ? error.toString() : 'حدث خطأ غير متوقع.');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: _snackInk),
+        backgroundColor: AppColors.error,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.all(16),
+        duration: const Duration(seconds: 5),
+      ),
+    );
+  }
+
+  /// إشعار تحذير صادق.
+  static void showWarning(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: _snackInk),
+        backgroundColor: AppColors.warning,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.all(16),
+      ),
+    );
+  }
+
+  /// إظهار نتيجة عملية غير متزامنة الصادقة — ينادي [onSuccess] عند النجاح،
+  /// أو [showError] عند الفشل مع النص الصادق.
+  static Future<void> handleAsyncResult<T>({
+    required BuildContext context,
+    required Future<T> Function() action,
+    required String successMessage,
+    String? errorFallback,
+    VoidCallback? onSuccess,
+  }) async {
+    final ctx = context;
+    try {
+      await action();
+      // ignore: use_build_context_synchronously
+      showSuccess(ctx, successMessage);
+      onSuccess?.call();
+    } catch (e) {
+      // ignore: use_build_context_synchronously
+      showError(ctx, e, fallbackMessage: errorFallback);
+    }
   }
 
   static void hapticLight() => HapticFeedback.lightImpact();

@@ -111,9 +111,10 @@ void main() {
       expect(service, isNot(contains('التنبيهات الإذاعية')));
     });
 
-    test('نقطتا best-effort بقيتا Future<void> (لا كسر لأي مُنادٍ)', () {
-      expect(service, contains('static Future<void> notifyAdmins(String collection) async {'));
-      expect(service, contains('static Future<void> notifyLikeOwner({'));
+    test('نقطتا best-effort ترجع PushSendResult للقراءة الصادقة (لا بلع للأخطاء)', () {
+      expect(service, contains('static Future<PushSendResult> notifyAdmins('));
+      expect(service, contains('static Future<PushSendResult> notifyLikeOwner('));
+      expect(service, contains('return _resultFromResponse(response);'));
     });
   });
 

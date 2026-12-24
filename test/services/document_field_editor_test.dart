@@ -25,7 +25,8 @@ class _FakeUploader implements ImageUploadService {
   }
 
   @override
-  Future<void> deleteImage(String imageUrl) async {}
+  Future<DeleteImageResult> deleteImage(String imageUrl) async =>
+      const DeleteImageResult(DeleteImageStatus.deleted);
 }
 
 /// مصدر صور وهمي: بدل معرض الجهاز يعيد بايتات جاهزة بعدد ما يُطلب.

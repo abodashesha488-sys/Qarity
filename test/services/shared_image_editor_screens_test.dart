@@ -471,7 +471,8 @@ class _Uploader implements ImageUploadService {
   }
 
   @override
-  Future<void> deleteImage(String imageUrl) async {}
+  Future<DeleteImageResult> deleteImage(String imageUrl) async =>
+      const DeleteImageResult(DeleteImageStatus.deleted);
 }
 
 /// مصدر بايتات بلا معرض جهاز: صورة واحدة لكل نقرة على «رفع صورة».

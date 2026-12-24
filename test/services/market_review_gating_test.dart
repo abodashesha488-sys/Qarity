@@ -369,9 +369,9 @@ void main() {
     test('تفريغ الكاش يستعمل المفتاحين بعد القرار', () {
       final invalidate = body('lib/services/admin_service.dart',
           'void _invalidateContentCache', 'Future<void> _logActivity');
-      expect(invalidate, contains("collection == 'buy_requests'"));
+      expect(invalidate, contains("case 'buy_requests':"));
       expect(invalidate, contains('CacheService.invalidateBuyRequests()'));
-      expect(invalidate, contains("collection == 'donations'"));
+      expect(invalidate, contains("case 'donations':"));
       expect(invalidate, contains('CacheService.invalidateDonations()'));
     });
 

@@ -212,14 +212,20 @@ class _UsersPageState extends State<_UsersPage> {
         }
 
         final sellers = all.where((u) => (u['role'] ?? '') == 'seller').length;
+        // جميع الأدوار الإدارية (rank < 6 في kUserRoleRank) تُحسب كـ "مسؤولون"
+        final adminRoles = <String>[
+          'admin',
+          'assistant_admin',
+          'medical_admin',
+          'agricultural_admin',
+          'commercial_admin',
+          'legal_admin',
+          'heritage_admin',
+          'delivery_agent',
+          'moderator',
+        ];
         final managers = all
-            .where((u) => [
-                  'admin',
-                  'assistant_admin',
-                  'medical_admin',
-                  'legal_admin',
-                  'moderator'
-                ].contains((u['role'] ?? '')))
+            .where((u) => adminRoles.contains((u['role'] ?? '')))
             .length;
         final disabled = all.where((u) => u['isActive'] == false).length;
 

@@ -389,12 +389,21 @@ class AdminService {
   }
 
   /// قائمة كل المستخدمين لإدارتهم من لوحة التحكم (تغيير الأدوار / الحذف).
-  /// بدون orderBy في Firestore لتجنّب إخفاء من لا يملك createdAt.
+  /// بلا `orderBy` في Firestore لتجنّب إخفاء من لا يملك `createdAt`؛ الفرز
+  /// يتم من جهة العميل عبر `signupAt()` التي تقرأ `joinDate` (الحقل الفعلي)
+  /// مع عودة إلى `createdAt` إن وُجد.
   Stream<List<Map<String, dynamic>>> getAllUsersStream() {
     return _firestore.collection('users').snapshots().map((s) {
       final list = s.docs.map((d) => {...d.data(), 'id': d.id}).toList();
-      list.sort((a, b) =>
-          _toMillis(b['createdAt']).compareTo(_toMillis(a['createdAt'])));
+      // الفرز من جهة العميل حسب تاريخ التسجيل الفعلي (joinDate)، الأحدث أولاً.
+      list.sort((a, b) {
+        final da = signupAt(a);
+        final db = signupAt(b);
+        if (da == null && db == null) return 0;
+        if (da == null) return 1;
+        if (db == null) return -1;
+        return db.compareTo(da);
+      });
       return list;
     });
   }
@@ -1230,20 +1239,76 @@ class AdminService {
   }
 
   void _invalidateContentCache(String collection) {
-    if (collection == 'market_products') {
-      CacheService.invalidateProducts();
-    } else if (collection == 'news') {
-      CacheService.invalidateNews();
-    } else if (collection == 'forum_posts') {
-      CacheService.invalidateForumPosts();
-    } else if (collection == 'phone_directory') {
-      CacheService.invalidatePhoneDirectory();
-    } else if (collection == 'shops') {
-      CacheService.invalidateShops();
-    } else if (collection == 'buy_requests') {
-      CacheService.invalidateBuyRequests();
-    } else if (collection == 'donations') {
-      CacheService.invalidateDonations();
+    switch (collection) {
+      case 'market_products':
+        CacheService.invalidateProducts();
+        break;
+      case 'news':
+        CacheService.invalidateNews();
+        break;
+      case 'forum_posts':
+        CacheService.invalidateForumPosts();
+        break;
+      case 'obituaries':
+        CacheService.invalidateObituaries();
+        break;
+      case 'occasions':
+        CacheService.invalidateOccasions();
+        break;
+      case 'phone_directory':
+        CacheService.invalidatePhoneDirectory();
+        break;
+      case 'service_providers':
+        CacheService.invalidateServiceProviders();
+        break;
+      case 'lost_items':
+        CacheService.invalidateLostItems();
+        break;
+      case 'village_ads':
+        CacheService.invalidateVillageAds();
+        break;
+      case 'lawyers':
+        CacheService.invalidateLawyers();
+        break;
+      case 'legal_consultations':
+        CacheService.invalidateLegalConsultations();
+        break;
+      case 'village_clinics':
+        CacheService.invalidateVillageClinics();
+        break;
+      case 'pharmacies':
+        CacheService.invalidatePharmacies();
+        break;
+      case 'medical_labs':
+        CacheService.invalidateMedicalLabs();
+        break;
+      case 'optical_shops':
+        CacheService.invalidateOpticalShops();
+        break;
+      case 'medical_center_clinics':
+        CacheService.invalidateMedicalCenterClinics();
+        break;
+      case 'blood_requests':
+        CacheService.invalidateBloodRequests();
+        break;
+      case 'blood_donors':
+        CacheService.invalidateBloodDonors();
+        break;
+      case 'shops':
+        CacheService.invalidateShops();
+        break;
+      case 'buy_requests':
+        CacheService.invalidateBuyRequests();
+        break;
+      case 'donations':
+        CacheService.invalidateDonations();
+        break;
+      case 'medical':
+        CacheService.invalidateMedical();
+        break;
+      default:
+        // Collections without a dedicated cache key — no invalidation needed.
+        break;
     }
   }
 
@@ -1262,12 +1327,6 @@ class AdminService {
       if (targetTitle != null) 'targetTitle': targetTitle,
       'createdAt': FieldValue.serverTimestamp(),
     });
-  }
-
-  int _toMillis(dynamic value) {
-    if (value is Timestamp) return value.millisecondsSinceEpoch;
-    if (value is DateTime) return value.millisecondsSinceEpoch;
-    return 0;
   }
 
   Future<Map<String, int>> fetchPendingCounts() async {

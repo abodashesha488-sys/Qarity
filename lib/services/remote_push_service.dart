@@ -182,19 +182,48 @@ class RemotePushService {
     return null;
   }
 
+  /// تحويل استجابة HTTP من العامل إلى [PushSendResult] دون رمي استثناء أبدًا.
+  static PushSendResult _resultFromResponse(http.Response response) {
+    final workerError = _workerErrorOf(response.body);
+    final code = response.statusCode;
+    if (code >= 200 && code < 300) {
+      if (workerError != null) {
+        return PushSendResult(PushSendStatus.serverFailed,
+            statusCode: code, workerError: workerError);
+      }
+      return PushSendResult(PushSendStatus.sent, statusCode: code);
+    }
+    if (code == 401 || code == 403) {
+      return PushSendResult(PushSendStatus.rejected,
+          statusCode: code, workerError: workerError);
+    }
+    if (code == 400) {
+      return PushSendResult(PushSendStatus.badRequest,
+          statusCode: code, workerError: workerError);
+    }
+    if (code >= 500) {
+      return PushSendResult(PushSendStatus.serverFailed,
+          statusCode: code, workerError: workerError);
+    }
+    return PushSendResult(PushSendStatus.badResponse,
+        statusCode: code, workerError: workerError);
+  }
+
   /// إخطار الأدمن (ومدير المركز الطبي للطلبات الطبية) بأن طلباً جديداً
   /// بانتظار الموافقة. تُرسل المجموعة فقط — النصوص والحد المعدني يحددهما
-  /// الخادم. best-effort: لا يعطّل الإرسال الرئيسي أبداً.
-  static Future<void> notifyAdmins(String collection) async {
+  /// الخادم. يعيد [PushSendResult] للواجهة لقراءة الحالة بصدق.
+  static Future<PushSendResult> notifyAdmins(String collection) async {
     if (endpoint.isEmpty || !kAdminNotifyCollections.contains(collection)) {
-      return;
+      return const PushSendResult(PushSendStatus.noEndpoint);
     }
     try {
       final user = FirebaseAuth.instance.currentUser;
-      if (user == null) return;
+      if (user == null) return const PushSendResult(PushSendStatus.noSession);
       final idToken = await user.getIdToken();
-      if (idToken == null || idToken.isEmpty) return;
-      await http
+      if (idToken == null || idToken.isEmpty) {
+        return const PushSendResult(PushSendStatus.noSession);
+      }
+      final response = await http
           .post(
             Uri.parse(endpoint),
             headers: {
@@ -207,27 +236,31 @@ class RemotePushService {
             }),
           )
           .timeout(const Duration(seconds: 8));
-    } catch (_) {}
+      return _resultFromResponse(response);
+    } on TimeoutException {
+      return const PushSendResult(PushSendStatus.timeout);
+    } catch (_) {
+      return const PushSendResult(PushSendStatus.network);
+    }
   }
 
   /// إخطار صاحب محتوى قابل للإعجاب (حالياً: منشور المنتدى) بأن أحدهم أعجب
-  /// به. التوصيل بالكامل **خادمي** عبر عامل Vercel: قواعد Firestore ترفض
-  /// أن يكتب مستخدم إشعاراً موجّهاً لمستخدم آخر، فالعامل يستخدم admin SDK
-  /// الذي يتجاوزها بأمان، ويتحقق أن المُرسل فعلًا داخل `likedBy` قبل الإرسال.
-  /// best-effort: لا يعطّل الإعجاب أبدًا، ويتخطى بهدوء دون مستخدم مسجّل.
-  static Future<void> notifyLikeOwner({
+  /// به. التوصيل بالكامل **خادمي** عبر عامل Vercel. يعيد [PushSendResult].
+  static Future<PushSendResult> notifyLikeOwner({
     required String collection,
     required String itemId,
   }) async {
     if (endpoint.isEmpty || !kUserNotifyCollections.contains(collection)) {
-      return;
+      return const PushSendResult(PushSendStatus.noEndpoint);
     }
     try {
       final user = FirebaseAuth.instance.currentUser;
-      if (user == null) return;
+      if (user == null) return const PushSendResult(PushSendStatus.noSession);
       final idToken = await user.getIdToken();
-      if (idToken == null || idToken.isEmpty) return;
-      await http
+      if (idToken == null || idToken.isEmpty) {
+        return const PushSendResult(PushSendStatus.noSession);
+      }
+      final response = await http
           .post(
             Uri.parse(endpoint),
             headers: {
@@ -241,8 +274,11 @@ class RemotePushService {
             }),
           )
           .timeout(const Duration(seconds: 8));
+      return _resultFromResponse(response);
+    } on TimeoutException {
+      return const PushSendResult(PushSendStatus.timeout);
     } catch (_) {
-      // الإشعارات أفضل-جهد
+      return const PushSendResult(PushSendStatus.network);
     }
   }
 

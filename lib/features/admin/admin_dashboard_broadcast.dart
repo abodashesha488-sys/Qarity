@@ -55,14 +55,7 @@ class _BroadcastPageState extends State<_BroadcastPage> {
     final route = _routeController.text.trim();
 
     if (title.isEmpty || body.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        // أرضيات الشريط ألوان ثابتة في السمتين وحبره الافتراضي في الداكن داكن
-        // ⇒ البياض يُثبَّت، والأحمر هو الهادئ لا `Colors.red` الساطع.
-        const SnackBar(
-            content: Text('العنوان والنص مطلوبان',
-                style: TextStyle(color: Colors.white)),
-            backgroundColor: AppColors.error),
-      );
+      AppHelpers.showError(context, 'العنوان والنص مطلوبان');
       return;
     }
 
@@ -83,6 +76,7 @@ class _BroadcastPageState extends State<_BroadcastPage> {
     );
 
     if (!mounted) return;
+
     final messenger = ScaffoldMessenger.of(context)..clearSnackBars();
     if (result.isSent) {
       messenger.showSnackBar(
@@ -99,10 +93,10 @@ class _BroadcastPageState extends State<_BroadcastPage> {
       setState(() => _sendAlert = false);
     } else {
       messenger.showSnackBar(
-        SnackBar(
-            content: Text(_broadcastFailureText(result),
-                style: const TextStyle(color: Colors.white)),
-            backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text(_broadcastFailureText(result),
+                  style: const TextStyle(color: Colors.white)),
+              backgroundColor: AppColors.error),
       );
     }
     setState(() => _isSending = false);

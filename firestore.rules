@@ -2,34 +2,39 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ───────────────────────── دوال مساعدة ─────────────────────────
+    // ───────────────────────── دوال مساعدة محسنة ─────────────────────────
+    // تقليل قراءات Firestore عبر دمج التحقق من الدور والحالة في دوال موحّدة.
+    // نتيجة get() تُخزّن تلقائياً ضمن تقييم القاعدة الواحد،所以呼叫 userDoc()
+    // المتكرّرة لا تُكلّف أكثر من قراءة واحدة للتقييم الواحد.
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function me() {
+    function userDoc() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    // دور المستخدم من custom claims مع بديل قراءة مستند Firestore (لخطة Spark والحسابات القديمة).
+    // الدور من التوكن custom claims مع بديل من مستند المستخدم (قراءة واحدة).
     function myRole() {
       return (('role' in request.auth.token)
         ? request.auth.token.role
-        : (('role' in me().data)
-          ? me().data.role
+        : (('role' in userDoc().data)
+          ? userDoc().data.role
           : 'user'));
     }
 
+    // التحقق من أدوار متعددة مع قراءة واحدة لمستند المستخدم للقائمة roles.
     function hasAnyRole(allowed) {
-      return myRole() in allowed
-        || (me().data.get('roles', []) is list && me().data.get('roles', []).hasAny(allowed));
+      final role = myRole();
+      return role in allowed
+        || (userDoc().data.get('roles', []) is list && userDoc().data.get('roles', []).hasAny(allowed));
     }
 
-    // حالة تفعيل الحساب من custom claims مع بديل Firestore.
+    // حالة تفعيل الحساب (قراءة واحدة عبر userDoc).
     function myActive() {
       return !(('isActive' in request.auth.token)
         && request.auth.token.isActive == false)
-        && (!('isActive' in me().data) || me().data.isActive != false);
+        && (!('isActive' in userDoc().data) || userDoc().data.isActive != false);
     }
 
     function accountActive() {
@@ -74,7 +79,7 @@ service cloud.firestore {
             || (hasAnyRole(['institution_admin'])
                 && instId in (('managedInstitutionIds' in request.auth.token)
                     ? request.auth.token.managedInstitutionIds
-                    : me().data.get('managedInstitutionIds', []))));
+                    : userDoc().data.get('managedInstitutionIds', []))));
     }
 
     function isSportsAdmin() {
