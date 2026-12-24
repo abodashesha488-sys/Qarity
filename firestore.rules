@@ -25,9 +25,9 @@ service cloud.firestore {
 
     // التحقق من أدوار متعددة مع قراءة واحدة لمستند المستخدم للقائمة roles.
     function hasAnyRole(allowed) {
-      final role = myRole();
-      return role in allowed
-        || (userDoc().data.get('roles', []) is list && userDoc().data.get('roles', []).hasAny(allowed));
+      return myRole() in allowed
+        || ((('roles' in userDoc().data) && userDoc().data['roles'] is list)
+            && userDoc().data['roles'].hasAny(allowed));
     }
 
     // حالة تفعيل الحساب (قراءة واحدة عبر userDoc).
@@ -79,7 +79,9 @@ service cloud.firestore {
             || (hasAnyRole(['institution_admin'])
                 && instId in (('managedInstitutionIds' in request.auth.token)
                     ? request.auth.token.managedInstitutionIds
-                    : userDoc().data.get('managedInstitutionIds', []))));
+                    : (('managedInstitutionIds' in userDoc().data)
+                    ? userDoc().data['managedInstitutionIds']
+                    : []))));
     }
 
     function isSportsAdmin() {
@@ -707,7 +709,8 @@ service cloud.firestore {
     // حالة تشغيل/صيانة الخدمات السريعة الأربع
     function quickServiceEnabled(serviceKey) {
       return !exists(/databases/$(database)/documents/quick_services_status/$(serviceKey))
-        || get(/databases/$(database)/documents/quick_services_status/$(serviceKey)).data.get('isEnabled', true) == true;
+        || !(('isEnabled' in get(/databases/$(database)/documents/quick_services_status/$(serviceKey)).data)
+            && get(/databases/$(database)/documents/quick_services_status/$(serviceKey)).data['isEnabled'] == false);
     }
 
     match /quick_services_status/{serviceKey} {
@@ -740,12 +743,14 @@ service cloud.firestore {
                     && request.auth.uid == request.resource.data.userId
                     && request.resource.data.isConfirmedByAdmin == false
                     && request.resource.data.isDelivered == false
-                    && !(request.resource.data.get('financialLocked', false));
+                    && !(('financialLocked' in request.resource.data)
+                        && request.resource.data['financialLocked']);
       allow update: if isCommercialAdmin()
                     || isDeliveryAgent()
                     || (accountActive()
                         && resource.data.userId == request.auth.uid
-                        && !(resource.data.get('financialLocked', false))
+                        && !(('financialLocked' in resource.data)
+                            && resource.data['financialLocked'])
                         && (
                           resource.data.isConfirmedByAdmin == false
                           || request.resource.data.diff(resource.data).affectedKeys()
