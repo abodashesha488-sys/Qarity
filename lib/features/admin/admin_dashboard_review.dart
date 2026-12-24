@@ -7,6 +7,7 @@ class _ReviewPage extends StatefulWidget {
     required this.cats,
     required this.selected,
     required this.pendingCounts,
+    required this.adminService,
     required this.onSelect,
     required this.onAction,
     required this.busyActions,
@@ -17,6 +18,7 @@ class _ReviewPage extends StatefulWidget {
   final List<_Cat> cats;
   final String selected;
   final Map<String, int> pendingCounts;
+  final AdminService adminService;
   final void Function(String) onSelect;
   final Future<void> Function(String collection, String docId, String action)
       onAction;
@@ -32,6 +34,10 @@ class _ReviewPageState extends State<_ReviewPage> with _ReviewBulkMixin {
   bool _pendingOnly = true;
   final _search = TextEditingController();
   String _sortBy = 'newest'; // newest, oldest, title
+
+  /// Instance خدمة الأدمن المشترك (يُمرَّر من اللوحة) — لا يُنشأ جديدًا في كل
+  /// مرة يُطلب فيها ستريم، بل يُعاد استخدامه عبر فئات المراجعة كلها.
+  late final AdminService _service = widget.adminService;
 
   static const Map<String, String> _collectionPillars = {
     kAllPending: 'all',
@@ -202,10 +208,10 @@ class _ReviewPageState extends State<_ReviewPage> with _ReviewBulkMixin {
     if (_itemsStreamKey != key || _itemsStream == null) {
       _itemsStreamKey = key;
       if (cat.isAllPending) {
-        _itemsStream = AdminService().allPendingStream(_realCollections);
+        _itemsStream = _service.allPendingStream(_realCollections);
       } else {
-        final source = AdminService()
-            .itemsStream(cat.realCollection, pendingOnly: pendingOnly);
+        final source = _service.itemsStream(
+            cat.realCollection, pendingOnly: pendingOnly);
         // التبويب المصفّى يقرأ مستندات المصدر نفسه ويرفّصها هنا: لا مجموعة
         // جديدة ولا أدوار ولا قواعد — والقرار في البطاقة يذهب إلى المصدر.
         _itemsStream = cat.isVirtual
@@ -252,8 +258,14 @@ class _ReviewPageState extends State<_ReviewPage> with _ReviewBulkMixin {
     final theme = Theme.of(context);
     final allPendingView = _cat.isAllPending;
     final totalPending = _totalRealPending;
-    return Column(
-      children: [
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      color: _cat.color,
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              children: [
         // ── عنوان الصفحة الموحّد ─────────────────────────────────
         _PageHeader(
           icon: _cat.icon,
@@ -459,25 +471,27 @@ class _ReviewPageState extends State<_ReviewPage> with _ReviewBulkMixin {
         ),
 
         // ── قائمة العناصر ───────────────────────────────────────
-        Expanded(
-          child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: _streamFor(_cat, allPendingView ? true : _pendingOnly),
+        StreamBuilder<List<Map<String, dynamic>>>(
+          stream: _streamFor(_cat, allPendingView ? true : _pendingOnly),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      CircularProgressIndicator(color: _cat.color),
-                      const SizedBox(height: 16),
-                      Text('جاري تحميل ${_cat.label}...',
-                          style: theme.textTheme.bodyMedium),
-                    ],
+                return const SliverFillRemaining(
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 16),
+                        Text('جاري التحميل...'),
+                      ],
+                    ),
                   ),
                 );
               }
               if (snapshot.hasError) {
-                return _ErrorReview(color: _cat.color);
+                return SliverFillRemaining(
+                  child: _ErrorReview(color: _cat.color),
+                );
               }
               var items = List<Map<String, dynamic>>.from(snapshot.data ?? []);
               final q = _search.text.trim().toLowerCase();
@@ -531,42 +545,59 @@ class _ReviewPageState extends State<_ReviewPage> with _ReviewBulkMixin {
                 }
               });
 
+              // تُخزَّن القائمة النهائية لاستعمال "تحديد الكل" من شريط التحديد.
+              _allItems = items;
+
               if (items.isEmpty) {
-                return _EmptyReview(
-                  pending: _pendingOnly,
-                  label: _cat.label,
-                  icon: _cat.icon,
-                  color: _cat.color,
+                return SliverFillRemaining(
+                  child: _EmptyReview(
+                    pending: _pendingOnly,
+                    label: _cat.label,
+                    icon: _cat.icon,
+                    color: _cat.color,
+                  ),
                 );
               }
-              return ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-                itemCount: items.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, i) {
-                  final item = items[i];
-                  final source = _sourceCatFor(item);
-                  return _ReviewCard(
-                    cat: _cat,
-                    source: source,
-                    item: item,
-                    index: i,
-                    onAction: widget.onAction,
-                    busyActions: widget.busyActions,
-                    onChanged: widget.onItemChanged,
-                    isSelected: selectedIds.contains(selectionKey(item)),
-                    onSelectionChanged: isSelectionMode
-                        ? (v) => toggleSelection(item)
-                        : null,
-                    selectionMode: isSelectionMode,
-                  );
-                },
+              return SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) {
+                    final item = items[i];
+                    final source = _sourceCatFor(item);
+                    return _ReviewCard(
+                      cat: _cat,
+                      source: source,
+                      item: item,
+                      index: i,
+                      onAction: widget.onAction,
+                      busyActions: widget.busyActions,
+                      onChanged: widget.onItemChanged,
+                      isSelected: selectedIds.contains(selectionKey(item)),
+                      onSelectionChanged: isSelectionMode
+                          ? (v) => toggleSelection(item)
+                          : null,
+                      selectionMode: isSelectionMode,
+                    );
+                  },
+                  childCount: items.length,
+                ),
               );
             },
           ),
-        ),
-      ],
-    );
+        ],
+      ),
+    ),
+  ],
+),
+);
+  }
+
+/// سحب للتحديث — يعيد بناء الستريم ويفحص العدادات من جديد.
+  Future<void> _onRefresh() async {
+    setState(() {
+      _itemsStream = null;
+      _itemsStreamKey = null;
+    });
+    widget.onItemChanged();
   }
 
   Widget _buildMainToolbar(ThemeData theme) {

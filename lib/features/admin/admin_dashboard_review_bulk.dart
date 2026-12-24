@@ -28,6 +28,18 @@ mixin _ReviewBulkMixin on State<_ReviewPage> {
   final Set<String> selectedIds = {};
   bool isSelectionMode = false;
 
+  /// snapshot آخر قائمة عناصر بُنيت في الصفحة — تُستعمل في "تحديد الكل".
+  List<Map<String, dynamic>> _allItems = [];
+
+  void selectAll() {
+    setState(() {
+      for (final item in _allItems) {
+        selectedIds.add(selectionKey(item));
+      }
+      isSelectionMode = true;
+    });
+  }
+
   void toggleSelection(Map<String, dynamic> item) {
     final key = selectionKey(item);
     setState(() {
@@ -163,6 +175,9 @@ mixin _ReviewBulkMixin on State<_ReviewPage> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                _bulkBtn('تحديد الكل', Icons.select_all_rounded,
+                    theme.colorScheme.primary, selectAll),
+                const SizedBox(width: 8),
                 _bulkBtn('موافقة', Icons.check_rounded, AppColors.primary,
                     () => bulkAction('approve')),
                 const SizedBox(width: 8),

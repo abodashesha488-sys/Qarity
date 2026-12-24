@@ -568,6 +568,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             cats: _cats,
             selected: _selectedCat ?? _cats.first.collection,
             pendingCounts: _counts,
+            adminService: _adminService,
             onSelect: (c) => setState(() => _selectedCat = c),
             onAction: _handleAction,
             busyActions: _busyActions,

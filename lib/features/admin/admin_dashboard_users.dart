@@ -30,6 +30,10 @@ class _UsersPageState extends State<_UsersPage> {
   /// طي وتوسيع شريط مرشحات النوع
   bool _showGenderFilter = false;
 
+  /// أرقام التسلسل للمستخدمين حسب ترتيب التسجيل (مفتاح المعرّف → الرقم).
+  /// تُحصَّل من `serialMap` عند العرض بدون تحوير خرائط مستندات Firestore.
+  final Map<String, int> _serialMap = {};
+
   /// يُحدّث الدور Acting من قائمة المستخدمين الحالية—يُستدعى من builder
   // بعد توافر البيانات، وليس داخل build مباشرة.
   String _computeActingRole(List<Map<String, dynamic>> all) {
@@ -199,16 +203,14 @@ class _UsersPageState extends State<_UsersPage> {
 
         // الرقم التسلسلي = ترتيب التسجيل الفعلي (الأقدم = 1)، ثابت مهما تغيّر
         // الترتيب المعروض.
-        final sortedForIndex = List<Map<String, dynamic>>.from(all)
+        // لا تُورّث خرائط `all` — تُصنع نسخ عميقة للفرز ويُخزَّن الرقم في `_serialMap`.
+        final sortedForIndex = all
+            .map((u) => Map<String, dynamic>.from(u))
+            .toList()
           ..sort((a, b) => _compareJoin(a, b, newestFirst: false));
+        _serialMap.clear();
         for (int i = 0; i < sortedForIndex.length; i++) {
-          sortedForIndex[i]['_serial'] = i + 1;
-        }
-        final serialMap = {
-          for (final u in sortedForIndex) u['id'] as String: u['_serial'] as int
-        };
-        for (final u in all) {
-          u['_serial'] = serialMap[u['id'] as String] ?? 0;
+          _serialMap[sortedForIndex[i]['id'] as String] = i + 1;
         }
 
         final sellers = all.where((u) => (u['role'] ?? '') == 'seller').length;
@@ -1008,7 +1010,7 @@ class _UsersPageState extends State<_UsersPage> {
       final photo = (u['photoUrl'] ?? u['profileImage'] ?? u['avatarUrl'] ?? '')
           .toString();
       rows.add({
-        'الرقم': u['_serial'] ?? '',
+        'الرقم': _serialMap[u['id']]?.toString() ?? '',
         'الاسم': u['name'] ?? '',
         'رابط الصورة الشخصية': photo,
         'الدور': opt.$1,
@@ -1145,7 +1147,7 @@ class _UsersPageState extends State<_UsersPage> {
     final disabled = u['isActive'] == false;
     final isSelf = uid == widget.currentUid;
     final opt = _roleOptions[role] ?? _roleOptions['user']!;
-    final serial = u['_serial'] as int? ?? index + 1;
+    final serial = _serialMap[u['id'] as String] ?? index + 1;
     final photoUrl = (u['photoUrl'] ?? '').toString();
     final protected = _isProtectedGeneralAdmin(role, actingRole);
 
@@ -1366,7 +1368,7 @@ class _UsersPageState extends State<_UsersPage> {
               const Divider(),
               // بيانات تفصيلية
               _buildDetailRow(theme, 'الرقم التسلسلي',
-                  u['_serial']?.toString() ?? '—', Icons.numbers_rounded),
+                  _serialMap[u['id']]?.toString() ?? '—', Icons.numbers_rounded),
               _buildDetailRow(
                   theme, 'المعرف', u['id'] ?? '—', Icons.fingerprint_rounded),
               _buildDetailRow(theme, 'البريد الإلكتروني', u['email'] ?? '—',
