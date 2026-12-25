@@ -282,43 +282,78 @@ class _VillageContributionScreenState extends State<VillageContributionScreen> {
 
             // حقول حسب النوع
             if (_type == 'photo') ...[
-              TextFormField(
-                  enabled: signedIn,
-                  controller: _imageUrl,
-                  decoration: vdec('رابط الصورة', label: 'رابط الصورة *'),
-                  validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'ارفع الصورة أو أدخل رابطها'
-                      : null),
-              if (signedIn) ...[
-                const SizedBox(height: 8),
-                Row(children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.upload_rounded, size: 18),
-                    label: const Text('رفع صورة من الهاتف'),
-                    onPressed: () async {
-                      final url = await pickAndUploadImage(context,
-                          current: _imageUrl.text.trim());
-                      if (!mounted || url == null || url.isEmpty) return;
-                      setState(() => _imageUrl.text = url);
-                    },
-                  ),
-                ]),
-              ],
-              if (_imageUrl.text.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: CachedNetworkImage(
-                      imageUrl: _imageUrl.text.trim(),
-                      height: 160,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorWidget: (context, url, error) =>
-                          const SizedBox.shrink(),
-                    ),
-                  ),
+              FormField<String>(
+                initialValue: _imageUrl.text.trim(),
+                validator: (_) => _imageUrl.text.trim().isEmpty
+                    ? 'يرجى رفع صورة من الجهاز أولاً'
+                    : null,
+                builder: (state) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (signedIn)
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.add_photo_alternate_rounded,
+                            size: 18),
+                        label: Text(_imageUrl.text.trim().isNotEmpty
+                            ? 'تغيير الصورة من الجهاز'
+                            : 'رفع صورة من الهاتف أو الكمبيوتر *'),
+                        onPressed: () async {
+                          final url = await pickAndUploadImage(context,
+                              current: _imageUrl.text.trim());
+                          if (!mounted || url == null || url.isEmpty) return;
+                          setState(() => _imageUrl.text = url);
+                          state.didChange(url);
+                        },
+                      ),
+                    if (_imageUrl.text.trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: CachedNetworkImage(
+                                imageUrl: _imageUrl.text.trim(),
+                                height: 160,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorWidget: (context, url, error) =>
+                                    const SizedBox.shrink(),
+                              ),
+                            ),
+                            Positioned(
+                              top: 8,
+                              left: 8,
+                              child: IconButton.filled(
+                                tooltip: 'إزالة الصورة',
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.black54,
+                                  foregroundColor: Colors.white,
+                                ),
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                onPressed: () {
+                                  setState(() => _imageUrl.clear());
+                                  state.didChange('');
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (state.hasError)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, right: 4),
+                        child: Text(
+                          state.errorText!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ] else if (_type == 'document') ...[
               TextFormField(
                   enabled: signedIn,
@@ -347,11 +382,51 @@ class _VillageContributionScreenState extends State<VillageContributionScreen> {
                       ? 'رابط التسجيل مطلوب'
                       : null),
             ] else ...[
-              TextFormField(
-                  enabled: signedIn,
-                  controller: _imageUrl,
-                  decoration:
-                      vdec('رابط صورة داعمة (اختياري)', label: 'رابط صورة')),
+              if (signedIn)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.add_photo_alternate_rounded, size: 18),
+                  label: Text(_imageUrl.text.trim().isNotEmpty
+                      ? 'تغيير الصورة الداعمة'
+                      : 'إضافة صورة داعمة من الجهاز (اختياري)'),
+                  onPressed: () async {
+                    final url = await pickAndUploadImage(context,
+                        current: _imageUrl.text.trim());
+                    if (!mounted || url == null || url.isEmpty) return;
+                    setState(() => _imageUrl.text = url);
+                  },
+                ),
+              if (_imageUrl.text.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: CachedNetworkImage(
+                          imageUrl: _imageUrl.text.trim(),
+                          height: 140,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorWidget: (context, url, error) =>
+                              const SizedBox.shrink(),
+                        ),
+                      ),
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: IconButton.filled(
+                          tooltip: 'إزالة الصورة',
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () => setState(() => _imageUrl.clear()),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
 
             const SizedBox(height: 24),

@@ -1,7 +1,7 @@
 {
-    "versionCode":  57,
-    "versionName":  "1.5.7",
+    "versionCode":  58,
+    "versionName":  "1.5.8",
     "apkUrl":  "https://github.com/abodashesha488-sys/Qarity/releases/latest/download/Qarity.apk",
     "forceUpdate":  false,
-    "releaseNotes":  "تحديث صفحة تعرف على القرية بتصميم احترافي وتقسيم التبويبات وإضافة أزرار تعديل وحذف للأدمن"
+    "releaseNotes":  "feat(village): تعديلات على صفحات تعرف على القرية"
 }

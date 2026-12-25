@@ -808,3 +808,116 @@ class AdminCardActions extends StatelessWidget {
     );
   }
 }
+
+/// حقل رفع صورة موحد وحديث (يدعم الهاتف والكمبيوتر عبر Cloudinary دون روابط نصية).
+class VillageImageUploadField extends StatefulWidget {
+  const VillageImageUploadField({
+    super.key,
+    required this.label,
+    required this.initialUrl,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String initialUrl;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<VillageImageUploadField> createState() =>
+      _VillageImageUploadFieldState();
+}
+
+class _VillageImageUploadFieldState extends State<VillageImageUploadField> {
+  late String _url = widget.initialUrl.trim();
+  bool _uploading = false;
+
+  Future<void> _pick() async {
+    setState(() => _uploading = true);
+    try {
+      final url = await pickAndUploadImage(context, current: _url);
+      if (url != null && url.isNotEmpty && mounted) {
+        setState(() => _url = url);
+        widget.onChanged(url);
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  void _clear() {
+    setState(() => _url = '');
+    widget.onChanged('');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasImage = _url.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          widget.label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (hasImage)
+          Stack(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: CachedNetworkImage(
+                  imageUrl: _url,
+                  height: 120,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorWidget: (_, __, ___) => Container(
+                    height: 80,
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    alignment: Alignment.center,
+                    child: const Icon(Icons.broken_image_outlined),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 6,
+                left: 6,
+                child: IconButton.filled(
+                  tooltip: 'إزالة الصورة',
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black54,
+                    foregroundColor: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.close_rounded, size: 16),
+                  onPressed: _uploading ? null : _clear,
+                ),
+              ),
+            ],
+          ),
+        if (hasImage) const SizedBox(height: 6),
+        OutlinedButton.icon(
+          onPressed: _uploading ? null : _pick,
+          icon: _uploading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.add_photo_alternate_rounded, size: 18),
+          label: Text(
+            _uploading
+                ? 'جاري رفع الصورة...'
+                : (hasImage
+                    ? 'تغيير الصورة من الجهاز'
+                    : 'رفع صورة من الجهاز'),
+          ),
+        ),
+      ],
+    );
+  }
+}

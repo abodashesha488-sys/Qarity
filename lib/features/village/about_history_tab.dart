@@ -179,7 +179,7 @@ class _ErasListState extends State<ErasList> {
     final titleCtrl = TextEditingController(text: era.title);
     final yearsCtrl = TextEditingController(text: era.years);
     final narrativeCtrl = TextEditingController(text: era.narrative);
-    final imageCtrl = TextEditingController(text: era.imageUrl);
+    var imageUrl = era.imageUrl;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -206,11 +206,11 @@ class _ErasListState extends State<ErasList> {
                 decoration: const InputDecoration(
                     labelText: 'السرد التاريخي', border: OutlineInputBorder()),
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: imageCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'رابط الصورة', border: OutlineInputBorder()),
+              const SizedBox(height: 10),
+              VillageImageUploadField(
+                label: 'صورة الحقبة (من الهاتف أو الكمبيوتر)',
+                initialUrl: imageUrl,
+                onChanged: (url) => imageUrl = url,
               ),
             ],
           ),
@@ -226,7 +226,7 @@ class _ErasListState extends State<ErasList> {
                   title: titleCtrl.text.trim(),
                   years: yearsCtrl.text.trim(),
                   narrative: narrativeCtrl.text.trim(),
-                  imageUrl: imageCtrl.text.trim(),
+                  imageUrl: imageUrl,
                   sortOrder: era.sortOrder,
                   createdAt: era.createdAt,
                 ));
@@ -242,7 +242,6 @@ class _ErasListState extends State<ErasList> {
     titleCtrl.dispose();
     yearsCtrl.dispose();
     narrativeCtrl.dispose();
-    imageCtrl.dispose();
   }
 
   Future<void> _deleteEra(BuildContext context, HistoryEra era) async {
@@ -585,17 +584,17 @@ class BeforeAfterList extends StatelessWidget {
                 decoration: const InputDecoration(
                     labelText: 'الوصف', border: OutlineInputBorder()),
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: histImgCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'رابط الصورة القديمة', border: OutlineInputBorder()),
+              const SizedBox(height: 10),
+              VillageImageUploadField(
+                label: 'الصورة القديمة (قبل)',
+                initialUrl: histImgCtrl.text.trim(),
+                onChanged: (url) => histImgCtrl.text = url,
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: currImgCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'رابط الصورة الحديثة', border: OutlineInputBorder()),
+              const SizedBox(height: 10),
+              VillageImageUploadField(
+                label: 'الصورة الحديثة (بعد)',
+                initialUrl: currImgCtrl.text.trim(),
+                onChanged: (url) => currImgCtrl.text = url,
               ),
             ],
           ),

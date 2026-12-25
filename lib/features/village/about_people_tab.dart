@@ -329,7 +329,7 @@ class NotablePeopleList extends StatelessWidget {
     final nameCtrl = TextEditingController(text: p.fullName);
     final fieldCtrl = TextEditingController(text: p.field);
     final bioCtrl = TextEditingController(text: p.biography);
-    final photoCtrl = TextEditingController(text: p.photoUrl);
+    var photoUrl = p.photoUrl;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -356,11 +356,11 @@ class NotablePeopleList extends StatelessWidget {
                 decoration: const InputDecoration(
                     labelText: 'السيرة الذاتية', border: OutlineInputBorder()),
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: photoCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'رابط الصورة', border: OutlineInputBorder()),
+              const SizedBox(height: 10),
+              VillageImageUploadField(
+                label: 'صورة الشخصية (من الهاتف أو الكمبيوتر)',
+                initialUrl: photoUrl,
+                onChanged: (url) => photoUrl = url,
               ),
             ],
           ),
@@ -376,7 +376,7 @@ class NotablePeopleList extends StatelessWidget {
                   fullName: nameCtrl.text.trim(),
                   field: fieldCtrl.text.trim(),
                   biography: bioCtrl.text.trim(),
-                  photoUrl: photoCtrl.text.trim(),
+                  photoUrl: photoUrl,
                   images: p.images,
                   relationshipToVillage: p.relationshipToVillage,
                   approvalStatus: p.approvalStatus,
@@ -394,7 +394,6 @@ class NotablePeopleList extends StatelessWidget {
     nameCtrl.dispose();
     fieldCtrl.dispose();
     bioCtrl.dispose();
-    photoCtrl.dispose();
   }
 
   Future<void> _deleteNotablePerson(
@@ -506,7 +505,7 @@ class MemorialPeopleList extends StatelessWidget {
     final nameCtrl = TextEditingController(text: m.fullName);
     final fieldCtrl = TextEditingController(text: m.field);
     final bioCtrl = TextEditingController(text: m.biography);
-    final photoCtrl = TextEditingController(text: m.photoUrl);
+    var photoUrl = m.photoUrl;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -533,11 +532,11 @@ class MemorialPeopleList extends StatelessWidget {
                 decoration: const InputDecoration(
                     labelText: 'السيرة الذاتية', border: OutlineInputBorder()),
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: photoCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'رابط الصورة', border: OutlineInputBorder()),
+              const SizedBox(height: 10),
+              VillageImageUploadField(
+                label: 'صورة السجل (من الهاتف أو الكمبيوتر)',
+                initialUrl: photoUrl,
+                onChanged: (url) => photoUrl = url,
               ),
             ],
           ),
@@ -553,7 +552,7 @@ class MemorialPeopleList extends StatelessWidget {
                   fullName: nameCtrl.text.trim(),
                   field: fieldCtrl.text.trim(),
                   biography: bioCtrl.text.trim(),
-                  photoUrl: photoCtrl.text.trim(),
+                  photoUrl: photoUrl,
                   images: m.images,
                   dateOfDeath: m.dateOfDeath,
                   createdAt: m.createdAt,
@@ -570,7 +569,6 @@ class MemorialPeopleList extends StatelessWidget {
     nameCtrl.dispose();
     fieldCtrl.dispose();
     bioCtrl.dispose();
-    photoCtrl.dispose();
   }
 
   Future<void> _deleteMemorialPerson(
