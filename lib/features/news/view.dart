@@ -445,20 +445,23 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
           onDelete: () => _delete(item),
         ),
         const SizedBox(height: 20),
-        _SectionHeader(theme, 'مقالات ذات صلة', item.category),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 210,
-          child: StreamBuilder<List<NewsItem>>(
-            stream: _newsService.getNewsStream(),
-            builder: (context, snapshot) {
-              final all = snapshot.data ?? const <NewsItem>[];
-              final related = all
-                  .where((n) => n.category == item.category && n.id != item.id)
-                  .take(4)
-                  .toList();
-              if (related.isEmpty) return const SizedBox.shrink();
-              return ListView.separated(
+        StreamBuilder<List<NewsItem>>(
+          stream: _newsService.getNewsStream(),
+          builder: (context, snapshot) {
+            final all = snapshot.data ?? const <NewsItem>[];
+            final related = all
+                .where((n) => n.category == item.category && n.id != item.id)
+                .take(4)
+                .toList();
+            if (related.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SectionHeader(theme, 'مقالات ذات صلة', item.category),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 210,
+                  child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 itemCount: related.length,
@@ -517,11 +520,13 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
                     ),
                   );
                 },
-              );
-            },
-          ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+            );
+          },
         ),
-        const SizedBox(height: 20),
         _buildCommentsSection(theme, item),
       ],
     );

@@ -208,7 +208,10 @@ class _NewsScreenState extends State<NewsScreen>
             child: _EmptyNews(
               filtered: _searchQuery.isNotEmpty ||
                   _selectedCategory != 'الكل',
-              onClear: _clearSearch,
+              onClear: () {
+                setState(() => _selectedCategory = 'الكل');
+                _clearSearch();
+              },
             ),
           )
         else
@@ -405,7 +408,7 @@ class _NewsScreenState extends State<NewsScreen>
             itemBuilder: (context, i) {
               final n = trending[i];
               return GestureDetector(
-                onTap: () => Navigator.pushNamed(context, AppRoutes.newsView, arguments: n),
+                onTap: () => _open(n),
                 child: SizedBox(
                   width: 152,
                   child: Column(
@@ -459,97 +462,97 @@ class _NewsScreenState extends State<NewsScreen>
   }
 
   Widget _thumb(NewsItem item) => _NewsThumb(item: item, iconSize: 40);
+}
 
-  class _FeaturedHero extends StatelessWidget {
-    const _FeaturedHero({required this.item});
-    final NewsItem item;
+class _FeaturedHero extends StatelessWidget {
+  const _FeaturedHero({required this.item});
+  final NewsItem item;
 
-    @override
-    Widget build(BuildContext context) {
-      final theme = Theme.of(context);
-      return GestureDetector(
-        onTap: () => Navigator.pushNamed(context, AppRoutes.newsView,
-            arguments: item),
-        child: Container(
-          height: 250,
-          margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                _NewsThumb(item: item, iconSize: 60),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.0, 0.45, 1.0],
-                      colors: [
-                        Colors.black.withValues(alpha: 0.25),
-                        Colors.black.withValues(alpha: 0.15),
-                        Colors.black.withValues(alpha: 0.88),
-                      ],
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            if (item.category.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(item.category,
-                                    style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800)),
-                              ),
-                            const SizedBox(width: 8),
-                            const Icon(Icons.star_rounded,
-                                size: 13, color: Color(0xFFFFC107)),
-                            const SizedBox(width: 4),
-                            const Text('الخبر الرئيسي',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800)),
-                          ],
-                        ),
-                        const Spacer(),
-                        Text(item.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 21,
-                                height: 1.25)),
-                        const SizedBox(height: 6),
-                        if (item.subtitle.isNotEmpty)
-                          Text(item.subtitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                  fontSize: 13,
-                                  height: 1.4)),
-                        const SizedBox(height: 10),
-                        _NewsMeta(item: item, light: true),
-                      ],
-                    ),
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GestureDetector(
+      onTap: () =>
+          Navigator.pushNamed(context, AppRoutes.newsView, arguments: item),
+      child: Container(
+        height: 250,
+        margin: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _NewsThumb(item: item, iconSize: 60),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.45, 1.0],
+                    colors: [
+                      Colors.black.withValues(alpha: 0.25),
+                      Colors.black.withValues(alpha: 0.15),
+                      Colors.black.withValues(alpha: 0.88),
+                    ],
                   ),
                 ),
-              ],
-            ),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          if (item.category.isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(item.category,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800)),
+                            ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.star_rounded,
+                              size: 13, color: Color(0xFFFFC107)),
+                          const SizedBox(width: 4),
+                          const Text('الخبر الرئيسي',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800)),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text(item.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 21,
+                              height: 1.25)),
+                      const SizedBox(height: 6),
+                      if (item.subtitle.isNotEmpty)
+                        Text(item.subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                fontSize: 13,
+                                height: 1.4)),
+                      const SizedBox(height: 10),
+                      _NewsMeta(item: item, light: true),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -687,9 +690,7 @@ class _NewsCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            item.date.isNotEmpty
-                                ? item.date
-                                : relativeTimeLabelAr(item.createdAt),
+                            '${item.date.isNotEmpty ? item.date : relativeTimeLabelAr(item.createdAt)} · $_readingTime',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
@@ -710,6 +711,9 @@ class _NewsCard extends StatelessWidget {
                       onPressed: () => ShareService.shareContent(
                         title: item.title,
                         body: item.subtitle,
+                        imageUrls: item.imageUrl.isNotEmpty
+                            ? [item.imageUrl]
+                            : const [],
                       ),
                     ),
                   ],
@@ -763,19 +767,6 @@ class _NewsCard extends StatelessWidget {
                           .withValues(alpha: 0.9),
                     ),
                     maxLines: hasTitle ? 3 : 5,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ] else if (hasTitle) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    item.title,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      height: 1.6,
-                      fontSize: 13.5,
-                      color: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.9),
-                    ),
-                    maxLines: 5,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -967,7 +958,7 @@ class _NewsSkeleton extends StatelessWidget {
     );
   }
 }
-}
+
 class _NewsThumb extends StatelessWidget {
   const _NewsThumb({required this.item, this.iconSize = 36});
 
@@ -1007,6 +998,4 @@ class _NewsThumb extends StatelessWidget {
       ),
     );
   }
-}
-}
 }
