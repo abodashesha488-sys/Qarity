@@ -34,8 +34,6 @@ class _NewsScreenState extends State<NewsScreen>
   String _searchQuery = '';
   bool _loading = true;
 
-  final Map<String, int> _categoryCounts = {};
-
   static const List<String> _categories = [
     'الكل',
     'عام',
@@ -127,11 +125,6 @@ class _NewsScreenState extends State<NewsScreen>
             return _ErrorState(onRetry: () => setState(() {}));
           }
           final all = _sortedByDate(snapshot.data ?? const []);
-          _categoryCounts.clear();
-          for (final c in _categories) {
-            if (c == 'الكل') continue;
-            _categoryCounts[c] = all.where((n) => n.category == c).length;
-          }
           _loading = false;
           return _buildContent(theme, all);
         },
@@ -142,11 +135,6 @@ class _NewsScreenState extends State<NewsScreen>
             final all = (snapshot.data ?? [])
                 .map((j) => NewsItem.fromJson(j, 'cache'))
                 .toList();
-            _categoryCounts.clear();
-            for (final c in _categories) {
-              if (c == 'الكل') continue;
-              _categoryCounts[c] = all.where((n) => n.category == c).length;
-            }
             return Scaffold(
               body: ColoredBox(
                 color: theme.colorScheme.surface,
@@ -187,11 +175,18 @@ class _NewsScreenState extends State<NewsScreen>
     final trending = showHero ? _trending(all) : <NewsItem>[];
     final rest = filtered;
 
+    final categoryCounts = <String, int>{};
+    for (final n in all) {
+      if (n.category.isNotEmpty) {
+        categoryCounts[n.category] = (categoryCounts[n.category] ?? 0) + 1;
+      }
+    }
+
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
         _buildAppBar(theme),
-        SliverToBoxAdapter(child: _buildCategoryChips(theme)),
+        SliverToBoxAdapter(child: _buildCategoryChips(theme, categoryCounts)),
         if (featured != null)
           SliverToBoxAdapter(child: _FeaturedHero(item: featured)),
         if (trending.length > 1)
@@ -285,7 +280,8 @@ class _NewsScreenState extends State<NewsScreen>
     );
   }
 
-  Widget _buildCategoryChips(ThemeData theme) {
+  Widget _buildCategoryChips(
+      ThemeData theme, Map<String, int> categoryCounts) {
     return SizedBox(
       height: 58,
       child: ListView.separated(
@@ -345,7 +341,7 @@ class _NewsScreenState extends State<NewsScreen>
                           : theme.colorScheme.onSurface,
                     ),
                   ),
-                  if (cat != 'الكل' && (_categoryCounts[cat] ?? 0) > 0)
+                  if (cat != 'الكل' && (categoryCounts[cat] ?? 0) > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                       decoration: BoxDecoration(
@@ -356,7 +352,7 @@ class _NewsScreenState extends State<NewsScreen>
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        '${_categoryCounts[cat]}',
+                        '${categoryCounts[cat]}',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
@@ -667,10 +663,21 @@ class _NewsCard extends StatelessWidget {
                           width: 1.5,
                         ),
                       ),
-                      child: const SizedBox(
-                        width: 42,
-                        height: 42,
-                        child: Icon(Icons.person_rounded, size: 24),
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: theme.colorScheme.primaryContainer
+                            .withValues(alpha: 0.5),
+                        child: (authorName != null && authorName.isNotEmpty)
+                            ? Text(
+                                authorName.substring(0, 1),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 16,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              )
+                            : Icon(Icons.person_rounded,
+                                size: 22, color: theme.colorScheme.primary),
                       ),
                     ),
                     const SizedBox(width: 10),

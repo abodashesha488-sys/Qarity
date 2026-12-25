@@ -55,6 +55,8 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
   // صورة محرر الخبر (من users/{authorId}) — تُقرأ وقت العرض.
   String _authorPhotoUrl = '';
   String _authorPhotoFor = '';
+  Future<List<NewsItem>>? _relatedNewsFuture;
+  String _relatedForId = '';
 
   @override
   void initState() {
@@ -445,8 +447,14 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
           onDelete: () => _delete(item),
         ),
         const SizedBox(height: 20),
-        StreamBuilder<List<NewsItem>>(
-          stream: _newsService.getNewsStream(),
+        FutureBuilder<List<NewsItem>>(
+          future: (_relatedForId == item.id && _relatedNewsFuture != null)
+              ? _relatedNewsFuture
+              : () {
+                  _relatedForId = item.id;
+                  _relatedNewsFuture = _newsService.getNewsStream().first;
+                  return _relatedNewsFuture!;
+                }(),
           builder: (context, snapshot) {
             final all = snapshot.data ?? const <NewsItem>[];
             final related = all
