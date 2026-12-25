@@ -53,6 +53,14 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
   bool _hasMoreComments = true; // هل هناك تعليقات إضافية يمكن تحميلها
   bool _loadingMoreComments = false; // هل جاري تحميل المزيد
 
+  /// عدد التعليقات الفعلي من الفرع (يُستخدم في شارة الإحصائية بدلاً من
+  /// حقل `comments` المكرر الذي قد ينفصل عن الواقع).
+  String? _lastPostIdForCount;
+  Future<int>? _commentCountFuture;
+
+  Future<int> _fetchCommentCount(String postId) =>
+      _forumService.getCommentCount(postId);
+
   @override
   void initState() {
     super.initState();
@@ -142,6 +150,8 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
         _replyToCommentId = null;
         _replyToAuthorName = null;
       });
+      // تحديث عدد التعليقات الفعلي من الفرع.
+      _commentCountFuture = _fetchCommentCount(post.id);
     } catch (e) {
       if (mounted) AppHelpers.showSnackBar(context, 'تعذر إضافة التعليق', isError: true);
     } finally {
@@ -180,6 +190,8 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
     if (ok != true) return;
     try {
       await _forumService.deleteComment(post.id, commentId);
+      // تحديث عدد التعليقات الفعلي من الفرع بعد الحذف.
+      _commentCountFuture = _fetchCommentCount(post.id);
     } catch (e) {
       if (mounted) {
         AppHelpers.showSnackBar(context, 'تعذر حذف التعليق — تحقق من الصلاحيات', isError: true);
@@ -267,6 +279,11 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
               builder: (context, snapshot) {
                 final post = snapshot.data ?? passedPost;
                 final ownerRow = _ownerActions(post);
+                // إعادة جلب العدد الفعلي عند تغيير المنشور.
+                if (_lastPostIdForCount != post.id) {
+                  _lastPostIdForCount = post.id;
+                  _commentCountFuture = _fetchCommentCount(post.id);
+                }
                 return Column(
                   children: [
                     Expanded(
@@ -491,7 +508,16 @@ class _ForumPostDetailScreenState extends State<ForumPostDetailScreen> {
               children: [
                 _StatChip(icon: Icons.visibility_outlined, label: '${post.views} مشاهدة'),
                 const SizedBox(width: 8),
-                _StatChip(icon: Icons.chat_bubble_outline_rounded, label: '${post.comments} تعليق'),
+                FutureBuilder<int>(
+                  future: _commentCountFuture,
+                  initialData: post.comments,
+                  builder: (context, snap) {
+                    final count = snap.data ?? post.comments;
+                    return _StatChip(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        label: '$count تعليق');
+                  },
+                ),
                 const Spacer(),
                 InkWell(
                   onTap: () => _toggleLike(post),

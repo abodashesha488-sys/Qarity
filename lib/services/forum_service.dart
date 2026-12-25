@@ -205,6 +205,24 @@ class ForumService {
         .snapshots();
   }
 
+  /// عدد التعليقات الفعلي من الفرع (ليس الحقل المكرر `comments` على وثيقة
+  /// المنشور الذي قد ينفصل عن الواقع عند الحذف من خارج تطبيقات Flutter).
+  /// عملية `count()` قراءة مستند واحد بغضّ النظر عن عدد التعليقات.
+  Future<int> getCommentCount(String postId) async {
+    if (postId.isEmpty) return 0;
+    try {
+      final snap = await _firestore
+          .collection('forum_posts')
+          .doc(postId)
+          .collection('comments')
+          .count()
+          .get();
+      return snap.count ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// جلب دفعة إضافية من التعليقات بعد مستند معين (للتقسيم اليدوي)
   Future<List<Map<String, dynamic>>> getMoreComments(String postId,
       {int limit = 20, DocumentSnapshot? startAfter}) async {
