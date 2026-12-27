@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:shimmer/shimmer.dart';
@@ -31,8 +32,12 @@ class _NewsScreenState extends State<NewsScreen>
   final TextEditingController _searchController = TextEditingController();
 
   String _selectedCategory = 'الكل';
+  String _selectedSort = 'الأحدث';
   String _searchQuery = '';
   bool _loading = true;
+  final ScrollController _newsScrollController = ScrollController();
+  Set<String> _seenNewsIds = <String>{};
+  int _pendingNewNews = 0;
 
   static const List<String> _categories = [
     'الكل',
@@ -42,6 +47,11 @@ class _NewsScreenState extends State<NewsScreen>
     'مجتمع',
     'تعليم',
     'اقتصاد',
+  ];
+  static const List<String> _sortOptions = [
+    'الأحدث',
+    'الأقدم',
+    'الأكثر تفاعلاً'
   ];
 
   static const Map<String, IconData> _categoryIcons = {
@@ -61,13 +71,15 @@ class _NewsScreenState extends State<NewsScreen>
   void initState() {
     super.initState();
     _searchController.addListener(() {
-      setState(() => _searchQuery = _searchController.text.trim().toLowerCase());
+      setState(
+          () => _searchQuery = _searchController.text.trim().toLowerCase());
     });
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _newsScrollController.dispose();
     super.dispose();
   }
 
@@ -91,13 +103,55 @@ class _NewsScreenState extends State<NewsScreen>
               n.category.toLowerCase().contains(_searchQuery))
           .toList();
     }
+    list.sort((a, b) {
+      if (_selectedSort == 'الأقدم') {
+        return (a.createdAt ?? DateTime(1970))
+            .compareTo(b.createdAt ?? DateTime(1970));
+      }
+      if (_selectedSort == 'الأكثر تفاعلاً') {
+        final aScore = a.views + a.likes * 3 + a.comments * 2;
+        final bScore = b.views + b.likes * 3 + b.comments * 2;
+        return bScore.compareTo(aScore);
+      }
+      return (b.createdAt ?? DateTime(1970))
+          .compareTo(a.createdAt ?? DateTime(1970));
+    });
     return list;
+  }
+
+  void _trackIncomingNews(List<NewsItem> all) {
+    final ids = all.map((item) => item.id).where((id) => id.isNotEmpty).toSet();
+    if (_seenNewsIds.isEmpty) {
+      _seenNewsIds = ids;
+      return;
+    }
+    final newCount = ids.difference(_seenNewsIds).length;
+    _seenNewsIds = ids;
+    if (newCount == 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_newsScrollController.hasClients &&
+          _newsScrollController.offset > 100) {
+        setState(() => _pendingNewNews += newCount);
+      }
+    });
+  }
+
+  Future<void> _showNewNews() async {
+    setState(() => _pendingNewNews = 0);
+    if (_newsScrollController.hasClients) {
+      await _newsScrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   List<NewsItem> _trending(List<NewsItem> all) {
     final list = List<NewsItem>.of(all);
-    list.sort((a, b) =>
-        (b.views + b.likes * 3).compareTo(a.views + a.likes * 3));
+    list.sort(
+        (a, b) => (b.views + b.likes * 3).compareTo(a.views + a.likes * 3));
     return list.take(8).toList();
   }
 
@@ -125,6 +179,7 @@ class _NewsScreenState extends State<NewsScreen>
             return _ErrorState(onRetry: () => setState(() {}));
           }
           final all = _sortedByDate(snapshot.data ?? const []);
+          _trackIncomingNews(all);
           _loading = false;
           return _buildContent(theme, all);
         },
@@ -144,16 +199,18 @@ class _NewsScreenState extends State<NewsScreen>
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
                           vertical: 8, horizontal: 16),
-                      color: theme.colorScheme.errorContainer.withValues(
-                          alpha: 0.3),
+                      color: theme.colorScheme.errorContainer
+                          .withValues(alpha: 0.3),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.wifi_off_rounded, size: 16,
+                          Icon(Icons.wifi_off_rounded,
+                              size: 16,
                               color: Theme.of(context).colorScheme.error),
                           const SizedBox(width: 8),
                           const Text('وضع غير متصل',
-                              style: TextStyle(color: Colors.grey, fontSize: 12)),
+                              style:
+                                  TextStyle(color: Colors.grey, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -182,44 +239,139 @@ class _NewsScreenState extends State<NewsScreen>
       }
     }
 
-    return CustomScrollView(
-      physics: const BouncingScrollPhysics(),
-      slivers: [
-        _buildAppBar(theme),
-        SliverToBoxAdapter(child: _buildCategoryChips(theme, categoryCounts)),
-        if (featured != null)
-          SliverToBoxAdapter(child: _FeaturedHero(item: featured)),
-        if (trending.length > 1)
-          SliverToBoxAdapter(child: _buildTrending(theme, trending)),
-        SliverToBoxAdapter(
-          child: _SectionHeader(
-            title: _selectedCategory == 'الكل' ? 'كل الأخبار' : _selectedCategory,
-            count: rest.length,
-          ),
-        ),
-        if (rest.isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: _EmptyNews(
-              filtered: _searchQuery.isNotEmpty ||
-                  _selectedCategory != 'الكل',
-              onClear: () {
-                setState(() => _selectedCategory = 'الكل');
-                _clearSearch();
-              },
+    return Stack(
+      children: [
+        CustomScrollView(
+          controller: _newsScrollController,
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            _buildAppBar(theme),
+            SliverToBoxAdapter(
+                child: _buildCategoryChips(theme, categoryCounts)),
+            SliverToBoxAdapter(child: _buildSortControls(theme)),
+            if (featured != null)
+              SliverToBoxAdapter(child: _FeaturedHero(item: featured)),
+            if (trending.length > 1)
+              SliverToBoxAdapter(child: _buildTrending(theme, trending)),
+            SliverToBoxAdapter(
+              child: _SectionHeader(
+                title: _selectedCategory == 'الكل'
+                    ? 'كل الأخبار'
+                    : _selectedCategory,
+                count: rest.length,
+              ),
             ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
-            sliver: SliverList.separated(
-              itemCount: rest.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, i) =>
-                  _NewsCard(item: rest[i], index: i),
+            if (rest.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _EmptyNews(
+                  filtered:
+                      _searchQuery.isNotEmpty || _selectedCategory != 'الكل',
+                  onClear: () {
+                    setState(() => _selectedCategory = 'الكل');
+                    _clearSearch();
+                  },
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+                sliver: SliverList.separated(
+                  itemCount: rest.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, i) => _NewsCard(
+                      item: rest[i], index: i, newsService: _newsService),
+                ),
+              ),
+          ],
+        ),
+        if (_pendingNewNews > 0)
+          Positioned(
+            top: 92,
+            left: 24,
+            right: 24,
+            child: Material(
+              color: theme.colorScheme.primary,
+              elevation: 4,
+              borderRadius: BorderRadius.circular(22),
+              child: InkWell(
+                onTap: _showNewNews,
+                borderRadius: BorderRadius.circular(22),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.arrow_upward_rounded,
+                          size: 18, color: theme.colorScheme.onPrimary),
+                      const SizedBox(width: 6),
+                      Text(
+                        '$_pendingNewNews ${_pendingNewNews == 1 ? 'خبر جديد' : 'أخبار جديدة'}',
+                        style: TextStyle(
+                          color: theme.colorScheme.onPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildSortControls(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest
+                .withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final option in _sortOptions)
+                Semantics(
+                  button: true,
+                  selected: _selectedSort == option,
+                  label: 'ترتيب الأخبار: $option',
+                  child: GestureDetector(
+                    onTap: () => setState(() => _selectedSort = option),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: _selectedSort == option
+                            ? theme.colorScheme.primary
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Text(
+                        option,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: _selectedSort == option
+                              ? theme.colorScheme.onPrimary
+                              : theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -271,8 +423,8 @@ class _NewsScreenState extends State<NewsScreen>
                       onPressed: _clearSearch,
                     )
                   : null,
-              contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 12),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             ),
           ),
         ),
@@ -280,8 +432,7 @@ class _NewsScreenState extends State<NewsScreen>
     );
   }
 
-  Widget _buildCategoryChips(
-      ThemeData theme, Map<String, int> categoryCounts) {
+  Widget _buildCategoryChips(ThemeData theme, Map<String, int> categoryCounts) {
     return SizedBox(
       height: 58,
       child: ListView.separated(
@@ -296,8 +447,7 @@ class _NewsScreenState extends State<NewsScreen>
             onTap: () => setState(() => _selectedCategory = cat),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 color: selected
                     ? theme.colorScheme.primary
@@ -306,14 +456,13 @@ class _NewsScreenState extends State<NewsScreen>
                 border: Border.all(
                   color: selected
                       ? theme.colorScheme.primary
-                      : theme.colorScheme.outlineVariant
-                          .withValues(alpha: 0.5),
+                      : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
                 ),
                 boxShadow: selected
                     ? [
                         BoxShadow(
-                          color: theme.colorScheme.primary
-                              .withValues(alpha: 0.25),
+                          color:
+                              theme.colorScheme.primary.withValues(alpha: 0.25),
                           blurRadius: 8,
                           offset: const Offset(0, 3),
                         ),
@@ -334,8 +483,7 @@ class _NewsScreenState extends State<NewsScreen>
                   Text(
                     cat,
                     style: TextStyle(
-                      fontWeight:
-                          selected ? FontWeight.w800 : FontWeight.w600,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                       color: selected
                           ? theme.colorScheme.onPrimary
                           : theme.colorScheme.onSurface,
@@ -343,12 +491,12 @@ class _NewsScreenState extends State<NewsScreen>
                   ),
                   if (cat != 'الكل' && (categoryCounts[cat] ?? 0) > 0)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5, vertical: 2),
                       decoration: BoxDecoration(
                         color: selected
                             ? Colors.white.withValues(alpha: 0.25)
-                            : theme.colorScheme.primary
-                                .withValues(alpha: 0.15),
+                            : theme.colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -387,8 +535,8 @@ class _NewsScreenState extends State<NewsScreen>
               Expanded(
                 child: Container(
                   height: 1.5,
-                  color: theme.colorScheme.outlineVariant
-                      .withValues(alpha: 0.5),
+                  color:
+                      theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
                 ),
               ),
             ],
@@ -602,16 +750,22 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _NewsCard extends StatelessWidget {
-  const _NewsCard({required this.item, required this.index});
+  const _NewsCard({
+    required this.item,
+    required this.index,
+    required this.newsService,
+  });
   final NewsItem item;
   final int index;
+  final NewsService newsService;
 
   String get _readingTime {
-    final words =
-        (item.subtitle.isNotEmpty ? '${item.title} ${item.subtitle}' : item.title)
-            .split(RegExp(r'\s+'))
-            .where((w) => w.isNotEmpty)
-            .length;
+    final words = (item.subtitle.isNotEmpty
+            ? '${item.title} ${item.subtitle}'
+            : item.title)
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .length;
     final minutes = (words / 200).ceil();
     return minutes < 1 ? 'دقيقة' : '$minutes دقائق';
   }
@@ -644,8 +798,8 @@ class _NewsCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () => Navigator.pushNamed(context, AppRoutes.newsView,
-              arguments: item),
+          onTap: () =>
+              Navigator.pushNamed(context, AppRoutes.newsView, arguments: item),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -659,7 +813,8 @@ class _NewsCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.5),
+                          color:
+                              theme.colorScheme.primary.withValues(alpha: 0.5),
                           width: 1.5,
                         ),
                       ),
@@ -711,8 +866,8 @@ class _NewsCard extends StatelessWidget {
                       tooltip: 'مشاركة الخبر',
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                          minWidth: 32, minHeight: 32),
+                      constraints:
+                          const BoxConstraints(minWidth: 32, minHeight: 32),
                       icon: Icon(Icons.share_rounded,
                           size: 18, color: theme.colorScheme.onSurfaceVariant),
                       onPressed: () => ShareService.shareContent(
@@ -725,12 +880,11 @@ class _NewsCard extends StatelessWidget {
                     ),
                   ],
                 ),
-
                 if (item.category.isNotEmpty && item.category != 'عام') ...[
                   const SizedBox(height: 10),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
@@ -749,7 +903,6 @@ class _NewsCard extends StatelessWidget {
                     ),
                   ),
                 ],
-
                 if (hasTitle) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -770,14 +923,12 @@ class _NewsCard extends StatelessWidget {
                     style: theme.textTheme.bodyMedium?.copyWith(
                       height: 1.6,
                       fontSize: 13.5,
-                      color: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.9),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
                     ),
                     maxLines: hasTitle ? 3 : 5,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
-
                 if (imageUrl.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   SizedBox(
@@ -794,7 +945,6 @@ class _NewsCard extends StatelessWidget {
                     ),
                   ),
                 ],
-
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.only(top: 8),
@@ -806,28 +956,85 @@ class _NewsCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  child: _NewsMeta(item: item),
+                  child: _NewsMeta(item: item, newsService: newsService),
                 ),
               ],
             ),
           ),
         ),
       ),
-    ).animate(delay: (index * 40).ms).fade(duration: 300.ms).slideY(begin: 0.06);
+    )
+        .animate(delay: (index * 40).ms)
+        .fade(duration: 300.ms)
+        .slideY(begin: 0.06);
+  }
+}
+
+class _LiveNewsCommentCount extends StatelessWidget {
+  const _LiveNewsCommentCount({
+    required this.item,
+    required this.newsService,
+    required this.style,
+  });
+
+  final NewsItem item;
+  final NewsService newsService;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: newsService.getCommentsStream(item.id),
+      builder: (context, snapshot) {
+        final count =
+            snapshot.hasData ? snapshot.data!.docs.length : item.comments;
+        return _NewsMetaChip(
+          icon: Icons.mode_comment_outlined,
+          label: '$count',
+          style: style,
+        );
+      },
+    );
+  }
+}
+
+class _NewsMetaChip extends StatelessWidget {
+  const _NewsMetaChip({
+    required this.icon,
+    required this.label,
+    required this.style,
+  });
+
+  final IconData icon;
+  final String label;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: style.color),
+        const SizedBox(width: 4),
+        Text(label, style: style),
+      ],
+    );
   }
 }
 
 class _NewsMeta extends StatelessWidget {
-  const _NewsMeta({required this.item, this.light = false});
+  const _NewsMeta({required this.item, this.light = false, this.newsService});
   final NewsItem item;
   final bool light;
+  final NewsService? newsService;
 
   String get _readingTime {
-    final words =
-        (item.subtitle.isNotEmpty ? '${item.title} ${item.subtitle}' : item.title)
-            .split(RegExp(r'\s+'))
-            .where((w) => w.isNotEmpty)
-            .length;
+    final words = (item.subtitle.isNotEmpty
+            ? '${item.title} ${item.subtitle}'
+            : item.title)
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .length;
     final minutes = (words / 200).ceil();
     return minutes < 1 ? 'دقيقة' : '$minutes دقائق';
   }
@@ -846,7 +1053,13 @@ class _NewsMeta extends StatelessWidget {
       children: [
         _chip(Icons.visibility_rounded, '${item.views}', style),
         _chip(Icons.favorite_rounded, '${item.likes}', style),
-        _chip(Icons.mode_comment_outlined, '${item.comments}', style),
+        newsService == null
+            ? _chip(Icons.mode_comment_outlined, '${item.comments}', style)
+            : _LiveNewsCommentCount(
+                item: item,
+                newsService: newsService!,
+                style: style,
+              ),
         _chip(Icons.schedule_rounded, _readingTime, style),
         if (since.isNotEmpty) _chip(Icons.access_time_rounded, since, style),
       ],
@@ -885,7 +1098,9 @@ class _EmptyNews extends StatelessWidget {
                     ?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             Text(
-              filtered ? 'جرّب تغيير الفئة أو كلمة البحث' : 'كن أول من ينشر خبراً عن القرية',
+              filtered
+                  ? 'جرّب تغيير الفئة أو كلمة البحث'
+                  : 'كن أول من ينشر خبراً عن القرية',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -918,7 +1133,8 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.wifi_off_rounded, size: 64, color: theme.colorScheme.error),
+            Icon(Icons.wifi_off_rounded,
+                size: 64, color: theme.colorScheme.error),
             const SizedBox(height: 16),
             Text('تعذر تحميل الأخبار',
                 style: theme.textTheme.titleLarge
@@ -975,7 +1191,8 @@ class _NewsThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final url = item.imageUrls.isNotEmpty ? item.imageUrls.first : item.imageUrl;
+    final url =
+        item.imageUrls.isNotEmpty ? item.imageUrls.first : item.imageUrl;
     if (url.isEmpty) {
       return ColoredBox(
         color: theme.colorScheme.surfaceContainerHighest,

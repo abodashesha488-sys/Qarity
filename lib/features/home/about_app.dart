@@ -108,8 +108,8 @@ class _AboutScreenState extends State<AboutScreen> {
   /// «غير متاح على هذا الجهاز» وهو يعمل — والمحاولة المباشرة وحدها دليل صادق.
   Future<void> _openExternal(String url,
       {required String unavailable, required String failed}) async {
-    final error = await launchContactUrl(url,
-        unavailable: unavailable, failed: failed);
+    final error =
+        await launchContactUrl(url, unavailable: unavailable, failed: failed);
     if (error == null) {
       _clearError();
     } else {
@@ -517,8 +517,8 @@ class _AboutScreenState extends State<AboutScreen> {
           Icons.delivery_dining_rounded, Color(0xFF2563EB)),
       _AppSection(AppRoutes.etsawaqli, 'خدمة إتسوقلي',
           Icons.shopping_basket_rounded, Color(0xFF16A34A)),
-      _AppSection(AppRoutes.wassalni, 'خدمة وصّلني',
-          Icons.local_taxi_rounded, Color(0xFF7C3AED)),
+      _AppSection(AppRoutes.wassalni, 'خدمة وصّلني', Icons.local_taxi_rounded,
+          Color(0xFF7C3AED)),
       _AppSection(AppRoutes.techniciansDirectory, 'فنيين القرية',
           Icons.plumbing_rounded, Color(0xFF455A64)),
       _AppSection(AppRoutes.legalAdvisor, 'مستشار القرية', Icons.gavel_rounded,
@@ -529,7 +529,7 @@ class _AboutScreenState extends State<AboutScreen> {
           Icons.school_rounded, Color(0xFF1565C0)),
       _AppSection(AppRoutes.farmerServices, 'خدمات المزارع',
           Icons.agriculture_rounded, Color(0xFFAD1457)),
-      _AppSection(AppRoutes.villageFacilities, 'منشأة القرية',
+      _AppSection(AppRoutes.villageFacilities, 'منشآت القرية',
           Icons.domain_rounded, Color(0xFF1565C0)),
       _AppSection(AppRoutes.villageAds, 'إعلانات القرية',
           Icons.campaign_rounded, Color(0xFF311B92)),
@@ -596,7 +596,8 @@ class _AboutScreenState extends State<AboutScreen> {
               border: Border.all(
                   color: isDark
                       ? Colors.white.withValues(alpha: 0.08)
-                      : theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+                      : theme.colorScheme.outlineVariant
+                          .withValues(alpha: 0.5)),
               boxShadow: [
                 BoxShadow(
                   color: (isDark ? Colors.black : section.color)
@@ -980,7 +981,8 @@ class _AboutScreenState extends State<AboutScreen> {
                 borderRadius: BorderRadius.circular(12),
                 onTap: () => _showRoleDialog(context, r),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   decoration: BoxDecoration(
                     color: r.color.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(12),
@@ -1146,7 +1148,8 @@ class _AboutScreenState extends State<AboutScreen> {
                 },
                 child: Row(
                   children: [
-                    Icon(Icons.open_in_new_rounded, size: 16, color: AppColors.primary),
+                    Icon(Icons.open_in_new_rounded,
+                        size: 16, color: AppColors.primary),
                     const SizedBox(width: 6),
                     Text(
                       'عرض وثيقة الخصوصية الكاملة عبر الويب',

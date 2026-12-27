@@ -76,7 +76,6 @@ import '../features/village/village_facilities_screen.dart';
 import '../features/village/village_family_screen.dart';
 import '../features/village/village_heritage_screen.dart';
 import '../features/village/village_history_screen.dart';
-import '../features/village/village_institutions_screen.dart';
 import '../features/village/village_landmarks_screen.dart';
 import '../features/village/village_life_screen.dart';
 import '../features/village/village_map_screen.dart';
@@ -93,7 +92,7 @@ import '../widgets/etsawaqli_market_sheet.dart';
 import '../widgets/wassalni_ride_sheet.dart';
 
 /// 🛣️ Qarity App Routes
-/// 
+///
 /// Centralized routing with beautiful page transitions.
 class AppRoutes {
   AppRoutes._();
@@ -119,7 +118,8 @@ class AppRoutes {
   static const String villageLandmarks = '/village/landmarks';
   static const String villageMap = '/village/map';
   static const String villageBeforeAfter = '/village/before-after';
-  static const String villageAgricultureHistory = '/village/agriculture-history';
+  static const String villageAgricultureHistory =
+      '/village/agriculture-history';
   static const String villageEducationHistory = '/village/education-history';
   static const String villageDevelopment = '/village/development';
   static const String villageAchievements = '/village/achievements';
@@ -166,6 +166,7 @@ class AppRoutes {
   static const String completeProfile = '/complete-profile';
   static const String settingsIndex = '/settings';
   static const String notificationsSettings = '/settings/notifications';
+
   /// صفحات مستقلة — كل فئة خدمة لها مسارها الخاص بلا وسائط (مثل بقية صفحات
   /// الشاشة الرئيسية)، فبوّابة «دليل الخدمات» الجامعة أُلغيت.
   static const String techniciansDirectory = '/services/technicians';
@@ -174,14 +175,17 @@ class AppRoutes {
   static const String farmerServices = '/services/farmer';
   static const String farmerAdvisor = '/services/farmer/advisor';
   static const String farmerCrops = '/services/farmer/crops';
-  static const String farmerFertilizersPesticides = '/services/farmer/fertilizers-pesticides';
+  static const String farmerFertilizersPesticides =
+      '/services/farmer/fertilizers-pesticides';
   static const String farmerWeather = '/services/farmer/weather';
   static const String serviceProviderDetail = '/services/detail';
   static const String lostItems = '/services/lost-items';
   static const String lostItemDetail = '/services/lost-item-detail';
+
   /// إعلانات القرية (تجارية/خدمية/إنشائية) — صفحة مستقلة بمسار ثابت.
   static const String villageAds = '/ads';
   static const String villageAdDetail = '/ads/detail';
+
   /// مستشار القرية: سجل المحامين + الاستشارات القانونية + المعلومات القانونية.
   static const String legalAdvisor = '/legal';
   static const String lawyerDetail = '/legal/lawyer';
@@ -214,7 +218,9 @@ class AppRoutes {
     about: (_) => const VillageScreen(),
     villageHistory: (_) => const VillageHistoryScreen(),
     villageArchive: (_) => const VillageArchiveScreen(),
-    villageInstitutions: (_) => const VillageInstitutionsScreen(),
+    // Keep the legacy route as an alias so every entry point opens the same
+    // maintained facilities experience.
+    villageInstitutions: (_) => const VillageFacilitiesScreen(),
     villageFacilities: (_) => const VillageFacilitiesScreen(),
     villageProfile: (_) => const VillageProfileScreen(),
     villageMemory: (_) => const VillageMemoryScreen(),
@@ -233,74 +239,73 @@ class AppRoutes {
     villageAchievements: (_) => const VillageAchievementsScreen(),
     villageDigitalArchive: (_) => const VillageDigitalArchiveScreen(),
     villageContribute: (_) => const VillageContributionScreen(),
-    villageContributionsReview: (_) =>
-        const VillageContributionsReviewScreen(),
+    villageContributionsReview: (_) => const VillageContributionsReviewScreen(),
     obituariesList: (_) => const ObituariesListScreen(),
     obituariesDetail: (_) => const ObituaryDetailScreen(),
-obituariesAdd: (_) => const AddObituaryScreen(),
+    obituariesAdd: (_) => const AddObituaryScreen(),
     occasionsList: (_) => const OccasionsListScreen(),
-    occasionsDetail: (_ ) => const OccasionDetailScreen(),
-    occasionsAdd: (_ ) => const AddOccasionScreen(),
-    newsList: (_ ) => const NewsScreen(),
-    newsView: (_ ) => const NewsViewScreen(),
-    newsAdd: (_ ) => const AddNewsScreen(),
-    marketProducts: (_ ) => const MarketTabsScreen(),
-    marketAdd: (_ ) => const AddMarketProductScreen(),
-    marketProductDetail: (_ ) => const ProductDetailScreen(),
-    marketSellerDetail: (_ ) => const SellerDetailScreen(),
-    marketSellerProfile: (_ ) => const SellerProfileScreen(sellerId: ''),
-    marketSellers: (_ ) => const MarketSellersScreen(),
-    marketSellerGallery: (_ ) => const SellerGalleryScreen(),
-    marketSellerReviews: (_ ) => const SellerReviewsScreen(),
-    marketTabs: (_ ) => const MarketTabsScreen(),
-    forumPosts: (_ ) => const ForumPostsScreen(),
-    forumCreatePost: (_ ) => const CreatePostScreen(),
-    forumPostDetail: (_ ) => const ForumPostDetailScreen(),
-    emergencyContacts: (_ ) => const EmergencyContactsScreen(),
-    phoneDirectory: (_ ) => const PhoneDirectoryScreen(),
-    phoneDirectoryAdd: (_ ) => const AddPhoneDirectoryScreen(),
-    profileMain: (_ ) => const ProfileScreen(),
-    favorites: (_ ) => const FavoritesScreen(),
-    settingsIndex: (_ ) => const SettingsScreen(),
-    notificationsSettings: (_ ) => const NotificationsSettingsScreen(),
-    serviceProviderDetail: (_ ) => const ServiceProviderDetailScreen(),
+    occasionsDetail: (_) => const OccasionDetailScreen(),
+    occasionsAdd: (_) => const AddOccasionScreen(),
+    newsList: (_) => const NewsScreen(),
+    newsView: (_) => const NewsViewScreen(),
+    newsAdd: (_) => const AddNewsScreen(),
+    marketProducts: (_) => const MarketTabsScreen(),
+    marketAdd: (_) => const AddMarketProductScreen(),
+    marketProductDetail: (_) => const ProductDetailScreen(),
+    marketSellerDetail: (_) => const SellerDetailScreen(),
+    marketSellerProfile: (_) => const SellerProfileScreen(sellerId: ''),
+    marketSellers: (_) => const MarketSellersScreen(),
+    marketSellerGallery: (_) => const SellerGalleryScreen(),
+    marketSellerReviews: (_) => const SellerReviewsScreen(),
+    marketTabs: (_) => const MarketTabsScreen(),
+    forumPosts: (_) => const ForumPostsScreen(),
+    forumCreatePost: (_) => const CreatePostScreen(),
+    forumPostDetail: (_) => const ForumPostDetailScreen(),
+    emergencyContacts: (_) => const EmergencyContactsScreen(),
+    phoneDirectory: (_) => const PhoneDirectoryScreen(),
+    phoneDirectoryAdd: (_) => const AddPhoneDirectoryScreen(),
+    profileMain: (_) => const ProfileScreen(),
+    favorites: (_) => const FavoritesScreen(),
+    settingsIndex: (_) => const SettingsScreen(),
+    notificationsSettings: (_) => const NotificationsSettingsScreen(),
+    serviceProviderDetail: (_) => const ServiceProviderDetailScreen(),
     techniciansDirectory: (_) =>
         const ProviderCategoryScreen(category: ServiceCategory.technicians),
     agriculturalServices: (_) =>
         const ProviderCategoryScreen(category: ServiceCategory.agricultural),
     educationalServices: (_) =>
         const ProviderCategoryScreen(category: ServiceCategory.educational),
-    lostItems: (_ ) => const LostItemsScreen(),
-    lostItemDetail: (_ ) => const LostItemDetailScreen(),
-    villageAds: (_ ) => const VillageAdsScreen(),
-    villageAdDetail: (_ ) => const VillageAdDetailScreen(),
-    legalAdvisor: (_ ) => const LegalAdvisorScreen(),
-    lawyerDetail: (_ ) => const LawyerDetailScreen(),
-    farmerServices: (_ ) => const FarmerServicesScreen(),
-    farmerAdvisor: (_ ) => const AgriculturalAdvisorScreen(),
-    farmerCrops: (_ ) => const CropsScreen(),
-    farmerFertilizersPesticides: (_ ) => const FertilizersPesticidesScreen(),
-    farmerWeather: (_ ) => const WeatherAdvisoryScreen(),
-    medicalClinicDetail: (_ ) => const VillageClinicDetailScreen(),
-    medicalPharmacyDetail: (_ ) => const PharmacyDetailScreen(),
-    medicalLabDetail: (_ ) => const MedicalLabDetailScreen(),
-    medicalOpticalDetail: (_ ) => const OpticalShopDetailScreen(),
-    medical: (_ ) => const MedicalHomeScreen(),
-    notificationsInbox: (_ ) => const NotificationsInboxScreen(),
-    notificationOpen: (_ ) => const NotificationOpenScreen(),
-    weather: (_ ) => const WeatherDetailScreen(),
-    children: (_ ) => const ChildrenScreen(),
-    globalSearch: (_ ) => const GlobalSearchScreen(),
+    lostItems: (_) => const LostItemsScreen(),
+    lostItemDetail: (_) => const LostItemDetailScreen(),
+    villageAds: (_) => const VillageAdsScreen(),
+    villageAdDetail: (_) => const VillageAdDetailScreen(),
+    legalAdvisor: (_) => const LegalAdvisorScreen(),
+    lawyerDetail: (_) => const LawyerDetailScreen(),
+    farmerServices: (_) => const FarmerServicesScreen(),
+    farmerAdvisor: (_) => const AgriculturalAdvisorScreen(),
+    farmerCrops: (_) => const CropsScreen(),
+    farmerFertilizersPesticides: (_) => const FertilizersPesticidesScreen(),
+    farmerWeather: (_) => const WeatherAdvisoryScreen(),
+    medicalClinicDetail: (_) => const VillageClinicDetailScreen(),
+    medicalPharmacyDetail: (_) => const PharmacyDetailScreen(),
+    medicalLabDetail: (_) => const MedicalLabDetailScreen(),
+    medicalOpticalDetail: (_) => const OpticalShopDetailScreen(),
+    medical: (_) => const MedicalHomeScreen(),
+    notificationsInbox: (_) => const NotificationsInboxScreen(),
+    notificationOpen: (_) => const NotificationOpenScreen(),
+    weather: (_) => const WeatherDetailScreen(),
+    children: (_) => const ChildrenScreen(),
+    globalSearch: (_) => const GlobalSearchScreen(),
     groupDeals: (_) => const AvailableGroupDealsScreen(),
     eshterili: (_) => const Scaffold(
-      body: SafeArea(child: EshteriliOrderSheet()),
-    ),
+          body: SafeArea(child: EshteriliOrderSheet()),
+        ),
     etsawaqli: (_) => const Scaffold(
-      body: SafeArea(child: EtsawaqliMarketSheet()),
-    ),
+          body: SafeArea(child: EtsawaqliMarketSheet()),
+        ),
     wassalni: (_) => const Scaffold(
-      body: SafeArea(child: WassalniRideSheet()),
-    ),
+          body: SafeArea(child: WassalniRideSheet()),
+        ),
   };
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
@@ -317,8 +322,8 @@ obituariesAdd: (_) => const AddObituaryScreen(),
       final item = args['item'] as Map<String, dynamic>? ?? <String, dynamic>{};
       return _buildSlideRoute(
         (_) => AdminGuard(
-          child: AdminEditScreen(
-              collection: collection, docId: docId, item: item),
+          child:
+              AdminEditScreen(collection: collection, docId: docId, item: item),
         ),
         settings,
       );
@@ -403,8 +408,7 @@ obituariesAdd: (_) => const AddObituaryScreen(),
       final raw = args['tab'];
       final tab = raw is int ? raw : int.tryParse('$raw') ?? 0;
       return _buildSlideRoute(
-        (_) => MarketTabsScreen(
-            initialIndex: tab >= 0 && tab <= 3 ? tab : 0),
+        (_) => MarketTabsScreen(initialIndex: tab >= 0 && tab <= 3 ? tab : 0),
         settings,
       );
     }

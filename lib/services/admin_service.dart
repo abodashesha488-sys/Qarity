@@ -684,7 +684,9 @@ class AdminService {
     DocumentSnapshot<Map<String, dynamic>>? existingDoc;
     try {
       existingDoc = await docRef.get();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AdminService] ignored error: $e');
+    }
 
     final existingData = existingDoc?.data() ?? {};
     final wasPending = existingDoc != null &&
@@ -700,7 +702,9 @@ class AdminService {
       updates['approvedAt'] ??= FieldValue.serverTimestamp();
       try {
         updates['approvedBy'] ??= _auth.currentUser?.uid;
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[AdminService] ignored error: $e');
+    }
     }
     updates['updatedAt'] ??= FieldValue.serverTimestamp();
 
@@ -738,14 +742,20 @@ class AdminService {
           targetDocId: docId,
           targetTitle: title.toString(),
         );
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[AdminService] ignored error: $e');
+    }
       try {
         _announceApproval(collection, title.toString(),
             itemId: docId, data: mergedData);
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[AdminService] ignored error: $e');
+    }
       try {
         _notifySubmitter(collection, mergedData, approved: true, itemId: docId);
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[AdminService] ignored error: $e');
+    }
     }
   }
 
@@ -894,7 +904,9 @@ class AdminService {
         targetDocId: docId,
         targetTitle: title,
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AdminService] ignored error: $e');
+    }
     _announceApproval(collection, title.toString(),
         itemId: docId, data: doc.data());
     // إشعار شخصي لمقدم المحتوى: تمت الموافقة على منشورك.
@@ -1183,7 +1195,9 @@ class AdminService {
         targetCollection: collection,
         targetDocId: docId,
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AdminService] ignored error: $e');
+    }
     _notifySubmitter(collection, snapshot.data(),
         approved: false, itemId: docId);
   }
@@ -1217,7 +1231,9 @@ class AdminService {
       for (final url in urls.toSet()) {
         try {
           await uploader.deleteImage(url);
-        } catch (_) {}
+        } catch (e) {
+      debugPrint('[AdminService] ignored error: $e');
+    }
       }
     }
     _invalidateContentCache(collection);
@@ -1234,7 +1250,9 @@ class AdminService {
         targetDocId: docId,
         targetTitle: title,
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[AdminService] ignored error: $e');
+    }
   }
 
   void _invalidateContentCache(String collection) {

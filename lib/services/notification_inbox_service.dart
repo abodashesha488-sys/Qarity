@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 /// إشعارات شخصية وإذاعية داخل التطبيق (تعمل على كل المنصات حتى بدون FCM/web-push).
 /// تُكتب عند موافقة/رفض أدمن على محتوى مستخدم، أو عند بث إشعار إذاعي للقرية كلها،
@@ -95,8 +96,7 @@ class NotificationInboxService {
       });
     } catch (e) {
       // لا نفشل العملية الرئيسية بسبب الإشعار
-      // ignore: avoid_print
-      print('notification push failed: $e');
+      debugPrint('[NotificationInbox] push failed: $e');
     }
   }
 
@@ -120,8 +120,7 @@ class NotificationInboxService {
         'createdAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
-      // ignore: avoid_print
-      print('broadcast push failed: $e');
+      debugPrint('[NotificationInbox] broadcast push failed: $e');
     }
   }
 

@@ -25,8 +25,9 @@ class NewsService {
     if (limit != null) {
       query = query.orderBy('createdAt', descending: true).limit(limit);
     }
-    return query.snapshots().map((snapshot) =>
-        snapshot.docs.map((doc) => NewsItem.fromJson(doc.data(), doc.id)).toList());
+    return query.snapshots().map((snapshot) => snapshot.docs
+        .map((doc) => NewsItem.fromJson(doc.data(), doc.id))
+        .toList());
   }
 
   Future<List<NewsItem>> getNewsList({bool forceRefresh = false}) async {
@@ -36,8 +37,13 @@ class NewsService {
         return cached.map((json) => NewsItem.fromJson(json, 'cache')).toList();
       }
     }
-    final snapshot = await _firestore.collection('news').where('isApproved', isEqualTo: true).get();
-    final news = snapshot.docs.map((doc) => NewsItem.fromJson(doc.data(), doc.id)).toList();
+    final snapshot = await _firestore
+        .collection('news')
+        .where('isApproved', isEqualTo: true)
+        .get();
+    final news = snapshot.docs
+        .map((doc) => NewsItem.fromJson(doc.data(), doc.id))
+        .toList();
     await CacheService.saveNews(news.map((n) => n.toJson()).toList());
     return news;
   }
@@ -46,19 +52,26 @@ class NewsService {
   /// likes / views / comment counters fresh without manual refreshes.
   Stream<NewsItem?> getNewsItemStream(String newsId) {
     return _firestore.collection('news').doc(newsId).snapshots().map(
-          (doc) => doc.exists ? NewsItem.fromJson(doc.data() ?? <String, dynamic>{}, doc.id) : null,
+          (doc) => doc.exists
+              ? NewsItem.fromJson(doc.data() ?? <String, dynamic>{}, doc.id)
+              : null,
         );
   }
 
   /// Live like state for a news item: the total likes plus whether [userId]
   /// already liked it, so detail screens can render the button without extra
   /// Firestore plumbing in the UI layer.
-  Stream<({int likes, bool isLiked})> getNewsLikeStream(String newsId, {String? userId}) {
+  Stream<({int likes, bool isLiked})> getNewsLikeStream(String newsId,
+      {String? userId}) {
     return _firestore.collection('news').doc(newsId).snapshots().map((doc) {
       final data = doc.data() ?? <String, dynamic>{};
-      final likedBy = (data['likedBy'] as List<dynamic>?)?.cast<String>() ?? const <String>[];
+      final likedBy = (data['likedBy'] as List<dynamic>?)?.cast<String>() ??
+          const <String>[];
       final likes = (data['likes'] as num?)?.toInt() ?? likedBy.length;
-      return (likes: likes, isLiked: userId != null && likedBy.contains(userId));
+      return (
+        likes: likes,
+        isLiked: userId != null && likedBy.contains(userId)
+      );
     });
   }
 
@@ -99,12 +112,15 @@ class NewsService {
       final data = userDoc.data() ?? const <String, dynamic>{};
       final pname = (data['name'] as String? ?? '').trim();
       final gname = (user.displayName ?? '').trim();
-      final name = pname.isNotEmpty
-          ? pname
-          : (gname.isNotEmpty ? gname : userName);
+      final name =
+          pname.isNotEmpty ? pname : (gname.isNotEmpty ? gname : userName);
       final mPhoto = (data['photoUrl'] as String? ?? '').trim();
       final photo = mPhoto.isNotEmpty ? mPhoto : user.photoURL;
-      await _firestore.collection('news').doc(newsId).collection('comments').add({
+      await _firestore
+          .collection('news')
+          .doc(newsId)
+          .collection('comments')
+          .add({
         'userId': user.uid,
         'userName': name,
         'userPhotoUrl': photo ?? '',
@@ -112,10 +128,14 @@ class NewsService {
         'likes': 0,
         'likedBy': <String>[],
         if (parentId != null && parentId.isNotEmpty) 'parentId': parentId,
-        if (replyToUser != null && replyToUser.isNotEmpty) 'replyToUser': replyToUser,
+        if (replyToUser != null && replyToUser.isNotEmpty)
+          'replyToUser': replyToUser,
         'createdAt': Timestamp.now(),
       });
-      await _firestore.collection('news').doc(newsId).update({'comments': FieldValue.increment(1)});
+      await _firestore
+          .collection('news')
+          .doc(newsId)
+          .update({'comments': FieldValue.increment(1)});
     }
   }
 
@@ -124,12 +144,14 @@ class NewsService {
         .collection('news')
         .doc(newsId)
         .collection('comments')
-        .orderBy('createdAt', descending: false)
+        // بعض التعليقات القديمة لا تحتوي createdAt؛ orderBy كان يستبعدها
+        // رغم أنها تدخل في عداد التعليقات.
         .snapshots();
   }
 
   /// تعديل نص التعليق (للصاحب أو الأدمن)
-  Future<void> editComment(String newsId, String commentId, String newText) async {
+  Future<void> editComment(
+      String newsId, String commentId, String newText) async {
     if (newsId.isEmpty || commentId.isEmpty || newText.trim().isEmpty) return;
     await _firestore
         .collection('news')
@@ -155,10 +177,9 @@ class NewsService {
       final snap = await tx.get(ref);
       if (!snap.exists) return;
       final data = snap.data() ?? <String, dynamic>{};
-      final likedBy = (data['likedBy'] as List?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          <String>[];
+      final likedBy =
+          (data['likedBy'] as List?)?.map((e) => e.toString()).toList() ??
+              <String>[];
       if (likedBy.contains(userId)) {
         likedBy.remove(userId);
       } else {
@@ -187,7 +208,9 @@ class NewsService {
 
   Future<NewsItem?> getNewsById(String newsId) async {
     final doc = await _firestore.collection('news').doc(newsId).get();
-    if (doc.exists) return NewsItem.fromJson(doc.data() as Map<String, dynamic>, doc.id);
+    if (doc.exists) {
+      return NewsItem.fromJson(doc.data() as Map<String, dynamic>, doc.id);
+    }
     return null;
   }
 
@@ -195,7 +218,9 @@ class NewsService {
   Future<void> incrementViews(String newsId) async {
     if (newsId.isEmpty) return;
     try {
-      await _firestore.collection('news').doc(newsId)
+      await _firestore
+          .collection('news')
+          .doc(newsId)
           .update({'views': FieldValue.increment(1)});
     } catch (_) {
       // لا نكسر تجربة القراءة إذا فشل العدّاد (مثلاً بلا اتصال)
@@ -225,7 +250,8 @@ class NewsService {
       unawaited(NotificationInboxService.instance.push(
         userId: uid,
         title: '📰 تم إرسال طلبك',
-        body: 'تم إرسال الخبر "${news.title}" للمراجعة وسيظهر بعد موافقة الإدارة',
+        body:
+            'تم إرسال الخبر "${news.title}" للمراجعة وسيظهر بعد موافقة الإدارة',
         route: '/news',
         kind: 'info',
       ));

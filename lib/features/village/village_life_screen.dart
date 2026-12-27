@@ -15,8 +15,7 @@ class VillageLifeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const QurityAppBar(
-          title: 'معالم وحياة القرية'),
+      appBar: const QurityAppBar(title: 'معالم وحياة القرية'),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 28),
         children: [
@@ -93,8 +92,8 @@ class VillageLifeScreen extends StatelessWidget {
                   icon: Icons.domain_rounded,
                   title: 'منشآت القرية',
                   subtitle: 'المدارس والوحدات والمساجد والجمعيات والمؤسسات',
-                  onTap: () => Navigator.pushNamed(
-                      context, AppRoutes.villageInstitutions),
+                  onTap: () =>
+                      Navigator.pushNamed(context, AppRoutes.villageFacilities),
                 ),
                 VillageHubCard(
                   index: 1,

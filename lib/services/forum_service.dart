@@ -35,14 +35,18 @@ class ForumService {
     if (limit != null) {
       query = query.orderBy('createdAt', descending: true).limit(limit);
     }
-    return query.snapshots().map((snapshot) => snapshot.docs.map((doc) => ForumPost.fromJson(doc.data(), doc.id)).toList());
+    return query.snapshots().map((snapshot) => snapshot.docs
+        .map((doc) => ForumPost.fromJson(doc.data(), doc.id))
+        .toList());
   }
 
   /// Live stream for a single post so the detail screen shows fresh
   /// like / comment / view counters.
   Stream<ForumPost?> getPostStream(String postId) {
     return _firestore.collection('forum_posts').doc(postId).snapshots().map(
-          (doc) => doc.exists ? ForumPost.fromJson(doc.data() ?? <String, dynamic>{}, doc.id) : null,
+          (doc) => doc.exists
+              ? ForumPost.fromJson(doc.data() ?? <String, dynamic>{}, doc.id)
+              : null,
         );
   }
 
@@ -50,7 +54,9 @@ class ForumService {
   Future<void> incrementViews(String postId) async {
     if (postId.isEmpty) return;
     try {
-      await _firestore.collection('forum_posts').doc(postId)
+      await _firestore
+          .collection('forum_posts')
+          .doc(postId)
           .update({'views': FieldValue.increment(1)});
     } catch (_) {
       // لا نكسر التجربة إذا فشل العدّاد
@@ -167,10 +173,15 @@ class ForumService {
     final data = userDoc.data() ?? const <String, dynamic>{};
     final pname = (data['name'] as String? ?? '').trim();
     final gname = (user?.displayName ?? '').trim();
-    final name = pname.isNotEmpty ? pname : (gname.isNotEmpty ? gname : userName);
+    final name =
+        pname.isNotEmpty ? pname : (gname.isNotEmpty ? gname : userName);
     final mPhoto = (data['photoUrl'] as String? ?? '').trim();
     final photo = mPhoto.isNotEmpty ? mPhoto : (user?.photoURL ?? '');
-    await _firestore.collection('forum_posts').doc(postId).collection('comments').add({
+    await _firestore
+        .collection('forum_posts')
+        .doc(postId)
+        .collection('comments')
+        .add({
       'userId': auth.currentUser?.uid ?? '',
       'userName': name,
       'userPhotoUrl': photo,
@@ -178,10 +189,14 @@ class ForumService {
       'likes': 0,
       'likedBy': <String>[],
       if (parentId != null && parentId.isNotEmpty) 'parentId': parentId,
-      if (replyToUser != null && replyToUser.isNotEmpty) 'replyToUser': replyToUser,
+      if (replyToUser != null && replyToUser.isNotEmpty)
+        'replyToUser': replyToUser,
       'createdAt': Timestamp.now(),
     });
-    await _firestore.collection('forum_posts').doc(postId).update({'comments': FieldValue.increment(1)});
+    await _firestore
+        .collection('forum_posts')
+        .doc(postId)
+        .update({'comments': FieldValue.increment(1)});
   }
 
   Stream<QuerySnapshot> getCommentsStream(String postId) {
@@ -189,19 +204,20 @@ class ForumService {
         .collection('forum_posts')
         .doc(postId)
         .collection('comments')
-        .orderBy('createdAt', descending: false)
+        // لا تستخدم orderBy هنا: التعليقات القديمة قد لا تحتوي createdAt،
+        // وFirestore يستبعدها من نتيجة orderBy رغم أنها موجودة فعلاً.
+        // يتم ترتيب التعليقات في الواجهة عبر CommentThreadHelper.
         .snapshots();
   }
 
-  /// جلب التعليقات بالتقسيم (pagination) — أول 20 تعليق، ثم يمكن جلب المزيد
+  /// بث التعليقات الكامل. التقسيم البصري يتم في الشاشة بعد ترتيب كل الوثائق؛
+  /// هذا مهم لأن orderBy/limit قد يخفي تعليقات قديمة بلا createdAt.
   Stream<QuerySnapshot> getCommentsStreamPaginated(String postId,
       {int limit = 20}) {
     return _firestore
         .collection('forum_posts')
         .doc(postId)
         .collection('comments')
-        .orderBy('createdAt', descending: false)
-        .limit(limit)
         .snapshots();
   }
 
@@ -230,7 +246,6 @@ class ForumService {
         .collection('forum_posts')
         .doc(postId)
         .collection('comments')
-        .orderBy('createdAt', descending: false)
         .limit(limit);
 
     if (startAfter != null) {
@@ -246,7 +261,8 @@ class ForumService {
   }
 
   /// تعديل نص التعليق (للصاحب أو الأدمن)
-  Future<void> editComment(String postId, String commentId, String newText) async {
+  Future<void> editComment(
+      String postId, String commentId, String newText) async {
     if (postId.isEmpty || commentId.isEmpty || newText.trim().isEmpty) return;
     await _firestore
         .collection('forum_posts')
@@ -272,10 +288,9 @@ class ForumService {
       final snap = await tx.get(ref);
       if (!snap.exists) return;
       final data = snap.data() ?? <String, dynamic>{};
-      final likedBy = (data['likedBy'] as List?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          <String>[];
+      final likedBy =
+          (data['likedBy'] as List?)?.map((e) => e.toString()).toList() ??
+              <String>[];
       if (likedBy.contains(userId)) {
         likedBy.remove(userId);
       } else {
@@ -309,8 +324,15 @@ class ForumService {
         return cached.map((json) => ForumPost.fromJson(json, 'cache')).toList();
       }
     }
-    final snapshot = await _firestore.collection('forum_posts').where('isApproved', isEqualTo: true).orderBy('createdAt', descending: true).limit(20).get();
-    final posts = snapshot.docs.map((doc) => ForumPost.fromJson(doc.data(), doc.id)).toList();
+    final snapshot = await _firestore
+        .collection('forum_posts')
+        .where('isApproved', isEqualTo: true)
+        .orderBy('createdAt', descending: true)
+        .limit(20)
+        .get();
+    final posts = snapshot.docs
+        .map((doc) => ForumPost.fromJson(doc.data(), doc.id))
+        .toList();
     await CacheService.saveForumPosts(posts.map((p) => p.toJson()).toList());
     return posts;
   }

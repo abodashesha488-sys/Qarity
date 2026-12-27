@@ -205,7 +205,7 @@ const List<FacilityInfo> kVillageFacilities = [
   ),
 ];
 
-/// بوابة «منشأة القرية» — شبكة أيقونات عصرية 2×4 بخلفيات صور المنشآت المرفوعة من لوحة التحكم
+/// بوابة «منشآت القرية» — شبكة أيقونات عصرية 2×4 بخلفيات صور المنشآت المرفوعة من لوحة التحكم
 class VillageFacilitiesScreen extends StatefulWidget {
   const VillageFacilitiesScreen({
     super.key,
@@ -223,7 +223,9 @@ class VillageFacilitiesScreen extends StatefulWidget {
 
 class _VillageFacilitiesScreenState extends State<VillageFacilitiesScreen> {
   late final FirebaseFirestore? _db = _initFirestore();
+  final TextEditingController _searchController = TextEditingController();
   bool _isAdmin = false;
+  String _searchQuery = '';
 
   FirebaseFirestore? _initFirestore() {
     if (widget.firestoreOverride != null) return widget.firestoreOverride;
@@ -237,6 +239,12 @@ class _VillageFacilitiesScreenState extends State<VillageFacilitiesScreen> {
   void initState() {
     super.initState();
     _checkAdmin();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _checkAdmin() async {
@@ -259,7 +267,7 @@ class _VillageFacilitiesScreenState extends State<VillageFacilitiesScreen> {
 
     return Scaffold(
       appBar: QurityAppBar(
-        title: 'منشأة القرية',
+        title: 'منشآت القرية',
         actions: [
           if (_isAdmin)
             IconButton(
@@ -273,6 +281,10 @@ class _VillageFacilitiesScreenState extends State<VillageFacilitiesScreen> {
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: metaStream,
         builder: (context, snap) {
+          if (snap.hasError) {
+            return _FacilitiesErrorState(onRetry: () => setState(() {}));
+          }
+
           final coverByFacilityId = <String, String>{};
           if (snap.hasData) {
             for (final doc in snap.data!.docs) {
@@ -286,77 +298,73 @@ class _VillageFacilitiesScreenState extends State<VillageFacilitiesScreen> {
             }
           }
 
+          final query = _searchQuery.trim().toLowerCase();
+          final visibleFacilities = query.isEmpty
+              ? kVillageFacilities
+              : kVillageFacilities.where((facility) {
+                  final searchable = [
+                    facility.title,
+                    facility.subtitle,
+                    facility.description,
+                    ...facility.services,
+                  ].join(' ').toLowerCase();
+                  return searchable.contains(query);
+                }).toList(growable: false);
+
           return CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? theme.colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.35)
-                          : theme.colorScheme.primary.withValues(alpha: 0.07),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.2),
-                        width: 1.1,
-                      ),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: _FacilitiesIntroCard(
+                    totalCount: kVillageFacilities.length,
+                    visibleCount: visibleFacilities.length,
+                    isAdmin: _isAdmin,
+                    onManagePhotos: () => openFacilityCoverPhotosSheet(
+                      context,
+                      firestore: _db,
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(9),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary
-                                .withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.domain_rounded,
-                            color: theme.colorScheme.primary,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'صروح ومنشآت قرية أبودشيشة',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  color: theme.colorScheme.primary,
-                                  fontSize: 14.5,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'المرافق الخدمية والتعليمية والصحية والشبابية والدينية',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_isAdmin)
-                          IconButton(
-                            tooltip: 'تعديل صور المنشآت',
-                            icon: Icon(Icons.photo_library_rounded,
-                                color: theme.colorScheme.primary, size: 21),
-                            onPressed: () => openFacilityCoverPhotosSheet(
-                              context,
-                              firestore: _db,
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: TextField(
+                    controller: _searchController,
+                    textDirection: TextDirection.rtl,
+                    textInputAction: TextInputAction.search,
+                    onChanged: (value) => setState(() => _searchQuery = value),
+                    decoration: InputDecoration(
+                      hintText: 'ابحث عن منشأة أو خدمة...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _searchQuery.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'مسح البحث',
+                              icon: const Icon(Icons.clear_rounded),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
                             ),
-                          ),
-                      ],
+                      filled: true,
+                      fillColor: isDark
+                          ? theme.colorScheme.surfaceContainerHighest
+                          : theme.colorScheme.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -366,7 +374,7 @@ class _VillageFacilitiesScreenState extends State<VillageFacilitiesScreen> {
                 sliver: SliverGrid(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      final item = kVillageFacilities[index];
+                      final item = visibleFacilities[index];
                       return _FacilityGridTile(
                         facility: item,
                         index: index,
@@ -381,19 +389,253 @@ class _VillageFacilitiesScreenState extends State<VillageFacilitiesScreen> {
                             : null,
                       );
                     },
-                    childCount: kVillageFacilities.length,
+                    childCount: visibleFacilities.length,
                   ),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    childAspectRatio: 0.86,
+                    childAspectRatio: 1.08,
                   ),
                 ),
               ),
+              if (visibleFacilities.isEmpty)
+                SliverToBoxAdapter(
+                  child: _FacilitiesEmptyState(
+                    query: _searchQuery,
+                    onClear: () {
+                      _searchController.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                  ),
+                ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _FacilitiesIntroCard extends StatelessWidget {
+  const _FacilitiesIntroCard({
+    required this.totalCount,
+    required this.visibleCount,
+    required this.isAdmin,
+    required this.onManagePhotos,
+  });
+
+  final int totalCount;
+  final int visibleCount;
+  final bool isAdmin;
+  final VoidCallback onManagePhotos;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            theme.colorScheme.primary,
+            Color.lerp(theme.colorScheme.primary, theme.colorScheme.tertiary,
+                    .5) ??
+                theme.colorScheme.primary,
+          ],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: theme.colorScheme.primary.withValues(alpha: .22),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .16),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.domain_rounded,
+                    color: Colors.white, size: 25),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'منشآت القرية',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 19,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'صروح ومنشآت قرية أبودشيشة',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'دليل مختصر للوصول إلى مرافق القرية وخدماتها',
+                      style: TextStyle(
+                        color: Colors.white60,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isAdmin)
+                IconButton(
+                  tooltip: 'إدارة صور المنشآت',
+                  onPressed: onManagePhotos,
+                  icon: const Icon(Icons.photo_library_rounded,
+                      color: Colors.white),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _IntroMetric(
+                value: '$visibleCount',
+                label:
+                    visibleCount == totalCount ? 'منشأة متاحة' : 'نتيجة البحث',
+              ),
+              const SizedBox(width: 8),
+              const _IntroMetric(value: 'متنوعة', label: 'مجالات خدمية'),
+              const SizedBox(width: 8),
+              const _IntroMetric(value: '24/7', label: 'وصول للدليل'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IntroMetric extends StatelessWidget {
+  const _IntroMetric({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: Colors.white.withValues(alpha: .14)),
+        ),
+        child: Column(
+          children: [
+            Text(value,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900)),
+            const SizedBox(height: 2),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FacilitiesEmptyState extends StatelessWidget {
+  const _FacilitiesEmptyState({required this.query, required this.onClear});
+
+  final String query;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 40),
+      child: Column(
+        children: [
+          Icon(Icons.search_off_rounded,
+              size: 48, color: Theme.of(context).colorScheme.outline),
+          const SizedBox(height: 10),
+          const Text('لا توجد منشأة مطابقة للبحث',
+              style: TextStyle(fontWeight: FontWeight.w800)),
+          if (query.trim().isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text('جرّب كلمة أقصر أو امسح البحث لرؤية الدليل كاملاً',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: onClear,
+              icon: const Icon(Icons.clear_rounded, size: 18),
+              label: const Text('مسح البحث'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FacilitiesErrorState extends StatelessWidget {
+  const _FacilitiesErrorState({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off_rounded,
+                size: 48, color: Theme.of(context).colorScheme.error),
+            const SizedBox(height: 10),
+            const Text('تعذر تحميل صور المنشآت',
+                style: TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            const Text(
+                'يمكنك المحاولة مرة أخرى، وسيظل الدليل متاحاً عند عودة الاتصال.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Colors.grey)),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('إعادة المحاولة'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -485,8 +727,8 @@ class _FacilityCoverPhotosAdminSheetState
       minChildSize: 0.5,
       maxChildSize: 0.92,
       expand: false,
-      builder: (_, scrollCtrl) => StreamBuilder<
-          QuerySnapshot<Map<String, dynamic>>>(
+      builder: (_, scrollCtrl) =>
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: widget.firestore.collection('village_institutions').snapshots(),
         builder: (context, snap) {
           final urls = <String, String>{};
@@ -512,8 +754,8 @@ class _FacilityCoverPhotosAdminSheetState
                   const Expanded(
                     child: Text(
                       'إدارة صور خلفيات منشآت القرية',
-                      style:
-                          TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
+                      style: TextStyle(
+                          fontSize: 15.5, fontWeight: FontWeight.w900),
                     ),
                   ),
                   IconButton(
@@ -636,7 +878,8 @@ class _FacilityGridTile extends StatelessWidget {
             MaterialPageRoute(
               builder: (context) => switch (facility.id) {
                 'youth_center' => const YouthCenterScreen(),
-                'schools' || 'azhar_institutes' =>
+                'schools' ||
+                'azhar_institutes' =>
                   EducationalInstitutionScreen(facility: facility),
                 _ => SpecializedFacilityScreen(facility: facility),
               },
@@ -662,6 +905,31 @@ class _FacilityGridTile extends StatelessWidget {
                 CachedNetworkImage(
                   imageUrl: coverImageUrl,
                   fit: BoxFit.cover,
+                  placeholder: (context, url) => ColoredBox(
+                    color: color,
+                    child: const Center(
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    ),
+                  ),
+                  errorWidget: (context, url, error) => DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                        colors: [
+                          color,
+                          Color.lerp(color, Colors.black, 0.34) ?? color,
+                        ],
+                      ),
+                    ),
+                    child: Center(
+                      child: Icon(facility.icon,
+                          size: 72, color: Colors.white.withValues(alpha: .16)),
+                    ),
+                  ),
                 )
               else
                 Container(
@@ -998,7 +1266,8 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
               if (_isAdmin) ...[
                 IconButton(
                   tooltip: 'تعديل محتوى وبيانات ${f.title}',
-                  icon: const Icon(Icons.edit_note_rounded, color: Colors.amber),
+                  icon:
+                      const Icon(Icons.edit_note_rounded, color: Colors.amber),
                   onPressed: () => _openFacilityEditSheet(
                     currentDesc: desc,
                     currentLocation: loc,
@@ -1129,8 +1398,7 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: theme
-                                          .colorScheme.onSurfaceVariant,
+                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ),
@@ -1244,8 +1512,7 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
                             icon: const Icon(Icons.call_rounded, size: 16),
                             label: const Text('اتصال',
                                 style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800)),
+                                    fontSize: 12, fontWeight: FontWeight.w800)),
                           ),
                         ],
                       ),
@@ -1359,7 +1626,8 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
                             child: Column(
                               children: [
                                 Icon(Icons.folder_open_rounded,
-                                    size: 32, color: color.withValues(alpha: 0.6)),
+                                    size: 32,
+                                    color: color.withValues(alpha: 0.6)),
                                 const SizedBox(height: 6),
                                 Text(
                                   'لا توجد سجلات مضافة حالياً في ${f.title}',
@@ -1378,7 +1646,8 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
                                           horizontal: 14, vertical: 6),
                                     ),
                                     onPressed: () => _openRecordFormSheet(),
-                                    icon: const Icon(Icons.add_rounded, size: 16),
+                                    icon:
+                                        const Icon(Icons.add_rounded, size: 16),
                                     label: const Text('إضافة أول سجل الآن',
                                         style: TextStyle(
                                             fontSize: 11,
@@ -1420,7 +1689,8 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
                                                 Container(
                                               width: 56,
                                               height: 56,
-                                              color: color.withValues(alpha: 0.1),
+                                              color:
+                                                  color.withValues(alpha: 0.1),
                                               child: Icon(f.icon,
                                                   color: color, size: 24),
                                             ),
@@ -1431,7 +1701,8 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
                                           width: 56,
                                           height: 56,
                                           decoration: BoxDecoration(
-                                            color: color.withValues(alpha: 0.12),
+                                            color:
+                                                color.withValues(alpha: 0.12),
                                             borderRadius:
                                                 BorderRadius.circular(12),
                                           ),
@@ -1467,7 +1738,8 @@ class _FacilityDetailScreenState extends State<FacilityDetailScreen> {
                                               const SizedBox(height: 4),
                                               Row(
                                                 children: [
-                                                  if (item.stage.isNotEmpty) ...[
+                                                  if (item
+                                                      .stage.isNotEmpty) ...[
                                                     Container(
                                                       padding: const EdgeInsets
                                                           .symmetric(
@@ -1873,12 +2145,14 @@ class _FacilityRecordDetailSheet extends StatelessWidget {
                               '📍 الموقع: ${item.location}',
                             if (item.workingHours.isNotEmpty)
                               '⏰ المواعيد: ${item.workingHours}',
-                            if (item.phone.isNotEmpty) '📞 الهاتف: ${item.phone}',
+                            if (item.phone.isNotEmpty)
+                              '📞 الهاتف: ${item.phone}',
                             '',
                             item.description,
                           ].join('\n'),
-                          imageUrls:
-                              item.imageUrl.isNotEmpty ? [item.imageUrl] : const [],
+                          imageUrls: item.imageUrl.isNotEmpty
+                              ? [item.imageUrl]
+                              : const [],
                         );
                       },
                       icon: const Icon(Icons.share_rounded, size: 16),
@@ -2070,7 +2344,8 @@ class _FacilityEditFormState extends State<_FacilityEditForm> {
         ),
         const SizedBox(height: 14),
         if (_error != null) ...[
-          Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+          Text(_error!,
+              style: const TextStyle(color: Colors.red, fontSize: 12)),
           const SizedBox(height: 8),
         ],
         TextField(
@@ -2112,7 +2387,8 @@ class _FacilityEditFormState extends State<_FacilityEditForm> {
           children: [
             OutlinedButton.icon(
               onPressed: () async {
-                final url = await pickAndUploadImage(context, current: _imageUrl);
+                final url =
+                    await pickAndUploadImage(context, current: _imageUrl);
                 if (url != null && mounted) setState(() => _imageUrl = url);
               },
               icon: const Icon(Icons.add_photo_alternate_rounded, size: 16),
@@ -2181,8 +2457,8 @@ class _FacilityRecordFormState extends State<_FacilityRecordForm> {
   late final _phone = TextEditingController(text: widget.editing?.phone ?? '');
   late final _desc =
       TextEditingController(text: widget.editing?.description ?? '');
-  late final _services = TextEditingController(
-      text: widget.editing?.services.join('\n') ?? '');
+  late final _services =
+      TextEditingController(text: widget.editing?.services.join('\n') ?? '');
   late List<String> _images = [...?widget.editing?.imageUrls];
   bool _saving = false;
   String? _error;
@@ -2334,7 +2610,8 @@ class _FacilityRecordFormState extends State<_FacilityRecordForm> {
         ),
         const SizedBox(height: 14),
         if (_error != null) ...[
-          Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+          Text(_error!,
+              style: const TextStyle(color: Colors.red, fontSize: 12)),
           const SizedBox(height: 8),
         ],
         TextField(
@@ -2359,7 +2636,8 @@ class _FacilityRecordFormState extends State<_FacilityRecordForm> {
             Expanded(
               child: TextField(
                 controller: _capacity,
-                decoration: vdec('مثال: 500 مصلي / 6 فصول', label: 'السعة / الاستيعاب'),
+                decoration:
+                    vdec('مثال: 500 مصلي / 6 فصول', label: 'السعة / الاستيعاب'),
               ),
             ),
           ],
@@ -2391,19 +2669,22 @@ class _FacilityRecordFormState extends State<_FacilityRecordForm> {
         const SizedBox(height: 10),
         TextField(
           controller: _hours,
-          decoration: vdec('مواعيد العمل أو الصلاة أو التدريب', label: 'المواعيد'),
+          decoration:
+              vdec('مواعيد العمل أو الصلاة أو التدريب', label: 'المواعيد'),
         ),
         const SizedBox(height: 10),
         TextField(
           controller: _desc,
           maxLines: 3,
-          decoration: vdec('تفاصيل إضافية ونبذة عن هذا السجل', label: 'النبذة والتفاصيل'),
+          decoration: vdec('تفاصيل إضافية ونبذة عن هذا السجل',
+              label: 'النبذة والتفاصيل'),
         ),
         const SizedBox(height: 10),
         TextField(
           controller: _services,
           maxLines: 3,
-          decoration: vdec('اكتب كل نشاط أو خدمة في سطر', label: 'الأنشطة والخدمات المقدمة'),
+          decoration: vdec('اكتب كل نشاط أو خدمة في سطر',
+              label: 'الأنشطة والخدمات المقدمة'),
         ),
         const SizedBox(height: 12),
         Row(

@@ -35,9 +35,12 @@ const List<PromoPlacement> kPromoPlacements = [
   PromoPlacement('farmer_services', 'خدمات المزارع — البوابة', 'خدمات المزارع'),
   PromoPlacement('farmer_crops', 'خدمات المزارع — المحاصيل', 'خدمات المزارع'),
   PromoPlacement('farmer_advisor', 'خدمات المزارع — المرشد', 'خدمات المزارع'),
-  PromoPlacement('agri_fertilizers', 'خدمات المزارع — الأسمدة', 'خدمات المزارع'),
-  PromoPlacement('agri_pesticides', 'خدمات المزارع — المبيدات', 'خدمات المزارع'),
-  PromoPlacement('agri_both', 'خدمات المزارع — الأسمدة والمبيدات', 'خدمات المزارع'),
+  PromoPlacement(
+      'agri_fertilizers', 'خدمات المزارع — الأسمدة', 'خدمات المزارع'),
+  PromoPlacement(
+      'agri_pesticides', 'خدمات المزارع — المبيدات', 'خدمات المزارع'),
+  PromoPlacement(
+      'agri_both', 'خدمات المزارع — الأسمدة والمبيدات', 'خدمات المزارع'),
   PromoPlacement('medical', 'المركز الطبي — الصفحة الرئيسية', 'المركز الطبي'),
   PromoPlacement('med_center', 'المركز الطبي — المركز الخيري', 'المركز الطبي'),
   PromoPlacement('med_blood', 'المركز الطبي — بنك الدم', 'المركز الطبي'),
@@ -45,7 +48,8 @@ const List<PromoPlacement> kPromoPlacements = [
   PromoPlacement('med_pharmacies', 'المركز الطبي — الصيدليات', 'المركز الطبي'),
   PromoPlacement('med_labs', 'المركز الطبي — معامل التحاليل', 'المركز الطبي'),
   PromoPlacement('med_optical', 'المركز الطبي — نظارات طبية', 'المركز الطبي'),
-  PromoPlacement('med_supplies', 'المركز الطبي — مستلزمات طبية', 'المركز الطبي'),
+  PromoPlacement(
+      'med_supplies', 'المركز الطبي — مستلزمات طبية', 'المركز الطبي'),
   PromoPlacement('profile', 'الملف الشخصي', 'حسابي'),
   PromoPlacement('favorites', 'قائمة المفضلة', 'حسابي'),
   PromoPlacement('notifications', 'صندوق الإشعارات', 'حسابي'),
@@ -55,9 +59,9 @@ const List<PromoPlacement> kPromoPlacements = [
 ];
 
 String promoPlacementLabel(String key) => kPromoPlacements
-        .firstWhere((p) => p.key == key,
-            orElse: () => const PromoPlacement('', 'غير محدد', ''))
-        .label;
+    .firstWhere((p) => p.key == key,
+        orElse: () => const PromoPlacement('', 'غير محدد', ''))
+    .label;
 
 /// تحويل اسم المسار +وسيطاته إلى مفتاح مكان الإعلان ('' = مكان غير مستهدف).
 String promoKeyForRoute(String name, Object? args) {
@@ -170,9 +174,7 @@ const List<PromoInternalLink> kPromoInternalLinks = [
   PromoInternalLink('تعرف على القرية', AppRoutes.about),
   PromoInternalLink('تاريخ القرية', AppRoutes.villageHistory),
   PromoInternalLink('أرشيف القرية', AppRoutes.villageArchive),
-  PromoInternalLink('منشآت القرية', AppRoutes.villageInstitutions),
-  PromoInternalLink('منشأة القرية', AppRoutes.villageFacilities),
-  
+  PromoInternalLink('منشآت القرية', AppRoutes.villageFacilities),
   PromoInternalLink('دليل الحرفيين', AppRoutes.techniciansDirectory),
   PromoInternalLink('خدمات زراعية', AppRoutes.agriculturalServices),
   PromoInternalLink('خدمات تعليمية', AppRoutes.educationalServices),
@@ -181,13 +183,18 @@ const List<PromoInternalLink> kPromoInternalLinks = [
   PromoInternalLink('المركز الطبي', AppRoutes.medical),
   PromoInternalLink('إعلانات القرية', AppRoutes.villageAds),
   PromoInternalLink('مستشار القرية', AppRoutes.legalAdvisor),
-  PromoInternalLink('المركز الطبي — المركز الخيري', AppRoutes.medicalSection, '0'),
+  PromoInternalLink(
+      'المركز الطبي — المركز الخيري', AppRoutes.medicalSection, '0'),
   PromoInternalLink('المركز الطبي — بنك الدم', AppRoutes.medicalSection, '1'),
-  PromoInternalLink('المركز الطبي — عيادات القرية', AppRoutes.medicalSection, '2'),
+  PromoInternalLink(
+      'المركز الطبي — عيادات القرية', AppRoutes.medicalSection, '2'),
   PromoInternalLink('المركز الطبي — الصيدليات', AppRoutes.medicalSection, '3'),
-  PromoInternalLink('المركز الطبي — معامل التحاليل', AppRoutes.medicalSection, '4'),
-  PromoInternalLink('المركز الطبي — نظارات طبية', AppRoutes.medicalSection, '5'),
-  PromoInternalLink('المركز الطبي — مستلزمات طبية', AppRoutes.medicalSection, '6'),
+  PromoInternalLink(
+      'المركز الطبي — معامل التحاليل', AppRoutes.medicalSection, '4'),
+  PromoInternalLink(
+      'المركز الطبي — نظارات طبية', AppRoutes.medicalSection, '5'),
+  PromoInternalLink(
+      'المركز الطبي — مستلزمات طبية', AppRoutes.medicalSection, '6'),
   PromoInternalLink('حالة الطقس', AppRoutes.weather),
   PromoInternalLink('ملفي الشخصي', AppRoutes.profileMain),
   PromoInternalLink('الإعدادات', AppRoutes.settingsIndex),
@@ -208,12 +215,17 @@ class PromoLinkKind {
 
 const List<PromoLinkKind> kPromoExternalKinds = [
   PromoLinkKind('url', 'رابط موقع (URL)', 'https://example.com/page', ''),
-  PromoLinkKind('whatsapp', 'واتساب', '01001234567 أو رقم كامل بالتشفيع الدولي', 'https://wa.me/'),
-  PromoLinkKind('facebook', 'فيسبوك', 'اسم الصفحة أو رابط كامل', 'https://www.facebook.com/'),
-  PromoLinkKind('instagram', 'إنستجرام', 'المعرف (username) أو رابط كامل', 'https://www.instagram.com/'),
-  PromoLinkKind('youtube', 'يوتيوب', 'اسم القناة أو رابط كامل', 'https://www.youtube.com/@'),
+  PromoLinkKind('whatsapp', 'واتساب', '01001234567 أو رقم كامل بالتشفيع الدولي',
+      'https://wa.me/'),
+  PromoLinkKind('facebook', 'فيسبوك', 'اسم الصفحة أو رابط كامل',
+      'https://www.facebook.com/'),
+  PromoLinkKind('instagram', 'إنستجرام', 'المعرف (username) أو رابط كامل',
+      'https://www.instagram.com/'),
+  PromoLinkKind('youtube', 'يوتيوب', 'اسم القناة أو رابط كامل',
+      'https://www.youtube.com/@'),
   PromoLinkKind('telegram', 'تيليجرام', 'المعرف أو رابط كامل', 'https://t.me/'),
-  PromoLinkKind('tiktok', 'تيك توك', 'المعرف أو رابط كامل', 'https://www.tiktok.com/@'),
+  PromoLinkKind(
+      'tiktok', 'تيك توك', 'المعرف أو رابط كامل', 'https://www.tiktok.com/@'),
 ];
 
 /// تحويل قيمة الرابط المخزّنة إلى URL قابل للتشغيل حسب النوع (خصائص الربط).

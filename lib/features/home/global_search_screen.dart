@@ -190,7 +190,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             .map((d) => PhoneDirectoryEntry.fromJson(d.data(), d.id))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 2. منتجات السوق
     try {
@@ -209,12 +211,16 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             .map((d) => MarketProduct.fromJson(d.data(), d.id))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 3. محلات القرية
     try {
       _shops = await ShopService().getApprovedShops();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 3.1 تبرعات وتكافل السوق
     try {
@@ -226,7 +232,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _donations = snap.docs
           .map((d) => Donation.fromJson(d.data(), d.id))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 3.2 سلع السوق المطلوبة
     try {
@@ -238,7 +246,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _buyRequests = snap.docs
           .map((d) => BuyRequest.fromJson(d.data(), d.id))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 4. الأخبار
     try {
@@ -256,26 +266,38 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             .map((d) => NewsItem.fromJson(d.data(), d.id))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 5. الأطباء والخدمات الطبية
     try {
       _centerClinics =
           await MedicalCenterService().getClinicsStream().first;
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
     try {
       _villageClinics =
           await VillageClinicService().getApprovedStream().first;
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
     try {
       _pharmacies = await PharmacyService().getApprovedStream().first;
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
     try {
       _medicalLabs = await MedicalLabService().getApprovedStream().first;
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
     try {
       _opticalShops = await OpticalShopService().getApprovedStream().first;
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
     try {
       final snap = await fs
           .collection('blood_requests')
@@ -285,7 +307,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _bloodRequests = snap.docs
           .map((d) => BloodRequest.fromJson(d.data(), d.id))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 6. الحرفيون والخدمات (فنيين - زراعية - تعليمية)
     try {
@@ -297,7 +321,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       final edus =
           await provSvc.getApprovedByCategory(ServiceCategory.educational).first;
       _serviceProviders = [...techs, ...agris, ...edus];
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 7. المناسبات
     try {
@@ -309,7 +335,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _occasions = snap.docs
           .map((d) => Occasion.fromJson(d.data(), d.id))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 8. سجل العزاء
     try {
@@ -321,7 +349,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _obituaries = snap.docs
           .map((d) => Obituary.fromJson(d.data(), d.id))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 9. مندرة القرية (تحميل المنشورات المعتمدة كاملة دون حجب بالليميت)
     try {
@@ -340,7 +370,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             .map((d) => ForumPost.fromJson(d.data(), d.id))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 10. المفقودات
     try {
@@ -352,7 +384,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _lostItems = snap.docs
           .map((d) => LostItem.fromJson(d.data(), d.id))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 11. إعلانات القرية
     try {
@@ -364,7 +398,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _villageAds = snap.docs
           .map((d) => VillageAd.fromJson(d.data(), d.id))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 12. سجل المحامين والاستشارات
     try {
@@ -376,7 +412,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _lawyers = snap.docs
           .map((d) => Lawyer.fromJson(d.data(), d.id))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
     try {
       final snap = await fs
           .collection('legal_consultations')
@@ -386,7 +424,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _legalConsultations = snap.docs
           .map((d) => LegalConsultation.fromJson(d.data(), d.id))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     // 13. أرقام الطوارئ
     try {
@@ -394,7 +434,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       _emergencyContacts = snap.docs
           .map((d) => EmergencyContact.fromJson(d.data(), d.id))
           .toList();
-    } catch (_) {}
+    } catch (e) {
+        debugPrint('[GlobalSearch] ignored error: $e');
+      }
 
     if (mounted) {
       setState(() => _loading = false);

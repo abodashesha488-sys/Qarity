@@ -84,7 +84,9 @@ class ContentCleanupService {
       if (shopDoc.exists) {
         ownerUid = shopDoc.data()?['ownerUid'] as String?;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[ContentCleanup] ignored error: $e');
+    }
 
     final docMap = <String, DocumentSnapshot<Map<String, dynamic>>>{};
     try {
@@ -112,7 +114,9 @@ class ContentCleanupService {
             docMap[doc.id] = doc;
           }
         }
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[ContentCleanup] ignored error: $e');
+    }
     }
 
     final docs = docMap.values.toList();
@@ -133,10 +137,14 @@ class ContentCleanupService {
           for (final url in urls.toSet()) {
             try {
               await uploader.deleteImage(url);
-            } catch (_) {}
+            } catch (e) {
+      debugPrint('[ContentCleanup] ignored error: $e');
+    }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[ContentCleanup] ignored error: $e');
+    }
     }
 
     for (var i = 0; i < docs.length; i += 400) {
@@ -152,7 +160,9 @@ class ContentCleanupService {
         for (final d in chunk) {
           try {
             await d.reference.delete();
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[ContentCleanup] ignored error: $e');
+    }
         }
       }
     }
@@ -162,7 +172,9 @@ class ContentCleanupService {
       await CacheService.invalidate('market_products');
       await CacheService.invalidateShops();
       await CacheService.invalidate('shops');
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[ContentCleanup] ignored error: $e');
+    }
   }
 
   static Future<void> _deleteAll(

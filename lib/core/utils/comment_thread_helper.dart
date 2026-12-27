@@ -59,6 +59,13 @@ class CommentThreadHelper {
 
     final result = <T>[];
     final emitted = <String>{};
+    if (createdAtOf != null) {
+      roots.sort((a, b) {
+        final da = createdAtOf(a) ?? DateTime(1970);
+        final db = createdAtOf(b) ?? DateTime(1970);
+        return da.compareTo(db);
+      });
+    }
     for (final root in roots) {
       result.add(root);
       emitted.add(idOf(root));

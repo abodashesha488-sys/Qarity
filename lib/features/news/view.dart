@@ -136,13 +136,16 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
 
   Future<void> _toggleLike(NewsItem item) async {
     if (_currentUserId.isEmpty) {
-      AppHelpers.showSnackBar(context, 'يجب تسجيل الدخول للإعجاب', isError: true);
+      AppHelpers.showSnackBar(context, 'يجب تسجيل الدخول للإعجاب',
+          isError: true);
       return;
     }
     try {
       await _newsService.toggleNewsLike(item.id, _currentUserId);
     } catch (e) {
-      if (mounted) AppHelpers.showSnackBar(context, 'تعذر تحديث الإعجاب', isError: true);
+      if (mounted) {
+        AppHelpers.showSnackBar(context, 'تعذر تحديث الإعجاب', isError: true);
+      }
     }
   }
 
@@ -150,7 +153,8 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
     if (_currentUserId.isEmpty) {
-      AppHelpers.showSnackBar(context, 'يجب تسجيل الدخول لإضافة تعليق', isError: true);
+      AppHelpers.showSnackBar(context, 'يجب تسجيل الدخول لإضافة تعليق',
+          isError: true);
       return;
     }
     setState(() => _isSendingComment = true);
@@ -170,14 +174,17 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
         });
       }
     } catch (e) {
-      if (mounted) AppHelpers.showSnackBar(context, 'تعذر إضافة التعليق', isError: true);
+      if (mounted) {
+        AppHelpers.showSnackBar(context, 'تعذر إضافة التعليق', isError: true);
+      }
     } finally {
       if (mounted) setState(() => _isSendingComment = false);
     }
   }
 
   /// حذف تعليق — لصاحبه أو للأدمن/الأدمن المساعد، مع تأكيد مسبق.
-  Future<void> _deleteComment(NewsItem item, String commentId, String text) async {
+  Future<void> _deleteComment(
+      NewsItem item, String commentId, String text) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -209,7 +216,8 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
       await _newsService.deleteComment(item.id, commentId);
     } catch (e) {
       if (mounted) {
-        AppHelpers.showSnackBar(context, 'تعذر حذف التعليق — تحقق من الصلاحيات', isError: true);
+        AppHelpers.showSnackBar(context, 'تعذر حذف التعليق — تحقق من الصلاحيات',
+            isError: true);
       }
     }
   }
@@ -264,11 +272,14 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
       body: passedItem == null
           ? const Padding(
               padding: EdgeInsets.all(24),
-              child: EmptyContentState(icon: Icons.newspaper_rounded, message: 'تعذر تحميل الخبر'),
+              child: EmptyContentState(
+                  icon: Icons.newspaper_rounded, message: 'تعذر تحميل الخبر'),
             )
           : StreamBuilder<NewsItem?>(
               initialData: passedItem,
-              stream: passedItem.id.isEmpty ? const Stream<NewsItem?>.empty() : _newsService.getNewsItemStream(passedItem.id),
+              stream: passedItem.id.isEmpty
+                  ? const Stream<NewsItem?>.empty()
+                  : _newsService.getNewsItemStream(passedItem.id),
               builder: (context, snapshot) {
                 final item = snapshot.data ?? passedItem;
                 return Column(
@@ -289,11 +300,12 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
 
   /// وقت القراءة المقدر بناءً على عدد الكلمات
   String _readingTime(NewsItem item) {
-    final words =
-        (item.subtitle.isNotEmpty ? '${item.title} ${item.subtitle}' : item.title)
-            .split(RegExp(r'\s+'))
-            .where((w) => w.isNotEmpty)
-            .length;
+    final words = (item.subtitle.isNotEmpty
+            ? '${item.title} ${item.subtitle}'
+            : item.title)
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .length;
     final minutes = (words / 200).ceil();
     return minutes < 1 ? 'دقيقة' : '$minutes دقائق';
   }
@@ -315,7 +327,8 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
             child: Align(
               alignment: AlignmentDirectional.topStart,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
@@ -340,7 +353,8 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
+            side: BorderSide(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -353,9 +367,11 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                        color:
+                            theme.colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -367,33 +383,45 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
                       ),
                     ),
                     if (item.date.isNotEmpty)
-                      _MetaRow(icon: Icons.calendar_today_outlined, label: item.date),
+                      _MetaRow(
+                          icon: Icons.calendar_today_outlined,
+                          label: item.date),
                     if (since.isNotEmpty)
                       _MetaRow(icon: Icons.schedule_rounded, label: since),
-                    _MetaRow(icon: Icons.visibility_outlined, label: '${item.views} مشاهدة'),
-                    _MetaRow(icon: Icons.timer_outlined, label: _readingTime(item)),
+                    _MetaRow(
+                        icon: Icons.visibility_outlined,
+                        label: '${item.views} مشاهدة'),
+                    _MetaRow(
+                        icon: Icons.timer_outlined, label: _readingTime(item)),
                   ],
                 ),
                 const SizedBox(height: 14),
                 Text(
                   item.title,
-                  style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, height: 1.35),
+                  style: theme.textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.w800, height: 1.35),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   item.subtitle,
-                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.8, color: theme.colorScheme.onSurface),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                      height: 1.8, color: theme.colorScheme.onSurface),
                 ),
                 const SizedBox(height: 16),
-                Divider(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4), height: 1),
+                Divider(
+                    color:
+                        theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    height: 1),
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     CircleAvatar(
                       key: const Key('article-author-avatar'),
                       radius: CommentStyle.avatarRadius,
-                      backgroundColor: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
-                      backgroundImage: CommentStyle.photoProvider(_authorPhotoUrl),
+                      backgroundColor: theme.colorScheme.primaryContainer
+                          .withValues(alpha: 0.5),
+                      backgroundImage:
+                          CommentStyle.photoProvider(_authorPhotoUrl),
                       child: _authorPhotoUrl.isEmpty
                           ? Icon(Icons.person_rounded,
                               size: 20, color: theme.colorScheme.primary)
@@ -408,11 +436,13 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
                             name: item.authorName ?? 'محرر النظام',
                             role: item.authorRole,
                             sellerType: item.authorSellerType,
-                            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                            style: theme.textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                           Text(
                             'محرر الخبر',
-                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -470,64 +500,71 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
                 SizedBox(
                   height: 210,
                   child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: related.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, i) {
-                  final n = related[i];
-                  return GestureDetector(
-                    onTap: () => Navigator.pushNamed(context, AppRoutes.newsView, arguments: n),
-                    child: SizedBox(
-                      width: 160,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: SizedBox(
-                              width: 160,
-                              height: 110,
-                              child: n.imageUrl.isNotEmpty
-                                  ? CachedNetworkImage(
-                                      imageUrl: n.imageUrl,
-                                      fit: BoxFit.cover,
-                                      memCacheWidth: 480,
-                                      errorWidget: (_, __, ___) => ColoredBox(
-                                        color: theme.colorScheme.surfaceContainerHighest,
-                                        child: Icon(Icons.newspaper_rounded,
-                                            size: 40,
-                                            color: theme.colorScheme.onSurfaceVariant),
-                                      ),
-                                    )
-                                  : ColoredBox(
-                                        color: theme.colorScheme.surfaceContainerHighest,
-                                        child: Icon(Icons.newspaper_rounded,
-                                            size: 40,
-                                            color: theme.colorScheme.onSurfaceVariant),
-                                      ),
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: related.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 12),
+                    itemBuilder: (context, i) {
+                      final n = related[i];
+                      return GestureDetector(
+                        onTap: () => Navigator.pushNamed(
+                            context, AppRoutes.newsView,
+                            arguments: n),
+                        child: SizedBox(
+                          width: 160,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: SizedBox(
+                                  width: 160,
+                                  height: 110,
+                                  child: n.imageUrl.isNotEmpty
+                                      ? CachedNetworkImage(
+                                          imageUrl: n.imageUrl,
+                                          fit: BoxFit.cover,
+                                          memCacheWidth: 480,
+                                          errorWidget: (_, __, ___) =>
+                                              ColoredBox(
+                                            color: theme.colorScheme
+                                                .surfaceContainerHighest,
+                                            child: Icon(Icons.newspaper_rounded,
+                                                size: 40,
+                                                color: theme.colorScheme
+                                                    .onSurfaceVariant),
+                                          ),
+                                        )
+                                      : ColoredBox(
+                                          color: theme.colorScheme
+                                              .surfaceContainerHighest,
+                                          child: Icon(Icons.newspaper_rounded,
+                                              size: 40,
+                                              color: theme.colorScheme
+                                                  .onSurfaceVariant),
+                                        ),
+                                ),
                               ),
+                              const SizedBox(height: 8),
+                              Text(
+                                n.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700, fontSize: 13),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                relativeTimeLabelAr(n.createdAt),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: theme.colorScheme.onSurfaceVariant),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            n.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700, fontSize: 13),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            relativeTimeLabelAr(n.createdAt),
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: theme.colorScheme.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                        ),
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -543,8 +580,8 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
   /// تعديل صاحبه لخبره: نفس شاشة الإضافة بـ`existing`، والنجاح يُغلق المقال لأن
   /// الخبر عاد للمراجعة فلم يعد ما يُعرض هنا هو المنشور.
   Future<void> _openEdit(NewsItem item) async {
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-        builder: (_) => AddNewsScreen(existing: item)));
+    final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => AddNewsScreen(existing: item)));
     if (saved == true && mounted) Navigator.pop(context);
   }
 
@@ -575,23 +612,30 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
             decoration: BoxDecoration(
               color: state.isLiked
                   ? theme.colorScheme.errorContainer.withValues(alpha: 0.4)
-                  : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                  : theme.colorScheme.surfaceContainerHighest
+                      .withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  state.isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  state.isLiked
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
                   size: 18,
-                  color: state.isLiked ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
+                  color: state.isLiked
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   '${state.likes}',
                   style: theme.textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: state.isLiked ? theme.colorScheme.error : theme.colorScheme.onSurface,
+                    color: state.isLiked
+                        ? theme.colorScheme.error
+                        : theme.colorScheme.onSurface,
                   ),
                 ),
               ],
@@ -611,7 +655,9 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
           const SizedBox(height: 12),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
-            child: EmptyContentState(icon: Icons.chat_bubble_outline_rounded, message: 'لا توجد تعليقات'),
+            child: EmptyContentState(
+                icon: Icons.chat_bubble_outline_rounded,
+                message: 'لا توجد تعليقات'),
           ),
         ],
       );
@@ -626,7 +672,8 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
           children: [
             _commentsHeader(theme, count),
             const SizedBox(height: 12),
-            if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData)
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 24),
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
@@ -635,20 +682,37 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
-                  child: Text(
-                    'تعذر تحميل التعليقات',
-                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.cloud_off_rounded,
+                          color: theme.colorScheme.error, size: 28),
+                      const SizedBox(height: 8),
+                      Text(
+                        'تعذر تحميل التعليقات',
+                        style: theme.textTheme.bodyMedium
+                            ?.copyWith(color: theme.colorScheme.error),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => setState(() {}),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('إعادة المحاولة'),
+                      ),
+                    ],
                   ),
                 ),
               )
             else if (count == 0)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 24),
-                child: EmptyContentState(icon: Icons.chat_bubble_outline_rounded, message: 'لا توجد تعليقات بعد'),
+                child: EmptyContentState(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    message: 'لا توجد تعليقات بعد'),
               )
             else ...[
               Builder(builder: (context) {
-                final comments = CommentThreadHelper.orderDocs(snapshot.data!.docs);
+                final comments =
+                    CommentThreadHelper.orderDocs(snapshot.data!.docs);
                 return ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -656,51 +720,57 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
                   separatorBuilder: (_, __) => const SizedBox(height: 6),
                   itemBuilder: (context, index) {
                     final doc = comments[index];
-                  final data = doc.data() as Map<String, dynamic>? ?? <String, dynamic>{};
-                  final photo = (data['userPhotoUrl'] as String? ?? '').trim();
-                  final commentText = data['text'] as String? ?? '';
-                  final commentAuthor = (data['userId'] as String? ?? '').trim();
-                  final createdAt = (data['createdAt'] as Timestamp?)?.toDate();
-                  final updatedAt = (data['updatedAt'] as Timestamp?)?.toDate();
-                  final likes = (data['likes'] as num?)?.toInt() ?? 0;
-                  final likedBy = (data['likedBy'] as List?)
-                          ?.map((e) => e.toString())
-                          .toList() ??
-                      <String>[];
-                  final parentId = data['parentId'] as String?;
-                  final replyToUser = data['replyToUser'] as String?;
+                    final data = doc.data() as Map<String, dynamic>? ??
+                        <String, dynamic>{};
+                    final photo =
+                        (data['userPhotoUrl'] as String? ?? '').trim();
+                    final commentText = data['text'] as String? ?? '';
+                    final commentAuthor =
+                        (data['userId'] as String? ?? '').trim();
+                    final createdAt =
+                        (data['createdAt'] as Timestamp?)?.toDate();
+                    final updatedAt =
+                        (data['updatedAt'] as Timestamp?)?.toDate();
+                    final likes = (data['likes'] as num?)?.toInt() ?? 0;
+                    final likedBy = (data['likedBy'] as List?)
+                            ?.map((e) => e.toString())
+                            .toList() ??
+                        <String>[];
+                    final parentId = data['parentId'] as String?;
+                    final replyToUser = data['replyToUser'] as String?;
 
-                  return FacebookCommentTile(
-                    key: ValueKey('news-comment-delete-${doc.id}'),
-                    avatarRadius: CommentStyle.avatarRadius,
-                    textStyle: CommentStyle.body(context),
-                    commentId: doc.id,
-                    authorId: commentAuthor,
-                    authorName: data['userName'] as String? ?? 'زائر',
-                    authorPhotoUrl: photo,
-                    text: commentText,
-                    createdAt: createdAt,
-                    updatedAt: updatedAt,
-                    likes: likes,
-                    likedBy: likedBy,
-                    parentId: parentId,
-                    replyToUser: replyToUser,
-                    currentUserId: _currentUserId,
-                    isAdmin: _canModerate,
-                    onLike: () => _newsService.toggleCommentLike(
-                        item.id, doc.id, _currentUserId),
-                    onReply: () {
-                      setState(() {
-                        _replyToCommentId = doc.id;
-                        _replyToAuthorName = data['userName'] as String? ?? 'مستخدم';
-                      });
-                    },
-                    onEdit: (newText) =>
-                        _newsService.editComment(item.id, doc.id, newText),
-                    onDelete: () => _deleteComment(item, doc.id, commentText),
-                  );
-                },
-              );
+                    return FacebookCommentTile(
+                      key: ValueKey('news-comment-delete-${doc.id}'),
+                      avatarRadius: CommentStyle.avatarRadius,
+                      textStyle: CommentStyle.body(context),
+                      commentId: doc.id,
+                      authorId: commentAuthor,
+                      authorName: data['userName'] as String? ?? 'زائر',
+                      authorPhotoUrl: photo,
+                      text: commentText,
+                      createdAt: createdAt,
+                      updatedAt: updatedAt,
+                      likes: likes,
+                      likedBy: likedBy,
+                      parentId: parentId,
+                      replyToUser: replyToUser,
+                      currentUserId: _currentUserId,
+                      isAdmin: _canModerate,
+                      onLike: () => _newsService.toggleCommentLike(
+                          item.id, doc.id, _currentUserId),
+                      onReply: () {
+                        setState(() {
+                          _replyToCommentId = doc.id;
+                          _replyToAuthorName =
+                              data['userName'] as String? ?? 'مستخدم';
+                        });
+                      },
+                      onEdit: (newText) =>
+                          _newsService.editComment(item.id, doc.id, newText),
+                      onDelete: () => _deleteComment(item, doc.id, commentText),
+                    );
+                  },
+                );
               }),
             ],
           ],
@@ -715,13 +785,16 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
         Container(
           width: 4,
           height: 20,
-          decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(2)),
+          decoration: BoxDecoration(
+              color: theme.colorScheme.primary,
+              borderRadius: BorderRadius.circular(2)),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             'التعليقات ($count)',
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
         ),
       ],
@@ -739,7 +812,10 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
       ),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        border: Border(top: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4))),
+        border: Border(
+            top: BorderSide(
+                color:
+                    theme.colorScheme.outlineVariant.withValues(alpha: 0.4))),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -749,17 +825,20 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
+                color:
+                    theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.reply_rounded, size: 16, color: theme.colorScheme.primary),
+                  Icon(Icons.reply_rounded,
+                      size: 16, color: theme.colorScheme.primary),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'الرد على ${_replyToAuthorName ?? "تعليق"}',
-                      style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -782,17 +861,25 @@ class _NewsViewScreenState extends State<NewsViewScreen> {
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _addComment(item),
                   decoration: InputDecoration(
-                    hintText: isLoggedIn ? 'أضف تعليقاً...' : 'سجّل الدخول لإضافة تعليق',
+                    hintText: isLoggedIn
+                        ? 'أضف تعليقاً...'
+                        : 'سجّل الدخول لإضافة تعليق',
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               IconButton.filled(
-                onPressed: isLoggedIn && !_isSendingComment ? () => _addComment(item) : null,
+                onPressed: isLoggedIn && !_isSendingComment
+                    ? () => _addComment(item)
+                    : null,
                 icon: _isSendingComment
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.send_rounded, size: 20),
               ),
             ],
@@ -847,10 +934,10 @@ class _ArticleGalleryState extends State<_ArticleGallery> {
       AppImageCache.provider(url)
           .resolve(ImageConfiguration.empty)
           .addListener(ImageStreamListener((info, _) {
-        final h = info.image.height;
-        if (!mounted || h <= 0) return;
-        setState(() => _ratios[index] = info.image.width / h);
-      }, onError: (Object _, StackTrace? __) {}));
+            final h = info.image.height;
+            if (!mounted || h <= 0) return;
+            setState(() => _ratios[index] = info.image.width / h);
+          }, onError: (Object _, StackTrace? __) {}));
     } catch (_) {
       // لا Firebase في اختبارات الواجهة — النسبة الافتراضية تكفي.
     }
@@ -878,13 +965,15 @@ class _ArticleGalleryState extends State<_ArticleGallery> {
     );
   }
 
-  void _showFullScreenImage(BuildContext context, List<String> images, int initialIndex) {
+  void _showFullScreenImage(
+      BuildContext context, List<String> images, int initialIndex) {
     Navigator.push(
       context,
       PageRouteBuilder(
         opaque: false,
         barrierColor: Colors.black.withValues(alpha: 0.9),
-        pageBuilder: (context, animation, secondaryAnimation) => _FullScreenImageViewer(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            _FullScreenImageViewer(
           images: images,
           initialIndex: initialIndex,
         ),
@@ -925,7 +1014,8 @@ class _ArticleGalleryState extends State<_ArticleGallery> {
                   controller: _controller,
                   itemCount: widget.images.length,
                   onPageChanged: (i) => setState(() => _current = i),
-                  itemBuilder: (context, i) => _GalleryPage(url: widget.images[i]),
+                  itemBuilder: (context, i) =>
+                      _GalleryPage(url: widget.images[i]),
                 ),
               ),
               if (multi) ...[
@@ -1107,7 +1197,8 @@ class _FullScreenImageViewer extends StatefulWidget {
   final List<String> images;
   final int initialIndex;
 
-  const _FullScreenImageViewer({required this.images, required this.initialIndex});
+  const _FullScreenImageViewer(
+      {required this.images, required this.initialIndex});
 
   @override
   State<_FullScreenImageViewer> createState() => _FullScreenImageViewerState();
@@ -1158,10 +1249,12 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
                   url: widget.images[i],
                   fit: BoxFit.contain,
                   placeholder: (context, url) => const Center(
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 2),
                   ),
                   errorWidget: (context, url, error) => const Center(
-                    child: Icon(Icons.broken_image_rounded, color: Colors.white, size: 40),
+                    child: Icon(Icons.broken_image_rounded,
+                        color: Colors.white, size: 40),
                   ),
                 ),
               ),
@@ -1210,12 +1303,14 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
                           onTap: () => Navigator.pop(context),
                           child: const Padding(
                             padding: EdgeInsets.all(12),
-                            child: Icon(Icons.close_rounded, color: Colors.white, size: 24),
+                            child: Icon(Icons.close_rounded,
+                                color: Colors.white, size: 24),
                           ),
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.5),
                           borderRadius: BorderRadius.circular(20),
@@ -1225,7 +1320,10 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
                           child: Text(
                             '${_currentIndex + 1} / ${widget.images.length}',
                             key: const Key('viewer-counter'),
-                            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600),
                           ),
                         ),
                       ),
@@ -1247,7 +1345,8 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
                           width: i == _currentIndex ? 24 : 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: i == _currentIndex ? 0.95 : 0.5),
+                            color: Colors.white.withValues(
+                                alpha: i == _currentIndex ? 0.95 : 0.5),
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
@@ -1277,7 +1376,9 @@ class _MetaRow extends StatelessWidget {
       children: [
         Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
         const SizedBox(width: 4),
-        Text(label, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        Text(label,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       ],
     );
   }
