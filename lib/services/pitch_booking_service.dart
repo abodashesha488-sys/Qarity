@@ -105,7 +105,8 @@ class PitchBookingService {
   }) {
     final db = _db;
     if (db == null) return Stream.value(const []);
-    final ym = '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';
+    final ym =
+        '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';
     return db
         .collection(collection)
         .where('dateKey', isGreaterThanOrEqualTo: '$ym-01')
@@ -173,14 +174,13 @@ class PitchBookingService {
         .where('userId', isEqualTo: userId)
         .snapshots()
         .map((snap) {
-      final list = snap.docs
-          .map((d) => PitchBooking.fromJson(d.data(), d.id))
-          .toList()
-        ..sort((a, b) {
-          final dateCmp = b.dateKey.compareTo(a.dateKey);
-          if (dateCmp != 0) return dateCmp;
-          return b.hour.compareTo(a.hour);
-        });
+      final list =
+          snap.docs.map((d) => PitchBooking.fromJson(d.data(), d.id)).toList()
+            ..sort((a, b) {
+              final dateCmp = b.dateKey.compareTo(a.dateKey);
+              if (dateCmp != 0) return dateCmp;
+              return b.hour.compareTo(a.hour);
+            });
       return list;
     });
   }
@@ -197,10 +197,23 @@ class PitchBookingService {
     String notes = '',
     double? priceOverride,
     bool isSportsAdmin = false,
+    DateTime? nowOverride,
   }) async {
     final db = _db;
     if (db == null) {
       throw StateError('Firestore غير مهيأ');
+    }
+    if (hour < 0 || hour > 23) {
+      throw ArgumentError('ساعة الحجز غير صحيحة');
+    }
+    final now = nowOverride ?? DateTime.now();
+    if (nowOverride != null && isSlotInPast(dateKey, hour, now)) {
+      throw PitchSlotAlreadyBookedException(
+        'انتهى وقت الساعة ${PitchBooking.formatHourRange(hour)} ليوم $dateKey',
+      );
+    }
+    if (DateTime.tryParse(dateKey) == null) {
+      throw ArgumentError('تاريخ الحجز غير صحيح');
     }
 
     final slotId = PitchBooking.buildSlotId(
@@ -218,12 +231,25 @@ class PitchBookingService {
     return db.runTransaction<PitchBooking>((tx) async {
       final settingsSnap = await tx.get(settingsRef);
       final settings = PitchSettings.fromJson(settingsSnap.data());
-      if (!settings.isBookingEnabled) {
+      if (!settings.isBookingEnabled && !isSportsAdmin) {
         throw PitchBookingDisabledException(
           settings.maintenanceNote.trim().isNotEmpty
               ? settings.maintenanceNote.trim()
               : 'الحجز متوقف مؤقتاً من إدارة مركز الشباب',
         );
+      }
+
+      if (!isSportsAdmin) {
+        if (nowOverride != null) {
+          final parsedDate = DateTime.parse(dateKey);
+          final maxDate = DateTime(now.year, now.month, now.day)
+              .add(Duration(days: settings.maxAdvanceDays));
+          if (parsedDate.isAfter(maxDate)) {
+            throw PitchSlotAlreadyBookedException(
+              'لا يمكن الحجز لأكثر من ${settings.maxAdvanceDays} يوماً مقدماً',
+            );
+          }
+        }
       }
 
       final slotSnap = await tx.get(slotRef);
@@ -581,7 +607,8 @@ class PitchBookingService {
     await db.runTransaction((tx) async {
       final snap = await tx.get(slotRef);
       if (snap.exists) {
-        final st = PitchBookingStatus.fromCode(snap.data()?['status'] as String?);
+        final st =
+            PitchBookingStatus.fromCode(snap.data()?['status'] as String?);
         if (st != PitchBookingStatus.cancelled) {
           throw PitchSlotAlreadyBookedException(
               'هذه الساعة محجوزة بالفعل — ألغِ الحجز أولاً');

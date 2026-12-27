@@ -19,6 +19,7 @@ import '../../services/user_service.dart';
 import '../../services/village_content_service.dart';
 import '../../widgets/full_fit_image.dart';
 import '../../widgets/qurity_app_bar.dart';
+import 'facility_ui_components.dart';
 import 'village_content_admin.dart';
 import 'village_facilities_screen.dart';
 
@@ -237,6 +238,9 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: metaStream,
         builder: (context, metaSnap) {
+          if (metaSnap.hasError) {
+            return FacilityErrorState(onRetry: () => setState(() {}));
+          }
           final meta = metaSnap.data?.data();
           final coverImage = (meta?['imageUrl'] as String? ?? '').trim();
           final desc = (meta?['description'] as String? ?? '').trim().isNotEmpty
@@ -246,9 +250,10 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
               (meta?['workingHours'] as String? ?? '').trim().isNotEmpty
                   ? (meta!['workingHours'] as String).trim()
                   : f.workingHours;
-          final location = (meta?['location'] as String? ?? '').trim().isNotEmpty
-              ? (meta!['location'] as String).trim()
-              : f.location;
+          final location =
+              (meta?['location'] as String? ?? '').trim().isNotEmpty
+                  ? (meta!['location'] as String).trim()
+                  : f.location;
           final phone = (meta?['phone'] as String? ?? '').trim().isNotEmpty
               ? (meta!['phone'] as String).trim()
               : f.phone;
@@ -259,8 +264,7 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
               (meta?['directorImageUrl'] as String? ?? '').trim();
           final deputyName = (meta?['deputyName'] as String? ?? '').trim();
           final deputyPhone = (meta?['deputyPhone'] as String? ?? '').trim();
-          final deputyImage =
-              (meta?['deputyImageUrl'] as String? ?? '').trim();
+          final deputyImage = (meta?['deputyImageUrl'] as String? ?? '').trim();
           final rawStaff = meta?['staffMembers'] as List<dynamic>? ?? const [];
           final staffMembers = rawStaff
               .whereType<Map<String, dynamic>>()
@@ -271,6 +275,9 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
           return StreamBuilder<List<VillageInstitution>>(
             stream: instStream,
             builder: (context, instSnap) {
+              if (instSnap.hasError) {
+                return FacilityErrorState(onRetry: () => setState(() {}));
+              }
               final records = (instSnap.data ?? const <VillageInstitution>[])
                   .where((i) => i.type == f.typeKey)
                   .toList();
@@ -309,7 +316,8 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
                           borderRadius: BorderRadius.circular(12),
                         ),
                         labelColor: Colors.white,
-                        unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                        unselectedLabelColor:
+                            theme.colorScheme.onSurfaceVariant,
                         labelStyle: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 12,
@@ -321,7 +329,9 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
                               ]
                             : [
                                 Tab(text: _firstTabLabel),
-                                Tab(text: '$_secondTabLabel (${records.length})'),
+                                Tab(
+                                    text:
+                                        '$_secondTabLabel (${records.length})'),
                                 Tab(text: _thirdTabLabel),
                               ],
                       ),
@@ -393,58 +403,31 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
     required String coverImage,
   }) {
     final f = widget.facility;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Stack(
-        children: [
-          if (coverImage.isNotEmpty)
-            LayoutBuilder(
-              builder: (context, constraints) => FullFitImage(
-                imageUrl: coverImage,
-                width: constraints.maxWidth,
-                fixedHeight: 175,
-                radius: 20,
-                fallback: const SizedBox.shrink(),
-                onTap: () =>
-                    _showFullScreenImage(context, coverImage, title: f.title),
+    return FacilityHeroHeader(
+      title: f.title,
+      subtitle: f.subtitle,
+      description: f.description,
+      icon: f.icon,
+      color: color,
+      coverImageUrl: coverImage,
+      onCoverTap: coverImage.isEmpty
+          ? null
+          : () => _showFullScreenImage(context, coverImage, title: f.title),
+      trailing: _isAdmin
+          ? IconButton.filledTonal(
+              tooltip: 'تغيير صورة الغلاف',
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.black.withValues(alpha: .45),
+                foregroundColor: Colors.white,
               ),
+              onPressed: () => _updateFacilityCover(coverImage),
+              icon: const Icon(Icons.add_a_photo_rounded, size: 18),
             )
-          else
-            Container(
-              height: 112,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                gradient: LinearGradient(
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                  colors: [
-                    color,
-                    Color.lerp(color, Colors.black, 0.35) ?? color,
-                  ],
-                ),
-              ),
-              child: Center(
-                child: Icon(f.icon,
-                    color: Colors.white.withValues(alpha: 0.9), size: 46),
-              ),
-            ),
-          if (_isAdmin)
-            Positioned(
-              top: 8,
-              left: 8,
-              child: IconButton.filledTonal(
-                tooltip: 'تغيير صورة الغلاف',
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.black.withValues(alpha: 0.45),
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => _updateFacilityCover(coverImage),
-                icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-              ),
-            ),
-        ],
-      ),
+          : null,
+      stats: [
+        FacilityHeroStat(Icons.schedule_rounded, f.workingHours),
+        FacilityHeroStat(Icons.location_on_outlined, f.location),
+      ],
     );
   }
 
@@ -482,7 +465,8 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
           _HighlightBanner(
             color: color,
             icon: Icons.support_agent_rounded,
-            title: 'الخط الساخن للبريد المصري: ${phone.isNotEmpty ? phone : "16789"}',
+            title:
+                'الخط الساخن للبريد المصري: ${phone.isNotEmpty ? phone : "16789"}',
             subtitle:
                 'صرف المعاشات وتكافل وكرامة • الحوالات الفورية • سداد الفواتير وشحن الكروت',
           ),
@@ -506,7 +490,6 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
           ),
           const SizedBox(height: 12),
         ],
-
         if (directorName.isNotEmpty ||
             deputyName.isNotEmpty ||
             staffMembers.isNotEmpty) ...[
@@ -720,8 +703,8 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
                                     ].join(' • '),
                                     style: TextStyle(
                                         fontSize: 11,
-                                        color: theme
-                                            .colorScheme.onSurfaceVariant),
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant),
                                   ),
                                 ],
                               ),
@@ -751,7 +734,6 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
           ),
           const SizedBox(height: 12),
         ],
-
         _SectionBox(
           title: 'نبذة عن ${f.title}',
           icon: f.icon,
@@ -792,7 +774,9 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _DetailLine(
-                  icon: Icons.schedule_rounded, label: 'المواعيد', value: hours),
+                  icon: Icons.schedule_rounded,
+                  label: 'المواعيد',
+                  value: hours),
               _DetailLine(
                   icon: Icons.location_on_outlined,
                   label: 'الموقع',
@@ -913,8 +897,8 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
                           decoration: BoxDecoration(
                             color: color.withValues(alpha: 0.05),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                                color: color.withValues(alpha: 0.2)),
+                            border:
+                                Border.all(color: color.withValues(alpha: 0.2)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1055,7 +1039,8 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
       _ => 'إضافة سجل جديد في ${widget.facility.title}',
     };
     final emptyMsg = switch (fid) {
-      'agricultural_coop' => 'لا توجد منتجات أو كيماويات مسجلة في المخزن حالياً.',
+      'agricultural_coop' =>
+        'لا توجد منتجات أو كيماويات مسجلة في المخزن حالياً.',
       'health_unit' => 'لا توجد أقسام طبية مضافة حالياً.',
       _ => 'لا توجد سجلات مضافة حالياً في ${widget.facility.title}.',
     };
@@ -1094,9 +1079,9 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
                 isAdmin: _isAdmin,
                 onAddDoctor: () => _openAddDoctorToDepartmentSheet(context, r),
                 onRemoveDoctor: (idx) async {
-                  final updated = List<EducationalStaffMember>.from(
-                      r.facultyMembers)
-                    ..removeAt(idx);
+                  final updated =
+                      List<EducationalStaffMember>.from(r.facultyMembers)
+                        ..removeAt(idx);
                   await _contentService
                       ?.saveInstitution(r.copyWith(facultyMembers: updated));
                 },
@@ -1139,6 +1124,9 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
     return StreamBuilder<List<InstitutionArchiveItem>>(
       stream: svc.watchByFacilityType(widget.facility.typeKey),
       builder: (context, snap) {
+        if (snap.hasError) {
+          return FacilityErrorState(onRetry: () => setState(() {}));
+        }
         final all = List<InstitutionArchiveItem>.from(
             snap.data ?? const <InstitutionArchiveItem>[]);
 
@@ -1371,8 +1359,7 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
                             ),
                             Text(item.title,
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 14)),
+                                    fontWeight: FontWeight.w900, fontSize: 14)),
                             if (item.eventDate.isNotEmpty) ...[
                               const SizedBox(height: 2),
                               Text('تاريخ الحدث: ${item.eventDate}',
@@ -1477,6 +1464,11 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        surfaceTintColor: Theme.of(ctx).colorScheme.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+        contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
         title: Text('الرد على ${inquiry.userName}'),
         content: TextField(
           controller: ctrl,
@@ -1556,286 +1548,307 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 16,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'تعديل بيانات وإدارة ${widget.facility.title}',
-                  style: const TextStyle(
-                      fontSize: 15.5, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final url =
-                        await pickAndUploadImage(ctx, current: dirImageUrl);
-                    if (url != null && url.isNotEmpty) {
-                      setSheetState(() => dirImageUrl = url);
-                    }
-                  },
-                  icon: const Icon(Icons.person_pin_outlined, size: 18),
-                  label: Text(dirImageUrl.isNotEmpty
-                      ? 'صورة $_directorTitle ✅'
-                      : 'صورة $_directorTitle'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final url =
-                        await pickAndUploadImage(ctx, current: depImageUrl);
-                    if (url != null && url.isNotEmpty) {
-                      setSheetState(() => depImageUrl = url);
-                    }
-                  },
-                  icon: const Icon(Icons.badge_outlined, size: 18),
-                  label: Text(depImageUrl.isNotEmpty
-                      ? 'صورة $_deputyTitle ✅'
-                      : 'صورة $_deputyTitle'),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: dirNameCtrl,
-                        decoration: InputDecoration(
-                            labelText: 'اسم $_directorTitle',
-                            border: const OutlineInputBorder()),
+      builder: (ctx) => FacilityModalShell(
+        title: 'إدارة ${widget.facility.title}',
+        subtitle: 'بيانات المسؤولين، ساعات العمل وأعضاء القسم',
+        color: widget.facility.color,
+        icon: Icons.settings_suggest_rounded,
+        child: StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'تعديل بيانات وإدارة ${widget.facility.title}',
+                    style: const TextStyle(
+                        fontSize: 15.5, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final url =
+                          await pickAndUploadImage(ctx, current: dirImageUrl);
+                      if (url != null && url.isNotEmpty) {
+                        setSheetState(() => dirImageUrl = url);
+                      }
+                    },
+                    icon: const Icon(Icons.person_pin_outlined, size: 18),
+                    label: Text(dirImageUrl.isNotEmpty
+                        ? 'صورة $_directorTitle ✅'
+                        : 'صورة $_directorTitle'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final url =
+                          await pickAndUploadImage(ctx, current: depImageUrl);
+                      if (url != null && url.isNotEmpty) {
+                        setSheetState(() => depImageUrl = url);
+                      }
+                    },
+                    icon: const Icon(Icons.badge_outlined, size: 18),
+                    label: Text(depImageUrl.isNotEmpty
+                        ? 'صورة $_deputyTitle ✅'
+                        : 'صورة $_deputyTitle'),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: dirNameCtrl,
+                          decoration: InputDecoration(
+                              labelText: 'اسم $_directorTitle',
+                              border: const OutlineInputBorder()),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: dirPhoneCtrl,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                            labelText: 'هاتف $_directorTitle',
-                            border: const OutlineInputBorder()),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: dirPhoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: InputDecoration(
+                              labelText: 'هاتف $_directorTitle',
+                              border: const OutlineInputBorder()),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: depNameCtrl,
-                        decoration: InputDecoration(
-                            labelText: 'اسم $_deputyTitle',
-                            border: const OutlineInputBorder()),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: depNameCtrl,
+                          decoration: InputDecoration(
+                              labelText: 'اسم $_deputyTitle',
+                              border: const OutlineInputBorder()),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: depPhoneCtrl,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                            labelText: 'هاتف $_deputyTitle',
-                            border: const OutlineInputBorder()),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: depPhoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: InputDecoration(
+                              labelText: 'هاتف $_deputyTitle',
+                              border: const OutlineInputBorder()),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                      labelText: 'هاتف المنشأة العام',
-                      border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: hoursCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'مواعيد العمل', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: locCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'الموقع', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                      labelText: 'نبذة عن المنشأة',
-                      border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text('$_staffTitle (${staffList.length})',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w800, fontSize: 13)),
-                    ),
-                    TextButton.icon(
-                      onPressed: () async {
-                        final n = TextEditingController();
-                        final r = TextEditingController();
-                        final s = TextEditingController();
-                        final p = TextEditingController();
-                        var memberPhotoUrl = '';
-                        var uploadingMemberPhoto = false;
-                        final ok = await showDialog<bool>(
-                          context: ctx,
-                          builder: (dCtx) => StatefulBuilder(
-                            builder: (dCtx, setDialogState) => AlertDialog(
-                              title: Text('إضافة عضو في $_staffTitle'),
-                              content: SingleChildScrollView(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    OutlinedButton.icon(
-                                      onPressed: uploadingMemberPhoto
-                                          ? null
-                                          : () async {
-                                              setDialogState(() =>
-                                                  uploadingMemberPhoto = true);
-                                              try {
-                                                final url =
-                                                    await pickAndUploadImage(
-                                                        dCtx,
-                                                        current:
-                                                            memberPhotoUrl);
-                                                if (url != null &&
-                                                    url.isNotEmpty) {
-                                                  setDialogState(() =>
-                                                      memberPhotoUrl = url);
-                                                }
-                                              } finally {
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                        labelText: 'هاتف المنشأة العام',
+                        border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: hoursCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'مواعيد العمل',
+                        border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: locCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'الموقع', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                        labelText: 'نبذة عن المنشأة',
+                        border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('$_staffTitle (${staffList.length})',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 13)),
+                      ),
+                      TextButton.icon(
+                        onPressed: () async {
+                          final n = TextEditingController();
+                          final r = TextEditingController();
+                          final s = TextEditingController();
+                          final p = TextEditingController();
+                          var memberPhotoUrl = '';
+                          var uploadingMemberPhoto = false;
+                          final ok = await showDialog<bool>(
+                            context: ctx,
+                            builder: (dCtx) => StatefulBuilder(
+                              builder: (dCtx, setDialogState) => AlertDialog(
+                                surfaceTintColor:
+                                    Theme.of(dCtx).colorScheme.surface,
+                                insetPadding: const EdgeInsets.symmetric(
+                                    horizontal: 20, vertical: 24),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(24)),
+                                titlePadding:
+                                    const EdgeInsets.fromLTRB(24, 22, 24, 8),
+                                contentPadding:
+                                    const EdgeInsets.fromLTRB(24, 8, 24, 12),
+                                title: Text('إضافة عضو في $_staffTitle'),
+                                content: SingleChildScrollView(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      OutlinedButton.icon(
+                                        onPressed: uploadingMemberPhoto
+                                            ? null
+                                            : () async {
                                                 setDialogState(() =>
                                                     uploadingMemberPhoto =
-                                                        false);
-                                              }
-                                            },
-                                      icon: const Icon(
-                                          Icons.add_a_photo_rounded,
-                                          size: 18),
-                                      label: Text(uploadingMemberPhoto
-                                          ? 'جاري الرفع...'
-                                          : (memberPhotoUrl.isNotEmpty
-                                              ? 'تم اختيار الصورة ✅'
-                                              : 'إضافة صورة شخصية')),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    TextField(
-                                        controller: n,
-                                        decoration: const InputDecoration(
-                                            labelText: 'الاسم *',
-                                            border: OutlineInputBorder())),
-                                    const SizedBox(height: 8),
-                                    TextField(
-                                        controller: r,
-                                        decoration: const InputDecoration(
-                                            labelText: 'الصفة',
-                                            border: OutlineInputBorder())),
-                                    const SizedBox(height: 8),
-                                    TextField(
-                                        controller: s,
-                                        decoration: const InputDecoration(
-                                            labelText: 'التخصص',
-                                            border: OutlineInputBorder())),
-                                    const SizedBox(height: 8),
-                                    TextField(
-                                        controller: p,
-                                        keyboardType: TextInputType.phone,
-                                        decoration: const InputDecoration(
-                                            labelText: 'الهاتف',
-                                            border: OutlineInputBorder())),
-                                  ],
+                                                        true);
+                                                try {
+                                                  final url =
+                                                      await pickAndUploadImage(
+                                                          dCtx,
+                                                          current:
+                                                              memberPhotoUrl);
+                                                  if (url != null &&
+                                                      url.isNotEmpty) {
+                                                    setDialogState(() =>
+                                                        memberPhotoUrl = url);
+                                                  }
+                                                } finally {
+                                                  setDialogState(() =>
+                                                      uploadingMemberPhoto =
+                                                          false);
+                                                }
+                                              },
+                                        icon: const Icon(
+                                            Icons.add_a_photo_rounded,
+                                            size: 18),
+                                        label: Text(uploadingMemberPhoto
+                                            ? 'جاري الرفع...'
+                                            : (memberPhotoUrl.isNotEmpty
+                                                ? 'تم اختيار الصورة ✅'
+                                                : 'إضافة صورة شخصية')),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      TextField(
+                                          controller: n,
+                                          decoration: const InputDecoration(
+                                              labelText: 'الاسم *',
+                                              border: OutlineInputBorder())),
+                                      const SizedBox(height: 8),
+                                      TextField(
+                                          controller: r,
+                                          decoration: const InputDecoration(
+                                              labelText: 'الصفة',
+                                              border: OutlineInputBorder())),
+                                      const SizedBox(height: 8),
+                                      TextField(
+                                          controller: s,
+                                          decoration: const InputDecoration(
+                                              labelText: 'التخصص',
+                                              border: OutlineInputBorder())),
+                                      const SizedBox(height: 8),
+                                      TextField(
+                                          controller: p,
+                                          keyboardType: TextInputType.phone,
+                                          decoration: const InputDecoration(
+                                              labelText: 'الهاتف',
+                                              border: OutlineInputBorder())),
+                                    ],
+                                  ),
                                 ),
+                                actions: [
+                                  TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dCtx, false),
+                                      child: const Text('إلغاء')),
+                                  FilledButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dCtx, true),
+                                      child: const Text('إضافة')),
+                                ],
                               ),
-                              actions: [
-                                TextButton(
-                                    onPressed: () => Navigator.pop(dCtx, false),
-                                    child: const Text('إلغاء')),
-                                FilledButton(
-                                    onPressed: () => Navigator.pop(dCtx, true),
-                                    child: const Text('إضافة')),
-                              ],
                             ),
-                          ),
-                        );
-                        if (ok == true && n.text.trim().isNotEmpty) {
-                          setSheetState(() {
-                            staffList.add(EducationalStaffMember(
-                              name: n.text.trim(),
-                              roleTitle: r.text.trim(),
-                              subject: s.text.trim(),
-                              phone: p.text.trim(),
-                              photoUrl: memberPhotoUrl,
-                            ));
-                          });
-                        }
-                        n.dispose();
-                        r.dispose();
-                        s.dispose();
-                        p.dispose();
-                      },
-                      icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
-                      label: const Text('إضافة'),
-                    ),
-                  ],
-                ),
-                ...staffList.asMap().entries.map((e) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(e.value.name,
-                          style: const TextStyle(fontSize: 12.5)),
-                      subtitle: Text(
-                          [e.value.roleTitle, e.value.subject, e.value.phone]
-                              .where((x) => x.isNotEmpty)
-                              .join(' • '),
-                          style: const TextStyle(fontSize: 11)),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline,
-                            size: 18, color: Colors.red),
-                        onPressed: () =>
-                            setSheetState(() => staffList.removeAt(e.key)),
+                          );
+                          if (ok == true && n.text.trim().isNotEmpty) {
+                            setSheetState(() {
+                              staffList.add(EducationalStaffMember(
+                                name: n.text.trim(),
+                                roleTitle: r.text.trim(),
+                                subject: s.text.trim(),
+                                phone: p.text.trim(),
+                                photoUrl: memberPhotoUrl,
+                              ));
+                            });
+                          }
+                          n.dispose();
+                          r.dispose();
+                          s.dispose();
+                          p.dispose();
+                        },
+                        icon: const Icon(Icons.person_add_alt_1_rounded,
+                            size: 17),
+                        label: const Text('إضافة'),
                       ),
-                    )),
-                const SizedBox(height: 12),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                      backgroundColor: widget.facility.color),
-                  onPressed: () async {
-                    await docRef.set({
-                      'description': descCtrl.text.trim(),
-                      'workingHours': hoursCtrl.text.trim(),
-                      'location': locCtrl.text.trim(),
-                      'phone': phoneCtrl.text.trim(),
-                      'directorName': dirNameCtrl.text.trim(),
-                      'directorPhone': dirPhoneCtrl.text.trim(),
-                      'directorImageUrl': dirImageUrl,
-                      'deputyName': depNameCtrl.text.trim(),
-                      'deputyPhone': depPhoneCtrl.text.trim(),
-                      'deputyImageUrl': depImageUrl,
-                      'staffMembers':
-                          staffList.map((m) => m.toJson()).toList(),
-                    }, SetOptions(merge: true));
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  child: const Text('حفظ التعديلات'),
-                ),
-              ],
+                    ],
+                  ),
+                  ...staffList.asMap().entries.map((e) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(e.value.name,
+                            style: const TextStyle(fontSize: 12.5)),
+                        subtitle: Text(
+                            [e.value.roleTitle, e.value.subject, e.value.phone]
+                                .where((x) => x.isNotEmpty)
+                                .join(' • '),
+                            style: const TextStyle(fontSize: 11)),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline,
+                              size: 18, color: Colors.red),
+                          onPressed: () =>
+                              setSheetState(() => staffList.removeAt(e.key)),
+                        ),
+                      )),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: widget.facility.color),
+                    onPressed: () async {
+                      await docRef.set({
+                        'description': descCtrl.text.trim(),
+                        'workingHours': hoursCtrl.text.trim(),
+                        'location': locCtrl.text.trim(),
+                        'phone': phoneCtrl.text.trim(),
+                        'directorName': dirNameCtrl.text.trim(),
+                        'directorPhone': dirPhoneCtrl.text.trim(),
+                        'directorImageUrl': dirImageUrl,
+                        'deputyName': depNameCtrl.text.trim(),
+                        'deputyPhone': depPhoneCtrl.text.trim(),
+                        'deputyImageUrl': depImageUrl,
+                        'staffMembers':
+                            staffList.map((m) => m.toJson()).toList(),
+                      }, SetOptions(merge: true));
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: const Text('حفظ التعديلات'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1867,98 +1880,106 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 16,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'إضافة طبيب لقسم ${department.name}',
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: uploading
-                      ? null
-                      : () async {
-                          setSheetState(() => uploading = true);
-                          try {
-                            final url = await pickAndUploadImage(ctx,
-                                current: photoUrl);
-                            if (url != null && url.isNotEmpty) {
-                              setSheetState(() => photoUrl = url);
+      builder: (ctx) => FacilityModalShell(
+        title: 'إضافة طبيب للقسم',
+        subtitle: department.name,
+        color: widget.facility.color,
+        icon: Icons.medical_services_rounded,
+        child: StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'إضافة طبيب لقسم ${department.name}',
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: uploading
+                        ? null
+                        : () async {
+                            setSheetState(() => uploading = true);
+                            try {
+                              final url = await pickAndUploadImage(ctx,
+                                  current: photoUrl);
+                              if (url != null && url.isNotEmpty) {
+                                setSheetState(() => photoUrl = url);
+                              }
+                            } finally {
+                              setSheetState(() => uploading = false);
                             }
-                          } finally {
-                            setSheetState(() => uploading = false);
-                          }
-                        },
-                  icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-                  label: Text(uploading
-                      ? 'جاري رفع الصورة...'
-                      : (photoUrl.isNotEmpty
-                          ? 'تم اختيار صورة الطبيب ✅'
-                          : 'إضافة صورة الطبيب')),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'اسم الطبيب *', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: specCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'التخصص الطبي', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: hoursCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'مواعيد العمل والتواجد بالقسم',
-                      border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                      labelText: 'رقم الهاتف', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 14),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                      backgroundColor: widget.facility.color),
-                  onPressed: () async {
-                    if (nameCtrl.text.trim().isEmpty) {
-                      AppHelpers.showToast('يرجى إدخال اسم الطبيب');
-                      return;
-                    }
-                    final updated = List<EducationalStaffMember>.from(
-                        department.facultyMembers)
-                      ..add(EducationalStaffMember(
-                        name: nameCtrl.text.trim(),
-                        roleTitle: specCtrl.text.trim(),
-                        subject: hoursCtrl.text.trim(),
-                        phone: phoneCtrl.text.trim(),
-                        photoUrl: photoUrl,
-                      ));
-                    await _contentService?.saveInstitution(
-                        department.copyWith(facultyMembers: updated));
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  child: const Text('حفظ الطبيب بالقسم'),
-                ),
-              ],
+                          },
+                    icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+                    label: Text(uploading
+                        ? 'جاري رفع الصورة...'
+                        : (photoUrl.isNotEmpty
+                            ? 'تم اختيار صورة الطبيب ✅'
+                            : 'إضافة صورة الطبيب')),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'اسم الطبيب *',
+                        border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: specCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'التخصص الطبي',
+                        border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: hoursCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'مواعيد العمل والتواجد بالقسم',
+                        border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                        labelText: 'رقم الهاتف', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: widget.facility.color),
+                    onPressed: () async {
+                      if (nameCtrl.text.trim().isEmpty) {
+                        AppHelpers.showToast('يرجى إدخال اسم الطبيب');
+                        return;
+                      }
+                      final updated = List<EducationalStaffMember>.from(
+                          department.facultyMembers)
+                        ..add(EducationalStaffMember(
+                          name: nameCtrl.text.trim(),
+                          roleTitle: specCtrl.text.trim(),
+                          subject: hoursCtrl.text.trim(),
+                          phone: phoneCtrl.text.trim(),
+                          photoUrl: photoUrl,
+                        ));
+                      await _contentService?.saveInstitution(
+                          department.copyWith(facultyMembers: updated));
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: const Text('حفظ الطبيب بالقسم'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1996,173 +2017,180 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(
-            left: 16,
-            right: 16,
-            top: 16,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  editing == null
-                      ? (isMosque
-                          ? 'إضافة مسجد جديد'
-                          : isAgri
-                              ? 'إضافة منتج / كيماوي للمخزن'
-                              : isHealth
-                                  ? 'إضافة قسم طبي بالوحدة'
-                                  : 'إضافة سجل في ${widget.facility.title}')
-                      : 'تعديل ${editing.name}',
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 12),
-                if (isMosque || isAgri) ...[
-                  OutlinedButton.icon(
-                    onPressed: uploading
-                        ? null
-                        : () async {
-                            setSheetState(() => uploading = true);
-                            try {
-                              final url = await pickAndUploadImage(ctx,
-                                  current: imageUrl);
-                              if (url != null && url.isNotEmpty) {
-                                setSheetState(() => imageUrl = url);
+      builder: (ctx) => FacilityModalShell(
+        title: editing == null ? 'إضافة سجل جديد' : 'تعديل السجل',
+        subtitle: widget.facility.title,
+        color: widget.facility.color,
+        icon: Icons.edit_note_rounded,
+        child: StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: EdgeInsets.only(
+              left: 16,
+              right: 16,
+              top: 16,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    editing == null
+                        ? (isMosque
+                            ? 'إضافة مسجد جديد'
+                            : isAgri
+                                ? 'إضافة منتج / كيماوي للمخزن'
+                                : isHealth
+                                    ? 'إضافة قسم طبي بالوحدة'
+                                    : 'إضافة سجل في ${widget.facility.title}')
+                        : 'تعديل ${editing.name}',
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 12),
+                  if (isMosque || isAgri) ...[
+                    OutlinedButton.icon(
+                      onPressed: uploading
+                          ? null
+                          : () async {
+                              setSheetState(() => uploading = true);
+                              try {
+                                final url = await pickAndUploadImage(ctx,
+                                    current: imageUrl);
+                                if (url != null && url.isNotEmpty) {
+                                  setSheetState(() => imageUrl = url);
+                                }
+                              } finally {
+                                setSheetState(() => uploading = false);
                               }
-                            } finally {
-                              setSheetState(() => uploading = false);
-                            }
-                          },
-                    icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-                    label: Text(uploading
-                        ? 'جاري رفع الصورة...'
-                        : (imageUrl.isNotEmpty
-                            ? 'تم اختيار الصورة ✅'
-                            : (isMosque
-                                ? 'اختيار صورة المسجد'
-                                : 'صورة المنتج (اختياري)'))),
+                            },
+                      icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+                      label: Text(uploading
+                          ? 'جاري رفع الصورة...'
+                          : (imageUrl.isNotEmpty
+                              ? 'تم اختيار الصورة ✅'
+                              : (isMosque
+                                  ? 'اختيار صورة المسجد'
+                                  : 'صورة المنتج (اختياري)'))),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: InputDecoration(
+                        labelText: isMosque
+                            ? 'اسم المسجد *'
+                            : isAgri
+                                ? 'اسم المنتج / الكيماوي *'
+                                : isHealth
+                                    ? 'اسم القسم / العيادة *'
+                                    : isPost
+                                        ? 'اسم الشباك / الخدمة البريدية *'
+                                        : 'الاسم / العنوان *',
+                        border: const OutlineInputBorder()),
                   ),
                   const SizedBox(height: 10),
-                ],
-                TextField(
-                  controller: nameCtrl,
-                  decoration: InputDecoration(
-                      labelText: isMosque
-                          ? 'اسم المسجد *'
-                          : isAgri
-                              ? 'اسم المنتج / الكيماوي *'
+                  if (isAgri) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: priceCtrl,
+                            decoration: const InputDecoration(
+                                labelText: 'السعر * (مثال: 250 ج.م)',
+                                border: OutlineInputBorder()),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: qtyCtrl,
+                            decoration: const InputDecoration(
+                                labelText: 'الكمية / العبوة المتاحة',
+                                border: OutlineInputBorder()),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ] else ...[
+                    TextField(
+                      controller: supCtrl,
+                      decoration: InputDecoration(
+                          labelText: isMosque
+                              ? 'اسم الإمام / المسؤول'
                               : isHealth
-                                  ? 'اسم القسم / العيادة *'
+                                  ? 'رئيس القسم (اختياري)'
                                   : isPost
-                                      ? 'اسم الشباك / الخدمة البريدية *'
-                                      : 'الاسم / العنوان *',
-                      border: const OutlineInputBorder()),
-                ),
-                const SizedBox(height: 10),
-                if (isAgri) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: priceCtrl,
-                          decoration: const InputDecoration(
-                              labelText: 'السعر * (مثال: 250 ج.م)',
-                              border: OutlineInputBorder()),
+                                      ? 'الموظف المسؤول'
+                                      : 'المسؤول',
+                          border: const OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                          labelText: 'رقم الهاتف',
+                          border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: hoursCtrl,
+                      decoration: InputDecoration(
+                          labelText: isMosque
+                              ? 'مواعيد الصلوات / الدروس'
+                              : 'مواعيد العمل',
+                          border: const OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: locCtrl,
+                      decoration: InputDecoration(
+                          labelText: isPost ? 'رقم الشباك / المكان' : 'المكان',
+                          border: const OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 2,
+                    decoration: InputDecoration(
+                        labelText:
+                            isAgri ? 'تفاصيل ومواصفات المنتج' : 'تفاصيل إضافية',
+                        border: const OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: widget.facility.color),
+                    onPressed: () async {
+                      if (nameCtrl.text.trim().isEmpty) return;
+                      await _contentService?.saveInstitution(
+                        VillageInstitution(
+                          id: editing?.id ?? '',
+                          name: nameCtrl.text.trim(),
+                          type: widget.facility.typeKey,
+                          supervisor: supCtrl.text.trim(),
+                          phone: phoneCtrl.text.trim(),
+                          workingHours: hoursCtrl.text.trim(),
+                          location: locCtrl.text.trim(),
+                          description: descCtrl.text.trim(),
+                          fees: priceCtrl.text.trim(),
+                          capacity: qtyCtrl.text.trim(),
+                          imageUrls: imageUrl.isNotEmpty
+                              ? [imageUrl]
+                              : (editing?.imageUrls ?? const []),
+                          facultyMembers: editing?.facultyMembers ?? const [],
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: qtyCtrl,
-                          decoration: const InputDecoration(
-                              labelText: 'الكمية / العبوة المتاحة',
-                              border: OutlineInputBorder()),
-                        ),
-                      ),
-                    ],
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: const Text('حفظ'),
                   ),
-                  const SizedBox(height: 10),
-                ] else ...[
-                  TextField(
-                    controller: supCtrl,
-                    decoration: InputDecoration(
-                        labelText: isMosque
-                            ? 'اسم الإمام / المسؤول'
-                            : isHealth
-                                ? 'رئيس القسم (اختياري)'
-                                : isPost
-                                    ? 'الموظف المسؤول'
-                                    : 'المسؤول',
-                        border: const OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                        labelText: 'رقم الهاتف', border: OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: hoursCtrl,
-                    decoration: InputDecoration(
-                        labelText: isMosque
-                            ? 'مواعيد الصلوات / الدروس'
-                            : 'مواعيد العمل',
-                        border: const OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: locCtrl,
-                    decoration: InputDecoration(
-                        labelText: isPost ? 'رقم الشباك / المكان' : 'المكان',
-                        border: const OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 10),
                 ],
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                      labelText:
-                          isAgri ? 'تفاصيل ومواصفات المنتج' : 'تفاصيل إضافية',
-                      border: const OutlineInputBorder()),
-                ),
-                const SizedBox(height: 14),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                      backgroundColor: widget.facility.color),
-                  onPressed: () async {
-                    if (nameCtrl.text.trim().isEmpty) return;
-                    await _contentService?.saveInstitution(
-                      VillageInstitution(
-                        id: editing?.id ?? '',
-                        name: nameCtrl.text.trim(),
-                        type: widget.facility.typeKey,
-                        supervisor: supCtrl.text.trim(),
-                        phone: phoneCtrl.text.trim(),
-                        workingHours: hoursCtrl.text.trim(),
-                        location: locCtrl.text.trim(),
-                        description: descCtrl.text.trim(),
-                        fees: priceCtrl.text.trim(),
-                        capacity: qtyCtrl.text.trim(),
-                        imageUrls: imageUrl.isNotEmpty
-                            ? [imageUrl]
-                            : (editing?.imageUrls ?? const []),
-                        facultyMembers: editing?.facultyMembers ?? const [],
-                      ),
-                    );
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  child: const Text('حفظ'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -2410,8 +2438,8 @@ class _RecordTile extends StatelessWidget {
           if (record.supervisor.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text('المسؤول: ${record.supervisor}',
-                style: const TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w700)),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
           ],
           if (record.workingHours.isNotEmpty) ...[
             const SizedBox(height: 2),
@@ -2577,7 +2605,8 @@ class _FacilityArchiveUploadSheetState
         InstitutionArchiveItem(
           institutionId:
               widget.customInstitutionId ?? 'facility_${widget.facility.id}',
-          institutionName: widget.customInstitutionName ?? widget.facility.title,
+          institutionName:
+              widget.customInstitutionName ?? widget.facility.title,
           facilityType: widget.facility.typeKey,
           title: _titleCtrl.text.trim(),
           description: _descCtrl.text.trim(),
@@ -2601,154 +2630,166 @@ class _FacilityArchiveUploadSheetState
     final isAwqaf = fid == 'awqaf_office';
     final isPost = fid == 'post_office';
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.customInstitutionName != null
-                  ? 'إضافة صورة لأرشيف ${widget.customInstitutionName}'
-                  : isPost
-                      ? 'إضافة إعلان أو إجراء بمكتب البريد'
-                      : isAwqaf
-                          ? 'إضافة درس أو منشور'
-                          : 'إضافة في أرشيف ${widget.facility.title}',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _uploading ? null : _pickImage,
-              icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-              label: Text(_uploading
-                  ? 'جاري رفع الصورة...'
-                  : (_imageUrl.isNotEmpty
-                      ? 'تم اختيار الصورة ✅'
-                      : 'اختيار صورة')),
-            ),
-            const SizedBox(height: 10),
-            if (isHealth) ...[
-              const Text('النوع *',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
+    return FacilityModalShell(
+      title: 'إضافة عنصر للأرشيف',
+      subtitle: widget.customInstitutionName != null
+          ? widget.customInstitutionName!
+          : widget.facility.title,
+      color: widget.facility.color,
+      icon: Icons.photo_library_rounded,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.customInstitutionName != null
+                    ? 'إضافة صورة لأرشيف ${widget.customInstitutionName}'
+                    : isPost
+                        ? 'إضافة إعلان أو إجراء بمكتب البريد'
+                        : isAwqaf
+                            ? 'إضافة درس أو منشور'
+                            : 'إضافة في أرشيف ${widget.facility.title}',
+                style:
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _uploading ? null : _pickImage,
+                icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+                label: Text(_uploading
+                    ? 'جاري رفع الصورة...'
+                    : (_imageUrl.isNotEmpty
+                        ? 'تم اختيار الصورة ✅'
+                        : 'اختيار صورة')),
+              ),
+              const SizedBox(height: 10),
+              if (isHealth) ...[
+                const Text('النوع *',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    'قافلة طبية',
+                    'حملة طبية',
+                    'مبادرة طبية',
+                    'أرشيف الوحدة',
+                  ].map((t) {
+                    return ChoiceChip(
+                      label: Text(t, style: const TextStyle(fontSize: 12)),
+                      selected: _itemType == t,
+                      selectedColor:
+                          widget.facility.color.withValues(alpha: 0.16),
+                      onSelected: (_) => setState(() => _itemType = t),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+              ] else if (isAwqaf) ...[
+                const Text('التصنيف *',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: ['درس', 'منشور'].map((t) {
+                    return ChoiceChip(
+                      label: Text(t, style: const TextStyle(fontSize: 12)),
+                      selected: _itemType == t,
+                      selectedColor:
+                          widget.facility.color.withValues(alpha: 0.16),
+                      onSelected: (_) => setState(() => _itemType = t),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+              ] else if (isPost) ...[
+                Wrap(
+                  spacing: 6,
+                  children: ['إعلان المكتب', 'إجراء بريدى'].map((t) {
+                    return ChoiceChip(
+                      label: Text(t, style: const TextStyle(fontSize: 12)),
+                      selected: _itemType == t,
+                      selectedColor:
+                          widget.facility.color.withValues(alpha: 0.16),
+                      onSelected: (_) => setState(() => _itemType = t),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+              ] else ...[
+                Wrap(
+                  spacing: 6,
+                  children: InstitutionArchiveCategory.values.map((c) {
+                    return ChoiceChip(
+                      label: Text(c.labelArabic,
+                          style: const TextStyle(fontSize: 12)),
+                      selected: _category == c,
+                      selectedColor:
+                          widget.facility.color.withValues(alpha: 0.16),
+                      onSelected: (_) => setState(() => _category = c),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+              ],
+              TextField(
+                controller: _titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'العنوان *',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
                 children: [
-                  'قافلة طبية',
-                  'حملة طبية',
-                  'مبادرة طبية',
-                  'أرشيف الوحدة',
-                ].map((t) {
-                  return ChoiceChip(
-                    label: Text(t, style: const TextStyle(fontSize: 12)),
-                    selected: _itemType == t,
-                    selectedColor:
-                        widget.facility.color.withValues(alpha: 0.16),
-                    onSelected: (_) => setState(() => _itemType = t),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-            ] else if (isAwqaf) ...[
-              const Text('التصنيف *',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                children: ['درس', 'منشور'].map((t) {
-                  return ChoiceChip(
-                    label: Text(t, style: const TextStyle(fontSize: 12)),
-                    selected: _itemType == t,
-                    selectedColor:
-                        widget.facility.color.withValues(alpha: 0.16),
-                    onSelected: (_) => setState(() => _itemType = t),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-            ] else if (isPost) ...[
-              Wrap(
-                spacing: 6,
-                children: ['إعلان المكتب', 'إجراء بريدى'].map((t) {
-                  return ChoiceChip(
-                    label: Text(t, style: const TextStyle(fontSize: 12)),
-                    selected: _itemType == t,
-                    selectedColor:
-                        widget.facility.color.withValues(alpha: 0.16),
-                    onSelected: (_) => setState(() => _itemType = t),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-            ] else ...[
-              Wrap(
-                spacing: 6,
-                children: InstitutionArchiveCategory.values.map((c) {
-                  return ChoiceChip(
-                    label: Text(c.labelArabic,
-                        style: const TextStyle(fontSize: 12)),
-                    selected: _category == c,
-                    selectedColor:
-                        widget.facility.color.withValues(alpha: 0.16),
-                    onSelected: (_) => setState(() => _category = c),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-            ],
-            TextField(
-              controller: _titleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'العنوان *',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _dateCtrl,
-                    decoration: InputDecoration(
-                      labelText:
-                          isHealth ? 'تاريخ الحدث * (YYYY-MM-DD)' : 'التاريخ (اختياري)',
-                      border: const OutlineInputBorder(),
+                  Expanded(
+                    child: TextField(
+                      controller: _dateCtrl,
+                      decoration: InputDecoration(
+                        labelText: isHealth
+                            ? 'تاريخ الحدث * (YYYY-MM-DD)'
+                            : 'التاريخ (اختياري)',
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.outlined(
-                  tooltip: 'اختيار التاريخ',
-                  onPressed: _pickDate,
-                  icon: const Icon(Icons.calendar_month_rounded),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _descCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'التفاصيل',
-                border: OutlineInputBorder(),
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    tooltip: 'اختيار التاريخ',
+                    onPressed: _pickDate,
+                    icon: const Icon(Icons.calendar_month_rounded),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 14),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                  backgroundColor: widget.facility.color),
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'جاري الحفظ...' : 'نشر'),
-            ),
-          ],
+              const SizedBox(height: 10),
+              TextField(
+                controller: _descCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'التفاصيل',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                    backgroundColor: widget.facility.color),
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'جاري الحفظ...' : 'نشر'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2917,7 +2958,8 @@ class _MosqueDetailScreenState extends State<_MosqueDetailScreen>
               if (widget.isAdmin)
                 IconButton(
                   tooltip: 'تعديل بيانات المسجد',
-                  icon: const Icon(Icons.edit_note_rounded, color: Colors.amber),
+                  icon:
+                      const Icon(Icons.edit_note_rounded, color: Colors.amber),
                   onPressed: widget.onEdit,
                 ),
             ],
@@ -3124,8 +3166,7 @@ class _MosqueDetailScreenState extends State<_MosqueDetailScreen>
                                     if (item.description.isNotEmpty) ...[
                                       const SizedBox(height: 4),
                                       Text(item.description,
-                                          style:
-                                              const TextStyle(fontSize: 12)),
+                                          style: const TextStyle(fontSize: 12)),
                                     ],
                                   ],
                                 ),
@@ -3367,8 +3408,8 @@ class _HealthDepartmentCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text('📍 ${department.location}',
-                        style: const TextStyle(
-                            fontSize: 12, color: Colors.grey)),
+                        style:
+                            const TextStyle(fontSize: 12, color: Colors.grey)),
                   ),
                 if (department.description.isNotEmpty)
                   Padding(
@@ -3380,7 +3421,9 @@ class _HealthDepartmentCard extends StatelessWidget {
                   Text(
                     'أطباء القسم (${doctors.length})',
                     style: TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w900, color: color),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: color),
                   ),
                   const SizedBox(height: 8),
                   ...doctors.asMap().entries.map((entry) {
@@ -3392,7 +3435,8 @@ class _HealthDepartmentCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: color.withValues(alpha: 0.04),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: color.withValues(alpha: 0.16)),
+                        border:
+                            Border.all(color: color.withValues(alpha: 0.16)),
                       ),
                       child: Row(
                         children: [

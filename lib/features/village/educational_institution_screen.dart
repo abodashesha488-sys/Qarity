@@ -24,6 +24,7 @@ import '../../services/user_service.dart';
 import '../../services/village_content_service.dart';
 import '../../widgets/full_fit_image.dart';
 import '../../widgets/qurity_app_bar.dart';
+import 'facility_ui_components.dart';
 import 'village_content_admin.dart';
 import 'village_facilities_screen.dart';
 
@@ -162,25 +163,41 @@ class _EducationalInstitutionScreenState
       body: StreamBuilder<List<VillageInstitution>>(
         stream: institutionsStream,
         builder: (context, instSnap) {
+          if (instSnap.hasError) {
+            return FacilityErrorState(onRetry: () => setState(() {}));
+          }
           final allInst = instSnap.data ?? const <VillageInstitution>[];
-          final branches = allInst
-              .where((i) => i.type == widget.facility.typeKey)
-              .toList();
+          final branches =
+              allInst.where((i) => i.type == widget.facility.typeKey).toList();
 
           return StreamBuilder<List<InstitutionArchiveItem>>(
             stream:
                 _archiveService.watchByFacilityType(widget.facility.typeKey),
             builder: (context, archSnap) {
+              if (archSnap.hasError) {
+                return FacilityErrorState(onRetry: () => setState(() {}));
+              }
               final archives =
                   archSnap.data ?? const <InstitutionArchiveItem>[];
 
               return Column(
                 children: [
-                  _buildHeroBanner(
-                    theme: theme,
+                  FacilityHeroHeader(
+                    title: widget.facility.title,
+                    subtitle: _isAzhar
+                        ? 'منظومة المعاهد الأزهرية بقرية أبودشيشة'
+                        : 'منظومة التعليم العام والأساسي بقرية أبودشيشة',
+                    description: widget.facility.description,
+                    icon: widget.facility.icon,
                     color: color,
-                    branchesCount: branches.length,
-                    archivesCount: archives.length,
+                    stats: [
+                      FacilityHeroStat(Icons.apartment_rounded,
+                          '${branches.length} $_branchesTitle'),
+                      FacilityHeroStat(Icons.photo_library_outlined,
+                          '${archives.length} صورة وفعالية'),
+                      FacilityHeroStat(
+                          Icons.schedule_rounded, widget.facility.workingHours),
+                    ],
                   ),
                   Container(
                     margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
@@ -241,107 +258,6 @@ class _EducationalInstitutionScreenState
     );
   }
 
-  Widget _buildHeroBanner({
-    required ThemeData theme,
-    required Color color,
-    required int branchesCount,
-    required int archivesCount,
-  }) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [color, Color.lerp(color, Colors.black, 0.28) ?? color],
-        ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.25),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(widget.facility.icon, color: Colors.white, size: 28),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.facility.title,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _isAzhar
-                          ? 'منظومة المعاهد الأزهرية الشريفة بقرية أبودشيشة'
-                          : 'منظومة التعليم العام والأساسي بقرية أبودشيشة',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            widget.facility.description,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              height: 1.45,
-            ),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              _EduBadge(
-                icon: Icons.apartment_rounded,
-                label: '$branchesCount $_branchesTitle',
-              ),
-              _EduBadge(
-                icon: Icons.photo_library_outlined,
-                label: '$archivesCount صورة وفعالية',
-              ),
-              _EduBadge(
-                icon: Icons.schedule_rounded,
-                label: widget.facility.workingHours,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildBranchesTab({
     required ThemeData theme,
     required Color color,
@@ -387,7 +303,6 @@ class _EducationalInstitutionScreenState
           ),
           const SizedBox(height: 10),
         ],
-
         if (_isAdmin) ...[
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
@@ -402,7 +317,6 @@ class _EducationalInstitutionScreenState
           ),
           const SizedBox(height: 10),
         ],
-
         if (filtered.isEmpty)
           Container(
             padding: const EdgeInsets.all(24),
@@ -491,7 +405,6 @@ class _EducationalInstitutionScreenState
           ),
           const SizedBox(height: 10),
         ],
-
         if (branches.isNotEmpty) ...[
           DropdownButtonFormField<String>(
             initialValue: _selectedArchiveBranchId,
@@ -514,7 +427,6 @@ class _EducationalInstitutionScreenState
           ),
           const SizedBox(height: 8),
         ],
-
         SizedBox(
           height: 38,
           child: ListView(
@@ -546,7 +458,6 @@ class _EducationalInstitutionScreenState
           ),
         ),
         const SizedBox(height: 12),
-
         if (filtered.isEmpty)
           Container(
             padding: const EdgeInsets.all(24),
@@ -664,8 +575,9 @@ class _EducationalBranchDetailScreenState
   bool get _isAzhar => widget.facility.typeKey == InstitutionType.azhar;
   String get _directorTitle => _isAzhar ? 'شيخ المعهد' : 'مدير المدرسة';
   String get _deputyTitle => _isAzhar ? 'وكيل المعهد' : 'وكيل المدرسة';
-  String get _facultyTitle =>
-      _isAzhar ? 'المعلمون والشيوخ وهيئة التدريس' : 'أعضاء هيئة التدريس والمدرسون';
+  String get _facultyTitle => _isAzhar
+      ? 'المعلمون والشيوخ وهيئة التدريس'
+      : 'أعضاء هيئة التدريس والمدرسون';
   String get _classroomsLabel =>
       _isAzhar ? 'عدد الفصول والحلقات' : 'عدد الفصول الدراسية';
   String get _facilitySingular => _isAzhar ? 'المعهد' : 'المدرسة';
@@ -834,6 +746,11 @@ class _EducationalBranchDetailScreenState
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
+        surfaceTintColor: Theme.of(ctx).colorScheme.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+        contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
         title: Text('الرد على ${inquiry.userName}'),
         content: TextField(
           controller: ctrl,
@@ -967,122 +884,123 @@ class _EducationalBranchDetailScreenState
           ? () => _showFullScreenImage(context, b.imageUrl, title: b.name)
           : null,
       child: Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      height: hasCover ? 155 : null,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [
-            color,
-            Color.lerp(color, Colors.black, 0.32) ?? color,
-          ],
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        height: hasCover ? 155 : null,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [
+              color,
+              Color.lerp(color, Colors.black, 0.32) ?? color,
+            ],
+          ),
+          borderRadius: BorderRadius.circular(18),
         ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Stack(
-        fit: hasCover ? StackFit.expand : StackFit.passthrough,
-        children: [
-          if (hasCover)
-            CachedNetworkImage(
-              imageUrl: b.imageUrl,
-              fit: BoxFit.cover,
-              errorWidget: (_, __, ___) => const SizedBox.shrink(),
-            ),
-          if (hasCover)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.15),
-                    Colors.black.withValues(alpha: 0.72),
-                  ],
-                ),
+        child: Stack(
+          fit: hasCover ? StackFit.expand : StackFit.passthrough,
+          children: [
+            if (hasCover)
+              CachedNetworkImage(
+                imageUrl: b.imageUrl,
+                fit: BoxFit.cover,
+                errorWidget: (_, __, ___) => const SizedBox.shrink(),
               ),
-            ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment:
-                  hasCover ? CrossAxisAlignment.end : CrossAxisAlignment.center,
-              children: [
-                if (!hasCover) ...[
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(widget.facility.icon,
-                        color: Colors.white, size: 30),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (b.stage.isNotEmpty)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 4),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: color.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            b.stage,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      Text(
-                        b.name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      if (b.supervisor.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          '$_directorTitle: ${b.supervisor}',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+            if (hasCover)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.15),
+                      Colors.black.withValues(alpha: 0.72),
                     ],
                   ),
                 ),
-                if (_isBranchAdmin)
-                  IconButton.filledTonal(
-                    tooltip: 'تغيير صورة $_facilitySingular',
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black.withValues(alpha: 0.45),
-                      foregroundColor: Colors.white,
+              ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                crossAxisAlignment: hasCover
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.center,
+                children: [
+                  if (!hasCover) ...[
+                    Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(widget.facility.icon,
+                          color: Colors.white, size: 30),
                     ),
-                    onPressed: _updateCoverPhoto,
-                    icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (b.stage.isNotEmpty)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 4),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              b.stage,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        Text(
+                          b.name,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        if (b.supervisor.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            '$_directorTitle: ${b.supervisor}',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-              ],
+                  if (_isBranchAdmin)
+                    IconButton.filledTonal(
+                      tooltip: 'تغيير صورة $_facilitySingular',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.black.withValues(alpha: 0.45),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: _updateCoverPhoto,
+                      icon: const Icon(Icons.add_a_photo_rounded, size: 18),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
     );
   }
 
@@ -1127,7 +1045,8 @@ class _EducationalBranchDetailScreenState
                               ? CachedNetworkImageProvider(b.directorImageUrl)
                               : null,
                           child: b.directorImageUrl.isEmpty
-                              ? Icon(Icons.person_rounded, size: 30, color: color)
+                              ? Icon(Icons.person_rounded,
+                                  size: 30, color: color)
                               : null,
                         ),
                       ),
@@ -1415,7 +1334,8 @@ class _EducationalBranchDetailScreenState
                       if (m.phone.isNotEmpty) ...[
                         IconButton(
                           tooltip: 'اتصال',
-                          icon: Icon(Icons.call_rounded, size: 18, color: color),
+                          icon:
+                              Icon(Icons.call_rounded, size: 18, color: color),
                           onPressed: () => launchContactUrl(
                             'tel:${m.phone}',
                             unavailable: 'لا يوجد تطبيق اتصال متاح',
@@ -1532,8 +1452,8 @@ class _EducationalBranchDetailScreenState
                           decoration: BoxDecoration(
                             color: color.withValues(alpha: 0.05),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                                color: color.withValues(alpha: 0.2)),
+                            border:
+                                Border.all(color: color.withValues(alpha: 0.2)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1787,8 +1707,7 @@ class _EducationalBranchDetailScreenState
                         .join('\n');
                     ShareService.shareContent(
                       title: 'لوحة المتفوقين — ${b.name}',
-                      body:
-                          'تهنئة من ${b.name} لأبنائنا المتفوقين:\n$summary',
+                      body: 'تهنئة من ${b.name} لأبنائنا المتفوقين:\n$summary',
                       link: _branchDeepLink,
                     );
                   },
@@ -1878,9 +1797,8 @@ class _EducationalBranchDetailScreenState
     final orderedGrades = _isAzhar ? _kAzharGrades : _kSchoolGrades;
     final grouped = <String, List<InstitutionHonorItem>>{};
     for (final item in filtered) {
-      final key = item.gradeLevel.trim().isEmpty
-          ? 'صفوف أخرى'
-          : item.gradeLevel.trim();
+      final key =
+          item.gradeLevel.trim().isEmpty ? 'صفوف أخرى' : item.gradeLevel.trim();
       grouped.putIfAbsent(key, () => []).add(item);
     }
 
@@ -2297,8 +2215,7 @@ class _EducationalBranchFormSheetState
   Future<void> _pickDirectorPhoto() async {
     setState(() => _uploadingDirector = true);
     try {
-      final url =
-          await pickAndUploadImage(context, current: _directorImageUrl);
+      final url = await pickAndUploadImage(context, current: _directorImageUrl);
       if (url != null && url.isNotEmpty && mounted) {
         setState(() => _directorImageUrl = url);
       }
@@ -2331,6 +2248,13 @@ class _EducationalBranchFormSheetState
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          surfaceTintColor: Theme.of(ctx).colorScheme.surface,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
+          contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
           title: Text(_isAzhar
               ? 'إضافة عضو هيئة التدريس بالمعهد'
               : 'إضافة عضو هيئة التدريس بالمدرسة'),
@@ -2371,13 +2295,15 @@ class _EducationalBranchFormSheetState
                 TextField(
                   controller: roleCtrl,
                   decoration: const InputDecoration(
-                      labelText: 'الصفة الوظيفية', border: OutlineInputBorder()),
+                      labelText: 'الصفة الوظيفية',
+                      border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: subjectCtrl,
                   decoration: const InputDecoration(
-                      labelText: 'التخصص / المادة', border: OutlineInputBorder()),
+                      labelText: 'التخصص / المادة',
+                      border: OutlineInputBorder()),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -2456,245 +2382,253 @@ class _EducationalBranchFormSheetState
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.editing == null
-                  ? 'إضافة منشأة فرعية في ${widget.facility.title}'
-                  : 'تعديل بيانات ${widget.editing!.name}',
-              style:
-                  const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _uploadingCover ? null : _pickCover,
-                    icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                    label: Text(_uploadingCover
-                        ? 'جاري الرفع...'
-                        : (_coverUrl.isNotEmpty
-                            ? 'تغيير صورة الواجهة ✅'
-                            : 'صورة الواجهة')),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _uploadingDirector ? null : _pickDirectorPhoto,
-                    icon: const Icon(Icons.person_pin_outlined, size: 18),
-                    label: Text(_uploadingDirector
-                        ? 'جاري الرفع...'
-                        : (_directorImageUrl.isNotEmpty
-                            ? 'صورة $_directorLabel ✅'
-                            : 'صورة $_directorLabel')),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _uploadingDeputy ? null : _pickDeputyPhoto,
-              icon: const Icon(Icons.badge_outlined, size: 18),
-              label: Text(_uploadingDeputy
-                  ? 'جاري الرفع...'
-                  : (_deputyImageUrl.isNotEmpty
-                      ? 'صورة $_deputyLabel ✅'
-                      : 'صورة $_deputyLabel')),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _nameCtrl,
-              decoration: InputDecoration(
-                labelText: _isAzhar ? 'اسم المعهد *' : 'اسم المدرسة *',
-                border: const OutlineInputBorder(),
+    return FacilityModalShell(
+      title: widget.editing == null
+          ? 'إضافة منشأة تعليمية'
+          : 'تعديل المنشأة التعليمية',
+      subtitle: widget.facility.title,
+      color: widget.facility.color,
+      icon: Icons.school_rounded,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.editing == null
+                    ? 'إضافة منشأة فرعية في ${widget.facility.title}'
+                    : 'تعديل بيانات ${widget.editing!.name}',
+                style: const TextStyle(
+                    fontSize: 15.5, fontWeight: FontWeight.w900),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _stageCtrl,
-              decoration: const InputDecoration(
-                labelText: 'المرحلة الدراسية (ابتدائي / إعدادي...)',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _uploadingCover ? null : _pickCover,
+                      icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                      label: Text(_uploadingCover
+                          ? 'جاري الرفع...'
+                          : (_coverUrl.isNotEmpty
+                              ? 'تغيير صورة الواجهة ✅'
+                              : 'صورة الواجهة')),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _uploadingDirector ? null : _pickDirectorPhoto,
+                      icon: const Icon(Icons.person_pin_outlined, size: 18),
+                      label: Text(_uploadingDirector
+                          ? 'جاري الرفع...'
+                          : (_directorImageUrl.isNotEmpty
+                              ? 'صورة $_directorLabel ✅'
+                              : 'صورة $_directorLabel')),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _supervisorCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'اسم $_directorLabel',
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: InputDecoration(
-                      labelText: 'هاتف $_directorLabel',
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _deputyNameCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'اسم $_deputyLabel',
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _deputyPhoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: InputDecoration(
-                      labelText: 'هاتف $_deputyLabel',
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _hoursCtrl,
-              decoration: const InputDecoration(
-                labelText: 'مواعيد الدراسة',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _uploadingDeputy ? null : _pickDeputyPhoto,
+                icon: const Icon(Icons.badge_outlined, size: 18),
+                label: Text(_uploadingDeputy
+                    ? 'جاري الرفع...'
+                    : (_deputyImageUrl.isNotEmpty
+                        ? 'صورة $_deputyLabel ✅'
+                        : 'صورة $_deputyLabel')),
               ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _capacityCtrl,
-                    decoration: InputDecoration(
-                      labelText: _classroomsLabel,
-                      border: const OutlineInputBorder(),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _nameCtrl,
+                decoration: InputDecoration(
+                  labelText: _isAzhar ? 'اسم المعهد *' : 'اسم المدرسة *',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _stageCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'المرحلة الدراسية (ابتدائي / إعدادي...)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _supervisorCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'اسم $_directorLabel',
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _feesCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'المصروفات',
-                      border: OutlineInputBorder(),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: 'هاتف $_directorLabel',
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _locationCtrl,
-              decoration: const InputDecoration(
-                labelText: 'العنوان داخل القرية',
-                border: OutlineInputBorder(),
+                ],
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _descCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'نبذة وتفاصيل',
-                border: OutlineInputBorder(),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _deputyNameCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'اسم $_deputyLabel',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _deputyPhoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: 'هاتف $_deputyLabel',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _isAzhar
-                        ? 'المعلمون والشيوخ (${_facultyMembers.length})'
-                        : 'أعضاء هيئة التدريس (${_facultyMembers.length})',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 13),
-                  ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _hoursCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'مواعيد الدراسة',
+                  border: OutlineInputBorder(),
                 ),
-                TextButton.icon(
-                  onPressed: _addFacultyDialog,
-                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
-                  label: const Text('إضافة عضو'),
-                ),
-              ],
-            ),
-            if (_facultyMembers.isNotEmpty)
-              ..._facultyMembers.asMap().entries.map((e) {
-                final idx = e.key;
-                final m = e.value;
-                return ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    radius: 16,
-                    backgroundColor:
-                        widget.facility.color.withValues(alpha: 0.12),
-                    backgroundImage: m.photoUrl.isNotEmpty
-                        ? CachedNetworkImageProvider(m.photoUrl)
-                        : null,
-                    child: m.photoUrl.isEmpty
-                        ? Icon(Icons.person_outline_rounded,
-                            size: 16, color: widget.facility.color)
-                        : null,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _capacityCtrl,
+                      decoration: InputDecoration(
+                        labelText: _classroomsLabel,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
                   ),
-                  title: Text(m.name,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _feesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'المصروفات',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _locationCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'العنوان داخل القرية',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _descCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'نبذة وتفاصيل',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _isAzhar
+                          ? 'المعلمون والشيوخ (${_facultyMembers.length})'
+                          : 'أعضاء هيئة التدريس (${_facultyMembers.length})',
                       style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 12.5)),
-                  subtitle: Text(
-                    [
-                      if (m.roleTitle.isNotEmpty) m.roleTitle,
-                      if (m.subject.isNotEmpty) m.subject,
-                      if (m.phone.isNotEmpty) m.phone,
-                    ].join(' • '),
-                    style: const TextStyle(fontSize: 11),
+                          fontWeight: FontWeight.w800, fontSize: 13),
+                    ),
                   ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline,
-                        color: Colors.red, size: 18),
-                    onPressed: () =>
-                        setState(() => _facultyMembers.removeAt(idx)),
+                  TextButton.icon(
+                    onPressed: _addFacultyDialog,
+                    icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
+                    label: const Text('إضافة عضو'),
                   ),
-                );
-              }),
-            const SizedBox(height: 14),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: widget.facility.color,
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                ],
               ),
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'جاري الحفظ...' : 'حفظ المنشأة'),
-            ),
-          ],
+              if (_facultyMembers.isNotEmpty)
+                ..._facultyMembers.asMap().entries.map((e) {
+                  final idx = e.key;
+                  final m = e.value;
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      radius: 16,
+                      backgroundColor:
+                          widget.facility.color.withValues(alpha: 0.12),
+                      backgroundImage: m.photoUrl.isNotEmpty
+                          ? CachedNetworkImageProvider(m.photoUrl)
+                          : null,
+                      child: m.photoUrl.isEmpty
+                          ? Icon(Icons.person_outline_rounded,
+                              size: 16, color: widget.facility.color)
+                          : null,
+                    ),
+                    title: Text(m.name,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 12.5)),
+                    subtitle: Text(
+                      [
+                        if (m.roleTitle.isNotEmpty) m.roleTitle,
+                        if (m.subject.isNotEmpty) m.subject,
+                        if (m.phone.isNotEmpty) m.phone,
+                      ].join(' • '),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline,
+                          color: Colors.red, size: 18),
+                      onPressed: () =>
+                          setState(() => _facultyMembers.removeAt(idx)),
+                    ),
+                  );
+                }),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: widget.facility.color,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'جاري الحفظ...' : 'حفظ المنشأة'),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2778,136 +2712,110 @@ class _ArchiveUploadSheetState extends State<_ArchiveUploadSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'إضافة للأرشيف والفاعليات 📸',
-              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 12),
-            if (widget.branches.length > 1) ...[
-              DropdownButtonFormField<String>(
-                initialValue: _selectedBranch.id,
+    return FacilityModalShell(
+      title: 'إضافة عنصر للأرشيف',
+      subtitle: 'وثّق صورة أو فعالية للمنشأة التعليمية',
+      color: widget.color,
+      icon: Icons.photo_library_rounded,
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'إضافة للأرشيف والفاعليات 📸',
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 12),
+              if (widget.branches.length > 1) ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedBranch.id,
+                  decoration: const InputDecoration(
+                    labelText: 'المنشأة الفرعية',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: widget.branches
+                      .map((b) =>
+                          DropdownMenuItem(value: b.id, child: Text(b.name)))
+                      .toList(),
+                  onChanged: (id) {
+                    if (id == null) return;
+                    setState(() {
+                      _selectedBranch =
+                          widget.branches.firstWhere((b) => b.id == id);
+                    });
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
+              DropdownButtonFormField<InstitutionArchiveCategory>(
+                initialValue: _category,
                 decoration: const InputDecoration(
-                  labelText: 'المنشأة الفرعية',
+                  labelText: 'التصنيف',
                   border: OutlineInputBorder(),
                 ),
-                items: widget.branches
-                    .map((b) =>
-                        DropdownMenuItem(value: b.id, child: Text(b.name)))
+                items: InstitutionArchiveCategory.values
+                    .map((c) =>
+                        DropdownMenuItem(value: c, child: Text(c.labelArabic)))
                     .toList(),
-                onChanged: (id) {
-                  if (id == null) return;
-                  setState(() {
-                    _selectedBranch =
-                        widget.branches.firstWhere((b) => b.id == id);
-                  });
+                onChanged: (c) {
+                  if (c != null) setState(() => _category = c);
                 },
               ),
               const SizedBox(height: 10),
+              TextField(
+                controller: _titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'عنوان الصورة أو الفعالية *',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _dateCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'تاريخ الفعالية / السنة (اختياري)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _descCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'وصف مختصر',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _uploading ? null : _pickImage,
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: Text(_uploading
+                    ? 'جاري رفع الصورة...'
+                    : (_imageUrl.isNotEmpty
+                        ? 'تم إرفاق الصورة ✅ (تغيير)'
+                        : 'اختر صورة من المعرض')),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: widget.color,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onPressed: (_saving || _uploading) ? null : _save,
+                child: Text(_saving ? 'جاري الحفظ...' : 'نشر في الأرشيف'),
+              ),
             ],
-            DropdownButtonFormField<InstitutionArchiveCategory>(
-              initialValue: _category,
-              decoration: const InputDecoration(
-                labelText: 'التصنيف',
-                border: OutlineInputBorder(),
-              ),
-              items: InstitutionArchiveCategory.values
-                  .map((c) =>
-                      DropdownMenuItem(value: c, child: Text(c.labelArabic)))
-                  .toList(),
-              onChanged: (c) {
-                if (c != null) setState(() => _category = c);
-              },
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _titleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'عنوان الصورة أو الفعالية *',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _dateCtrl,
-              decoration: const InputDecoration(
-                labelText: 'تاريخ الفعالية / السنة (اختياري)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _descCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'وصف مختصر',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _uploading ? null : _pickImage,
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: Text(_uploading
-                  ? 'جاري رفع الصورة...'
-                  : (_imageUrl.isNotEmpty
-                      ? 'تم إرفاق الصورة ✅ (تغيير)'
-                      : 'اختر صورة من المعرض')),
-            ),
-            const SizedBox(height: 14),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: widget.color,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              onPressed: (_saving || _uploading) ? null : _save,
-              child: Text(_saving ? 'جاري الحفظ...' : 'نشر في الأرشيف'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EduBadge extends StatelessWidget {
-  const _EduBadge({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: Colors.white),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -3300,71 +3208,66 @@ class _HonorStudentDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(2),
+    return FacilityModalShell(
+      title: 'بطاقة المتفوق',
+      subtitle: '${student.studentName} • ${branch.name}',
+      color: stageStyle.primary,
+      icon: Icons.emoji_events_rounded,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            _HonorShareCardWidget(
-              student: student,
-              branch: branch,
-              stageStyle: stageStyle,
-              onPhotoTap: student.photoUrl.isNotEmpty
-                  ? () => _showFullScreenImage(
+              _HonorShareCardWidget(
+                student: student,
+                branch: branch,
+                stageStyle: stageStyle,
+                onPhotoTap: student.photoUrl.isNotEmpty
+                    ? () => _showFullScreenImage(
+                          context,
+                          student.photoUrl,
+                          title: student.studentName,
+                        )
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: stageStyle.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      onPressed: () => _shareHonorCard(
                         context,
-                        student.photoUrl,
-                        title: student.studentName,
-                      )
-                  : null,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: stageStyle.primary,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
+                        student: student,
+                        branch: branch,
+                        stageStyle: stageStyle,
+                        deepLink: deepLink,
+                      ),
+                      icon: const Icon(Icons.share_rounded, size: 19),
+                      label: const Text('مشاركة بطاقة المتفوق 📸',
+                          style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
-                    onPressed: () => _shareHonorCard(
-                      context,
-                      student: student,
-                      branch: branch,
-                      stageStyle: stageStyle,
-                      deepLink: deepLink,
-                    ),
-                    icon: const Icon(Icons.share_rounded, size: 19),
-                    label: const Text('مشاركة بطاقة المتفوق 📸',
-                        style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.colorScheme.onSurface,
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 13, horizontal: 16),
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('إغلاق'),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -3720,8 +3623,7 @@ Future<void> _shareHonorCard(
     await ShareService.shareContent(
       title: 'تفوق الطالب ${student.studentName} — ${branch.name}',
       body: shareText,
-      imageUrls:
-          student.photoUrl.isNotEmpty ? [student.photoUrl] : const [],
+      imageUrls: student.photoUrl.isNotEmpty ? [student.photoUrl] : const [],
       link: deepLink,
     );
     return;
@@ -3806,8 +3708,7 @@ Future<void> _shareHonorCard(
     await ShareService.shareContent(
       title: 'تفوق الطالب ${student.studentName} — ${branch.name}',
       body: shareText,
-      imageUrls:
-          student.photoUrl.isNotEmpty ? [student.photoUrl] : const [],
+      imageUrls: student.photoUrl.isNotEmpty ? [student.photoUrl] : const [],
       link: deepLink,
     );
   } finally {
@@ -3919,8 +3820,7 @@ class _HonorStudentSheetState extends State<_HonorStudentSheet> {
           children: [
             Text(
               'إضافة طالب للوحة المتفوقين — ${widget.branch.name}',
-              style:
-                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -4064,9 +3964,8 @@ class EducationalBranchDeepLinkScreen extends StatelessWidget {
     );
 
     return StreamBuilder<List<VillageInstitution>>(
-      stream: VillageContentService()
-          .watchInstitutions()
-          .map((list) => list.where((i) => i.type == facility.typeKey).toList()),
+      stream: VillageContentService().watchInstitutions().map(
+          (list) => list.where((i) => i.type == facility.typeKey).toList()),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
           return const Scaffold(
