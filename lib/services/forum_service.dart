@@ -35,9 +35,15 @@ class ForumService {
     if (limit != null) {
       query = query.orderBy('createdAt', descending: true).limit(limit);
     }
-    return query.snapshots().map((snapshot) => snapshot.docs
-        .map((doc) => ForumPost.fromJson(doc.data(), doc.id))
-        .toList());
+    return query.snapshots().map((snapshot) {
+      final posts = snapshot.docs
+          .map((doc) => ForumPost.fromJson(doc.data(), doc.id))
+          .toList();
+      // Preserve the Firestore id for offline navigation to comments.
+      unawaited(CacheService.saveForumPosts(
+          posts.map((p) => {...p.toJson(), '_cacheId': p.id}).toList()));
+      return posts;
+    });
   }
 
   /// Live stream for a single post so the detail screen shows fresh
@@ -321,7 +327,14 @@ class ForumService {
     if (!forceRefresh) {
       final cached = await CacheService.getForumPosts();
       if (cached != null) {
-        return cached.map((json) => ForumPost.fromJson(json, 'cache')).toList();
+        final parsed = cached
+            .map((json) => ForumPost.fromJson(
+                  json,
+                  (json['_cacheId'] ?? json['id'] ?? '').toString(),
+                ))
+            .where((post) => post.id.isNotEmpty)
+            .toList();
+        if (parsed.isNotEmpty) return parsed;
       }
     }
     final snapshot = await _firestore
@@ -333,7 +346,8 @@ class ForumService {
     final posts = snapshot.docs
         .map((doc) => ForumPost.fromJson(doc.data(), doc.id))
         .toList();
-    await CacheService.saveForumPosts(posts.map((p) => p.toJson()).toList());
+    await CacheService.saveForumPosts(
+        posts.map((p) => {...p.toJson(), '_cacheId': p.id}).toList());
     return posts;
   }
 }

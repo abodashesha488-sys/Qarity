@@ -399,7 +399,11 @@ class _ForumPostsScreenState extends State<ForumPostsScreen>
                 child: CircularProgressIndicator(strokeWidth: 2));
           }
           final all = (snapshot.data ?? [])
-              .map((j) => ForumPost.fromJson(j, 'cache'))
+              .map((j) => ForumPost.fromJson(
+                    j,
+                    (j['_cacheId'] ?? j['id'] ?? '').toString(),
+                  ))
+              .where((post) => post.id.isNotEmpty)
               .toList();
           final posts = _applyFilters(all);
           return Scaffold(

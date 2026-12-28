@@ -25,16 +25,30 @@ class NewsService {
     if (limit != null) {
       query = query.orderBy('createdAt', descending: true).limit(limit);
     }
-    return query.snapshots().map((snapshot) => snapshot.docs
-        .map((doc) => NewsItem.fromJson(doc.data(), doc.id))
-        .toList());
+    return query.snapshots().map((snapshot) {
+      final items = snapshot.docs
+          .map((doc) => NewsItem.fromJson(doc.data(), doc.id))
+          .toList();
+      // Keep offline entries addressable: the Firestore document id is needed
+      // later to open the comments subcollection.
+      unawaited(CacheService.saveNews(
+          items.map((n) => {...n.toJson(), '_cacheId': n.id}).toList()));
+      return items;
+    });
   }
 
   Future<List<NewsItem>> getNewsList({bool forceRefresh = false}) async {
     if (!forceRefresh) {
       final cached = await CacheService.getNews();
       if (cached != null) {
-        return cached.map((json) => NewsItem.fromJson(json, 'cache')).toList();
+        final parsed = cached
+            .map((json) => NewsItem.fromJson(
+                  json,
+                  (json['_cacheId'] ?? json['id'] ?? '').toString(),
+                ))
+            .where((item) => item.id.isNotEmpty)
+            .toList();
+        if (parsed.isNotEmpty) return parsed;
       }
     }
     final snapshot = await _firestore
@@ -44,7 +58,8 @@ class NewsService {
     final news = snapshot.docs
         .map((doc) => NewsItem.fromJson(doc.data(), doc.id))
         .toList();
-    await CacheService.saveNews(news.map((n) => n.toJson()).toList());
+    await CacheService.saveNews(
+        news.map((n) => {...n.toJson(), '_cacheId': n.id}).toList());
     return news;
   }
 

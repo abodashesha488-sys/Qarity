@@ -286,14 +286,16 @@ class _VillageFacilitiesScreenState extends State<VillageFacilitiesScreen> {
           }
 
           final coverByFacilityId = <String, String>{};
+          final iconByFacilityId = <String, String>{};
           if (snap.hasData) {
             for (final doc in snap.data!.docs) {
               if (doc.id.startsWith('facility_meta_')) {
                 final fid = doc.id.substring('facility_meta_'.length);
-                final url = (doc.data()['imageUrl'] as String? ?? '').trim();
-                if (url.isNotEmpty) {
-                  coverByFacilityId[fid] = url;
-                }
+                final data = doc.data();
+                final cover = (data['imageUrl'] as String? ?? '').trim();
+                final icon = (data['iconImageUrl'] as String? ?? '').trim();
+                if (cover.isNotEmpty) coverByFacilityId[fid] = cover;
+                if (icon.isNotEmpty) iconByFacilityId[fid] = icon;
               }
             }
           }
@@ -379,6 +381,7 @@ class _VillageFacilitiesScreenState extends State<VillageFacilitiesScreen> {
                         facility: item,
                         index: index,
                         coverImageUrl: coverByFacilityId[item.id] ?? '',
+                        iconImageUrl: iconByFacilityId[item.id] ?? '',
                         isAdmin: _isAdmin,
                         onEditCover: _isAdmin
                             ? () => openFacilityCoverPhotosSheet(
@@ -679,7 +682,8 @@ class _FacilityCoverPhotosAdminSheetState
     extends State<_FacilityCoverPhotosAdminSheet> {
   String? _uploadingId;
 
-  Future<void> _pickAndUpload(FacilityInfo facility) async {
+  Future<void> _pickAndUpload(
+      FacilityInfo facility, String field, String label) async {
     setState(() => _uploadingId = facility.id);
     try {
       final url = await pickAndUploadImage(context);
@@ -688,10 +692,12 @@ class _FacilityCoverPhotosAdminSheetState
             .collection('village_institutions')
             .doc('facility_meta_${facility.id}')
             .set({
-          'imageUrl': url,
+          field: url,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
-        if (mounted) AppHelpers.showToast('تم تحديث صورة ${facility.title} ✅');
+        if (mounted) {
+          AppHelpers.showToast('تم تحديث $label ${facility.title} ✅');
+        }
       }
     } catch (e) {
       if (mounted) AppHelpers.showToast('تعذر رفع الصورة: $e');
@@ -731,13 +737,17 @@ class _FacilityCoverPhotosAdminSheetState
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: widget.firestore.collection('village_institutions').snapshots(),
         builder: (context, snap) {
-          final urls = <String, String>{};
+          final coverUrls = <String, String>{};
+          final iconUrls = <String, String>{};
           if (snap.hasData) {
             for (final d in snap.data!.docs) {
               if (d.id.startsWith('facility_meta_')) {
                 final fid = d.id.substring('facility_meta_'.length);
-                final u = (d.data()['imageUrl'] as String? ?? '').trim();
-                if (u.isNotEmpty) urls[fid] = u;
+                final data = d.data();
+                final cover = (data['imageUrl'] as String? ?? '').trim();
+                final icon = (data['iconImageUrl'] as String? ?? '').trim();
+                if (cover.isNotEmpty) coverUrls[fid] = cover;
+                if (icon.isNotEmpty) iconUrls[fid] = icon;
               }
             }
           }
@@ -771,16 +781,17 @@ class _FacilityCoverPhotosAdminSheetState
               ),
               const SizedBox(height: 12),
               ...ordered.map((f) {
-                final url = urls[f.id] ?? '';
+                final coverUrl = coverUrls[f.id] ?? '';
+                final iconUrl = iconUrls[f.id] ?? '';
                 final busy = _uploadingId == f.id;
                 return Card(
                   margin: const EdgeInsets.only(bottom: 10),
                   child: ListTile(
                     leading: ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: url.isNotEmpty
+                      child: iconUrl.isNotEmpty
                           ? CachedNetworkImage(
-                              imageUrl: url,
+                              imageUrl: iconUrl,
                               width: 52,
                               height: 52,
                               fit: BoxFit.cover,
@@ -795,10 +806,12 @@ class _FacilityCoverPhotosAdminSheetState
                     title: Text(f.title,
                         style: const TextStyle(fontWeight: FontWeight.w800)),
                     subtitle: Text(
-                      url.isNotEmpty ? 'صورة مرفوعة ✅' : 'بدون صورة خلفية',
+                      iconUrl.isNotEmpty || coverUrl.isNotEmpty
+                          ? 'الأيقونة: ${iconUrl.isNotEmpty ? 'مرفوعة' : 'افتراضية'} • التفاصيل: ${coverUrl.isNotEmpty ? 'مرفوعة' : 'افتراضية'}'
+                          : 'بدون صور مخصصة',
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: url.isNotEmpty
+                        color: iconUrl.isNotEmpty || coverUrl.isNotEmpty
                             ? const Color(0xFF16A34A)
                             : Colors.grey,
                       ),
@@ -806,20 +819,33 @@ class _FacilityCoverPhotosAdminSheetState
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (url.isNotEmpty)
+                        if (coverUrl.isNotEmpty)
                           IconButton(
                             tooltip: 'إزالة الصورة',
                             icon: const Icon(Icons.delete_outline,
                                 color: Colors.red, size: 20),
                             onPressed: busy ? null : () => _removePhoto(f),
                           ),
+                        IconButton.filledTonal(
+                          tooltip: 'تغيير أيقونة ${f.title}',
+                          onPressed: busy
+                              ? null
+                              : () =>
+                                  _pickAndUpload(f, 'iconImageUrl', 'أيقونة'),
+                          icon: const Icon(Icons.account_circle_rounded,
+                              size: 18),
+                        ),
+                        const SizedBox(width: 4),
                         FilledButton.icon(
                           style: FilledButton.styleFrom(
                             backgroundColor: f.color,
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 6),
                           ),
-                          onPressed: busy ? null : () => _pickAndUpload(f),
+                          onPressed: busy
+                              ? null
+                              : () => _pickAndUpload(
+                                  f, 'imageUrl', 'صورة التفاصيل'),
                           icon: busy
                               ? const SizedBox(
                                   width: 14,
@@ -830,7 +856,10 @@ class _FacilityCoverPhotosAdminSheetState
                                   ),
                                 )
                               : const Icon(Icons.upload_rounded, size: 16),
-                          label: Text(url.isNotEmpty ? 'تغيير' : 'رفع صورة',
+                          label: Text(
+                              coverUrl.isNotEmpty
+                                  ? 'تغيير التفاصيل'
+                                  : 'صورة التفاصيل',
                               style: const TextStyle(fontSize: 11.5)),
                         ),
                       ],
@@ -852,6 +881,7 @@ class _FacilityGridTile extends StatelessWidget {
     required this.facility,
     required this.index,
     required this.coverImageUrl,
+    required this.iconImageUrl,
     required this.isAdmin,
     this.onEditCover,
   });
@@ -859,6 +889,7 @@ class _FacilityGridTile extends StatelessWidget {
   final FacilityInfo facility;
   final int index;
   final String coverImageUrl;
+  final String iconImageUrl;
   final bool isAdmin;
   final VoidCallback? onEditCover;
 
@@ -983,11 +1014,26 @@ class _FacilityGridTile extends StatelessWidget {
                               color: Colors.white.withValues(alpha: 0.25),
                             ),
                           ),
-                          child: Icon(
-                            facility.icon,
-                            size: 22,
-                            color: Colors.white,
-                          ),
+                          child: iconImageUrl.trim().isNotEmpty
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: CachedNetworkImage(
+                                    imageUrl: iconImageUrl,
+                                    width: 30,
+                                    height: 30,
+                                    fit: BoxFit.cover,
+                                    errorWidget: (_, __, ___) => Icon(
+                                      facility.icon,
+                                      size: 22,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                )
+                              : Icon(
+                                  facility.icon,
+                                  size: 22,
+                                  color: Colors.white,
+                                ),
                         ),
                         const Spacer(),
                         if (isAdmin && onEditCover != null)

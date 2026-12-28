@@ -188,7 +188,11 @@ class _NewsScreenState extends State<NewsScreen>
           builder: (context, snapshot) {
             if (!snapshot.hasData) return const _NewsSkeleton();
             final all = (snapshot.data ?? [])
-                .map((j) => NewsItem.fromJson(j, 'cache'))
+                .map((j) => NewsItem.fromJson(
+                      j,
+                      (j['_cacheId'] ?? j['id'] ?? '').toString(),
+                    ))
+                .where((item) => item.id.isNotEmpty)
                 .toList();
             return Scaffold(
               body: ColoredBox(

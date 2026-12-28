@@ -2,7 +2,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
@@ -60,6 +62,7 @@ class _EducationalInstitutionScreenState
       widget.archiveService ?? InstitutionArchiveService();
   late final InstitutionEducationalService? _educationalService =
       _initEduService();
+  late final FirebaseFirestore? _db = _initFirestore();
   late final TabController _tabController =
       TabController(length: 2, vsync: this);
 
@@ -80,6 +83,14 @@ class _EducationalInstitutionScreenState
     if (widget.educationalService != null) return widget.educationalService;
     try {
       return InstitutionEducationalService();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  FirebaseFirestore? _initFirestore() {
+    try {
+      return Firebase.apps.isNotEmpty ? FirebaseFirestore.instance : null;
     } catch (_) {
       return null;
     }
@@ -137,6 +148,10 @@ class _EducationalInstitutionScreenState
 
     final institutionsStream = _contentService?.watchInstitutions() ??
         Stream.value(const <VillageInstitution>[]);
+    final metaStream = _db
+        ?.collection('village_institutions')
+        .doc('facility_meta_${widget.facility.id}')
+        .snapshots();
 
     return Scaffold(
       appBar: QurityAppBar(
@@ -160,96 +175,110 @@ class _EducationalInstitutionScreenState
           ),
         ],
       ),
-      body: StreamBuilder<List<VillageInstitution>>(
-        stream: institutionsStream,
-        builder: (context, instSnap) {
-          if (instSnap.hasError) {
-            return FacilityErrorState(onRetry: () => setState(() {}));
-          }
-          final allInst = instSnap.data ?? const <VillageInstitution>[];
-          final branches =
-              allInst.where((i) => i.type == widget.facility.typeKey).toList();
-
-          return StreamBuilder<List<InstitutionArchiveItem>>(
-            stream:
-                _archiveService.watchByFacilityType(widget.facility.typeKey),
-            builder: (context, archSnap) {
-              if (archSnap.hasError) {
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>?>(
+        stream: metaStream ?? const Stream.empty(),
+        builder: (context, metaSnap) {
+          final meta = metaSnap.data?.data();
+          final coverImage = (meta?['imageUrl'] as String? ?? '').trim();
+          final iconImage = (meta?['iconImageUrl'] as String? ?? '').trim();
+          return StreamBuilder<List<VillageInstitution>>(
+            stream: institutionsStream,
+            builder: (context, instSnap) {
+              if (instSnap.hasError) {
                 return FacilityErrorState(onRetry: () => setState(() {}));
               }
-              final archives =
-                  archSnap.data ?? const <InstitutionArchiveItem>[];
+              final allInst = instSnap.data ?? const <VillageInstitution>[];
+              final branches = allInst
+                  .where((i) => i.type == widget.facility.typeKey)
+                  .toList();
 
-              return Column(
-                children: [
-                  FacilityHeroHeader(
-                    title: widget.facility.title,
-                    subtitle: _isAzhar
-                        ? 'منظومة المعاهد الأزهرية بقرية أبودشيشة'
-                        : 'منظومة التعليم العام والأساسي بقرية أبودشيشة',
-                    description: widget.facility.description,
-                    icon: widget.facility.icon,
-                    color: color,
-                    stats: [
-                      FacilityHeroStat(Icons.apartment_rounded,
-                          '${branches.length} $_branchesTitle'),
-                      FacilityHeroStat(Icons.photo_library_outlined,
-                          '${archives.length} صورة وفعالية'),
-                      FacilityHeroStat(
-                          Icons.schedule_rounded, widget.facility.workingHours),
-                    ],
-                  ),
-                  Container(
-                    margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.06)
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: TabBar(
-                      controller: _tabController,
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      dividerColor: Colors.transparent,
-                      indicator: BoxDecoration(
+              return StreamBuilder<List<InstitutionArchiveItem>>(
+                stream: _archiveService
+                    .watchByFacilityType(widget.facility.typeKey),
+                builder: (context, archSnap) {
+                  if (archSnap.hasError) {
+                    return FacilityErrorState(onRetry: () => setState(() {}));
+                  }
+                  final archives =
+                      archSnap.data ?? const <InstitutionArchiveItem>[];
+
+                  return Column(
+                    children: [
+                      FacilityHeroHeader(
+                        title: widget.facility.title,
+                        subtitle: _isAzhar
+                            ? 'منظومة المعاهد الأزهرية بقرية أبودشيشة'
+                            : 'منظومة التعليم العام والأساسي بقرية أبودشيشة',
+                        description: widget.facility.description,
+                        icon: widget.facility.icon,
                         color: color,
-                        borderRadius: BorderRadius.circular(12),
+                        coverImageUrl: coverImage,
+                        iconImageUrl: iconImage,
+                        stats: [
+                          FacilityHeroStat(Icons.apartment_rounded,
+                              '${branches.length} $_branchesTitle'),
+                          FacilityHeroStat(Icons.photo_library_outlined,
+                              '${archives.length} صورة وفعالية'),
+                          FacilityHeroStat(Icons.schedule_rounded,
+                              widget.facility.workingHours),
+                        ],
                       ),
-                      labelColor: Colors.white,
-                      unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-                      labelStyle: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12.5,
+                      Container(
+                        margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: TabBar(
+                          controller: _tabController,
+                          indicatorSize: TabBarIndicatorSize.tab,
+                          dividerColor: Colors.transparent,
+                          indicator: BoxDecoration(
+                            color: color,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          labelColor: Colors.white,
+                          unselectedLabelColor:
+                              theme.colorScheme.onSurfaceVariant,
+                          labelStyle: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                          ),
+                          tabs: [
+                            Tab(text: '$_branchesTitle (${branches.length})'),
+                            Tab(
+                                text:
+                                    'الأرشيف والفاعليات (${archives.length})'),
+                          ],
+                        ),
                       ),
-                      tabs: [
-                        Tab(text: '$_branchesTitle (${branches.length})'),
-                        Tab(text: 'الأرشيف والفاعليات (${archives.length})'),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildBranchesTab(
-                          theme: theme,
-                          color: color,
-                          branches: branches,
-                          archives: archives,
-                          loading: instSnap.connectionState ==
-                                  ConnectionState.waiting &&
-                              !instSnap.hasData,
+                      Expanded(
+                        child: TabBarView(
+                          controller: _tabController,
+                          children: [
+                            _buildBranchesTab(
+                              theme: theme,
+                              color: color,
+                              branches: branches,
+                              archives: archives,
+                              loading: instSnap.connectionState ==
+                                      ConnectionState.waiting &&
+                                  !instSnap.hasData,
+                            ),
+                            _buildArchiveTab(
+                              theme: theme,
+                              color: color,
+                              branches: branches,
+                              archives: archives,
+                            ),
+                          ],
                         ),
-                        _buildArchiveTab(
-                          theme: theme,
-                          color: color,
-                          branches: branches,
-                          archives: archives,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                      ),
+                    ],
+                  );
+                },
               );
             },
           );

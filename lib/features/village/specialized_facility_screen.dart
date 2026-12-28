@@ -243,6 +243,7 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
           }
           final meta = metaSnap.data?.data();
           final coverImage = (meta?['imageUrl'] as String? ?? '').trim();
+          final iconImage = (meta?['iconImageUrl'] as String? ?? '').trim();
           final desc = (meta?['description'] as String? ?? '').trim().isNotEmpty
               ? (meta!['description'] as String).trim()
               : f.description;
@@ -287,6 +288,7 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
                   _buildIdentityHero(
                     color: color,
                     coverImage: coverImage,
+                    iconImage: iconImage,
                   ),
                   if (f.id == 'mosques')
                     Expanded(
@@ -401,6 +403,7 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
   Widget _buildIdentityHero({
     required Color color,
     required String coverImage,
+    String iconImage = '',
   }) {
     final f = widget.facility;
     return FacilityHeroHeader(
@@ -410,6 +413,7 @@ class _SpecializedFacilityScreenState extends State<SpecializedFacilityScreen>
       icon: f.icon,
       color: color,
       coverImageUrl: coverImage,
+      iconImageUrl: iconImage,
       onCoverTap: coverImage.isEmpty
           ? null
           : () => _showFullScreenImage(context, coverImage, title: f.title),

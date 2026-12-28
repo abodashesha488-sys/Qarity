@@ -14,6 +14,7 @@ class FacilityHeroHeader extends StatelessWidget {
     required this.color,
     this.stats = const [],
     this.coverImageUrl = '',
+    this.iconImageUrl = '',
     this.onCoverTap,
     this.trailing,
   });
@@ -25,6 +26,7 @@ class FacilityHeroHeader extends StatelessWidget {
   final Color color;
   final List<FacilityHeroStat> stats;
   final String coverImageUrl;
+  final String iconImageUrl;
   final VoidCallback? onCoverTap;
   final Widget? trailing;
 
@@ -86,7 +88,19 @@ class FacilityHeroHeader extends StatelessWidget {
                           color: Colors.white.withValues(alpha: .18),
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        child: Icon(icon, color: Colors.white, size: 26),
+                        child: iconImageUrl.trim().isNotEmpty
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: CachedNetworkImage(
+                                  imageUrl: iconImageUrl,
+                                  width: 42,
+                                  height: 42,
+                                  fit: BoxFit.cover,
+                                  errorWidget: (_, __, ___) =>
+                                      Icon(icon, color: Colors.white, size: 26),
+                                ),
+                              )
+                            : Icon(icon, color: Colors.white, size: 26),
                       ),
                       const SizedBox(width: 11),
                       Expanded(
@@ -152,7 +166,16 @@ class FacilityHeroHeader extends StatelessWidget {
         ),
       ),
       child: Center(
-        child: Icon(icon, size: 72, color: Colors.white.withValues(alpha: .12)),
+        child: iconImageUrl.trim().isNotEmpty
+            ? CachedNetworkImage(
+                imageUrl: iconImageUrl,
+                width: 90,
+                height: 90,
+                fit: BoxFit.cover,
+                errorWidget: (_, __, ___) => Icon(icon,
+                    size: 72, color: Colors.white.withValues(alpha: .12)),
+              )
+            : Icon(icon, size: 72, color: Colors.white.withValues(alpha: .12)),
       ),
     );
   }
