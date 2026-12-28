@@ -1,7 +1,7 @@
 {
-    "versionCode":  60,
-    "versionName":  "1.6.0",
+    "versionCode":  61,
+    "versionName":  "1.6.1",
     "apkUrl":  "https://github.com/abodashesha488-sys/Qarity/releases/latest/download/Qarity.apk",
     "forceUpdate":  false,
-    "releaseNotes":  "feat: complete facility modal redesign"
+    "releaseNotes":  "feat: إضافة ميزة جديدة"
 }
