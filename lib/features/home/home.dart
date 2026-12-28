@@ -441,14 +441,17 @@ class _HomeContentState extends State<HomeContent> {
   late final Stream<List<ForumPost>> _postsStream =
       ForumService().getPostsStream(limit: 5);
 
-  // تمت إزالة مؤقت الدقيقـة الذي كان يستدعي setState كل 60 ثانية
-  // ويCause إعادة بناء كاملة للصفحة واستهلاكFirestore بدون داعٍ.
-  // شارات العروض والأسعار تُحدّث تلقائياً عبر Streams Firestore عند تعديل الوثيقة.
+  // العرض ينتهي بمرور الوقت دون تغيير وثيقة Firestore؛ نبض خفيف كل دقيقة
+  // يعيد بناء البطاقات محلياً فقط كي تختفي الشارة والسعر المخفض في وقتهما.
+  Timer? _offerTicker;
   bool _dismissedSeasonalGreeting = false;
 
   @override
   void initState() {
     super.initState();
+    _offerTicker = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkAndSendSeasonalGreeting();
     });
@@ -456,6 +459,7 @@ class _HomeContentState extends State<HomeContent> {
 
   @override
   void dispose() {
+    _offerTicker?.cancel();
     super.dispose();
   }
 

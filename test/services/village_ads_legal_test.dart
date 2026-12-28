@@ -99,7 +99,8 @@ void main() {
         'isApproved': true,
         'createdAt': now,
       });
-      await fake.collection('village_ads')
+      await fake
+          .collection('village_ads')
           .add({'title': 'معلّق', 'isApproved': false});
       final ads = await svc.watchApproved().first;
       expect(ads.map((a) => a.title).toList(), ['جديد معتمد', 'قديم معتمد']);
@@ -107,7 +108,8 @@ void main() {
 
     test('وثيقة بلا createdAt لا تختفي من الدليل', () async {
       final fake = FakeFirebaseFirestore();
-      await fake.collection('village_ads')
+      await fake
+          .collection('village_ads')
           .add({'title': 'بلا تاريخ', 'isApproved': true});
       final ads = await VillageAdService(fake).watchApproved().first;
       expect(ads.single.title, 'بلا تاريخ');
@@ -139,7 +141,9 @@ void main() {
       });
       final stored = (await ref.get()).data()!;
       await svc.update(
-          ref.id, VillageAd.fromJson(stored, ref.id).copyWith(description: 'نبذة جديدة'));
+          ref.id,
+          VillageAd.fromJson(stored, ref.id)
+              .copyWith(description: 'نبذة جديدة'));
       final data = (await ref.get()).data()!;
       expect(data['description'], 'نبذة جديدة');
       // البند ٨: التعديل محتوى جديد فلا يُنشر بلا مراجعة الأدمن.
@@ -148,7 +152,8 @@ void main() {
     });
 
     test('getById بمعرّف فارغ لا يلمس Firestore', () async {
-      expect(await VillageAdService(FakeFirebaseFirestore()).getById(''), isNull);
+      expect(
+          await VillageAdService(FakeFirebaseFirestore()).getById(''), isNull);
     });
   });
 
@@ -308,7 +313,8 @@ void main() {
       await sub.cancel();
     });
 
-    test('تبديل التبويب إلى «تسجيلي» ثم العودة إلى الدليل لا يُبقي الشاشة دوّارة',
+    test(
+        'تبديل التبويب إلى «تسجيلي» ثم العودة إلى الدليل لا يُبقي الشاشة دوّارة',
         () async {
       final fake = FakeFirebaseFirestore();
       final svc = LawyerService(fake);
@@ -371,7 +377,8 @@ void main() {
 
       await svc.submitAnswer(ref.id, 'حسب الشريعة والقانون المصري');
 
-      final snap = await fake.collection('legal_consultations').doc(ref.id).get();
+      final snap =
+          await fake.collection('legal_consultations').doc(ref.id).get();
       expect(snap.data()?['answer'], 'حسب الشريعة والقانون المصري');
       expect(snap.data()?['isApproved'], isTrue);
     });
@@ -398,7 +405,8 @@ void main() {
       expect(kLegalReferenceTopics.length, greaterThan(14));
     });
 
-    test('نصوص المرجع عربية خالصة: لا حرف لاتيني في عنوان أو ملخّص أو نقطة', () {
+    test('نصوص المرجع عربية خالصة: لا حرف لاتيني في عنوان أو ملخّص أو نقطة',
+        () {
       final latin = RegExp(
         '['
         '${String.fromCharCode(65)}-${String.fromCharCode(90)}'
@@ -486,19 +494,22 @@ void main() {
       );
     });
 
-    test('الشاشة الرئيسية: المستشار بعد الفنيين والمنشآت بعد المزارع والإعلانات بعدها', () {
+    test(
+        'الشاشة الرئيسية: المستشار بعد الفنيين والمنشآت بعد المزارع والإعلانات بعدها',
+        () {
       final home = src('lib/features/home/home.dart');
       final start = home.indexOf('static const _services = [');
       final block = home.substring(start, home.indexOf('];', start));
       final tiles = RegExp(
-              r"_ServiceItem\('([^']+)',\s*AppRoutes\.(\w+),\s*'([^']+)'\)")
+              r"_ServiceItem\(\s*'([^']+)',\s*AppRoutes\.(\w+),\s*'([^']+)'\)")
           .allMatches(block)
           .map((m) => '${m.group(2)}|${m.group(1)}|${m.group(3)}')
           .toList();
       expect(tiles.length, 17);
       expect(tiles[5], 'legalAdvisor|مستشار القرية|assets/images/low.jpg');
       expect(tiles[8], startsWith('farmerServices|'));
-      expect(tiles[9], 'villageFacilities|منشأة القرية|assets/images/bilding.jpg');
+      expect(
+          tiles[9], 'villageFacilities|منشآت القرية|assets/images/bilding.jpg');
       expect(tiles[10], 'villageAds|إعلانات القرية|assets/images/ealan.jpg');
       expect(tiles[4], startsWith('techniciansDirectory|'));
       expect(tiles[11], startsWith('lostItems|'));
@@ -537,7 +548,8 @@ void main() {
     });
 
     test('ممرّيف الإشعار يفتح الإعلان والمحامي مباشرة', () {
-      final open = src('lib/features/notifications/notification_open_screen.dart');
+      final open =
+          src('lib/features/notifications/notification_open_screen.dart');
       expect(open, contains("case 'village_ads'"));
       expect(open, contains('AppRoutes.villageAdDetail'));
       expect(open, contains("case 'lawyers'"));

@@ -41,8 +41,8 @@ void main() {
           AppRoutes.educationalServices);
       expect(AppRoutes.routeForProviderCategory(null),
           AppRoutes.techniciansDirectory);
-      expect(
-          AppRoutes.routeForProviderCategory(''), AppRoutes.techniciansDirectory);
+      expect(AppRoutes.routeForProviderCategory(''),
+          AppRoutes.techniciansDirectory);
     });
 
     test('لا بوّابة جامعة ولا مسار بالوسائط في الكود', () {
@@ -82,10 +82,13 @@ void main() {
           reason: 'الشاشة المحذوفة لا ذكر لها في البوابة');
       // الخدمات خمس بعد إلغاء «عمال ومعدات» — ومساراتها الباقية لم تتغيّر.
       final start = farmer.indexOf('static const _services = [');
-      expect(start, greaterThan(-1), reason: 'البوابة تبنى من قائمة واحدة ثابتة');
+      expect(start, greaterThan(-1),
+          reason: 'البوابة تبنى من قائمة واحدة ثابتة');
       final block = farmer.substring(start, farmer.indexOf('];', start));
-      final tiles =
-          RegExp(r"title: '([^']+)'").allMatches(block).map((m) => m.group(1)!).toList();
+      final tiles = RegExp(r"title: '([^']+)'")
+          .allMatches(block)
+          .map((m) => m.group(1)!)
+          .toList();
       expect(tiles, hasLength(5));
       expect(tiles, isNot(contains('عمال ومعدات')),
           reason: 'الصفحة أُلغيت ببوابتها');
@@ -103,9 +106,10 @@ void main() {
     test('ترتيب بلاطات الشبكة الرئيسية وأسمائها حرفيًا', () {
       final home = src('lib/features/home/home.dart');
       final start = home.indexOf('static const _services = [');
-      expect(start, greaterThan(-1), reason: 'الشبكة تبنى من قائمة واحدة ثابتة');
+      expect(start, greaterThan(-1),
+          reason: 'الشبكة تبنى من قائمة واحدة ثابتة');
       final block = home.substring(start, home.indexOf('];', start));
-      final tiles = RegExp(r"_ServiceItem\('([^']+)',\s*AppRoutes\.(\w+)")
+      final tiles = RegExp(r"_ServiceItem\(\s*'([^']+)',\s*AppRoutes\.(\w+)")
           .allMatches(block)
           .map((m) => '${m.group(2)}|${m.group(1)}')
           .toList();
@@ -121,7 +125,7 @@ void main() {
           'medical|الخدمات الطبية',
           'educationalServices|الخدمات التعليمية',
           'farmerServices|خدمات المزارع',
-          'villageFacilities|منشأة القرية',
+          'villageFacilities|منشآت القرية',
           'villageAds|إعلانات القرية',
           'lostItems|المفقودات',
           'phoneDirectory|دليل الهاتف',
@@ -131,7 +135,8 @@ void main() {
           'aboutApp|حول التطبيق',
         ],
       );
-      expect(tiles.toSet().length, tiles.length, reason: 'لا صفحة تتكرر ولا تُفقد');
+      expect(tiles.toSet().length, tiles.length,
+          reason: 'لا صفحة تتكرر ولا تُفقد');
     });
 
     test('لوحة الإدارة تسمّي الصفحة التي سيظهر فيها السجل', () {
@@ -150,11 +155,13 @@ void main() {
 
     test('أماكن الإعلانات تعدّ الصفحات الثلاث بلا بوّابة', () {
       final keys = kPromoPlacements.map((p) => p.key).toList();
-      expect(keys, containsAll(<String>[
-        'svc_technicians',
-        'svc_agricultural',
-        'svc_educational',
-      ]));
+      expect(
+          keys,
+          containsAll(<String>[
+            'svc_technicians',
+            'svc_agricultural',
+            'svc_educational',
+          ]));
       expect(keys, isNot(contains('services')));
       expect(promoKeyForRoute(AppRoutes.techniciansDirectory, null),
           'svc_technicians');

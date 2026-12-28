@@ -29,7 +29,8 @@ void main() {
   final routesSrc = src('lib/routes/app_routes.dart');
   final notif = src('lib/features/settings/notifications.dart');
 
-  final drawerBlock = slice(home, 'class HomeDrawer', 'Future<void> _checkForUpdate');
+  final drawerBlock =
+      slice(home, 'class HomeDrawer', 'Future<void> _checkForUpdate');
   final gridBlock = slice(
       slice(home, 'class ModernServiceGrid', 'class _ServiceItem'),
       'static const _services = [',
@@ -40,7 +41,7 @@ void main() {
 
   group('القائمة الجانبية تواكب شبكة الرئيسية', () {
     test('شبكة الخدمات سبعة عشر بلاطة كما هي', () {
-      expect(RegExp(r"_ServiceItem\('").allMatches(gridBlock).length, 17);
+      expect(RegExp(r"_ServiceItem\(\s*'").allMatches(gridBlock).length, 17);
     });
 
     test('كل مسار في شبكة الرئيسية له مدخل في القائمة الجانبية', () {
@@ -54,7 +55,8 @@ void main() {
         final inMap = RegExp('\\b$name:').hasMatch(routesMap);
         final generated2 = generated.contains('settings.name == $name');
         expect(inMap || generated2, isTrue,
-            reason: 'المسار $name غير مسجّل في AppRoutes.routes ولا في onGenerateRoute');
+            reason:
+                'المسار $name غير مسجّل في AppRoutes.routes ولا في onGenerateRoute');
       }
     });
 
@@ -65,7 +67,7 @@ void main() {
         'الخدمات الطبية',
         'الخدمات التعليمية',
         'خدمات المزارع',
-        'منشأة القرية',
+        'منشآت القرية',
         'إعلانات القرية',
         'المفقودات',
         'ركن الأطفال',
@@ -76,7 +78,8 @@ void main() {
       }
     });
 
-    test('التسمية القديمة «حوارات المندرة» لا تعود إلى القائمة ولا إلى القنوات', () {
+    test('التسمية القديمة «حوارات المندرة» لا تعود إلى القائمة ولا إلى القنوات',
+        () {
       // العنوان في الرئيسية نفسها (`_SectionHead` لقسم المندرة) وفي شاشة المندرة
       // اسمٌ لتلك الشاشة لا للقائمة الجانبية، فالعقد على الموضعين المعدّلين فقط.
       expect(drawerBlock, isNot(contains('حوارات المندرة')));
@@ -121,7 +124,10 @@ void main() {
     });
 
     test('مفتاح التفضيل المحفوظ على الأجهزة لم يتغيّر', () {
-      expect(notif, contains(r"static String _key(String topic) => 'notif_pref_$topic';"));
+      expect(
+          notif,
+          contains(
+              r"static String _key(String topic) => 'notif_pref_$topic';"));
     });
 
     test('كل قسم يُبَثّ على موضوع مسمّى في وصف قناته', () {
