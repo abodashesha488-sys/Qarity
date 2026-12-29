@@ -1,7 +1,7 @@
 {
-    "versionCode":  62,
-    "versionName":  "1.6.2",
+    "versionCode":  63,
+    "versionName":  "1.6.3",
     "apkUrl":  "https://github.com/abodashesha488-sys/Qarity/releases/latest/download/Qarity.apk",
     "forceUpdate":  false,
-    "releaseNotes":  "إصلاح ظهور التعليقات وإضافة صور منشآت القرية"
+    "releaseNotes":  "إصلاح نهائي لظهور تعليقات المندرة والأخبار وإضافة التعليقات"
 }

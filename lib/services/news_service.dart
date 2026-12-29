@@ -122,7 +122,10 @@ class NewsService {
     String? replyToUser,
   }) async {
     final user = _auth.currentUser;
-    if (user != null) {
+    if (user == null || newsId.trim().isEmpty || text.trim().isEmpty) {
+      throw StateError('يجب تسجيل الدخول وإدخال تعليق صحيح');
+    }
+    {
       final userDoc = await _firestore.collection('users').doc(user.uid).get();
       final data = userDoc.data() ?? const <String, dynamic>{};
       final pname = (data['name'] as String? ?? '').trim();
@@ -147,10 +150,13 @@ class NewsService {
           'replyToUser': replyToUser,
         'createdAt': Timestamp.now(),
       });
-      await _firestore
-          .collection('news')
-          .doc(newsId)
-          .update({'comments': FieldValue.increment(1)});
+      // العداد حقل مساعد فقط؛ فشل تحديثه لا يلغي التعليق المكتوب.
+      try {
+        await _firestore
+            .collection('news')
+            .doc(newsId)
+            .update({'comments': FieldValue.increment(1)});
+      } catch (_) {}
     }
   }
 

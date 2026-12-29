@@ -699,7 +699,11 @@ class _HomeContentState extends State<HomeContent> {
             );
           }
           final all = (snapshot.data ?? [])
-              .map((j) => NewsItem.fromJson(j, 'cache'))
+              .map((j) => NewsItem.fromJson(
+                    j,
+                    (j['_cacheId'] ?? j['id'] ?? '').toString(),
+                  ))
+              .where((item) => item.id.isNotEmpty)
               .toList();
           return list(all);
         },
@@ -802,7 +806,11 @@ class _HomeContentState extends State<HomeContent> {
             );
           }
           final all = (snapshot.data ?? [])
-              .map((j) => ForumPost.fromJson(j, 'cache'))
+              .map((j) => ForumPost.fromJson(
+                    j,
+                    (j['_cacheId'] ?? j['id'] ?? '').toString(),
+                  ))
+              .where((post) => post.id.isNotEmpty)
               .toList();
           return list(all);
         },

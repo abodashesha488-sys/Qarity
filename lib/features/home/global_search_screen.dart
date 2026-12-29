@@ -191,8 +191,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             .toList();
       }
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 2. منتجات السوق
     try {
@@ -212,15 +212,15 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             .toList();
       }
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 3. محلات القرية
     try {
       _shops = await ShopService().getApprovedShops();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 3.1 تبرعات وتكافل السوق
     try {
@@ -229,12 +229,11 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           .where('isApproved', isEqualTo: true)
           .limit(80)
           .get();
-      _donations = snap.docs
-          .map((d) => Donation.fromJson(d.data(), d.id))
-          .toList();
+      _donations =
+          snap.docs.map((d) => Donation.fromJson(d.data(), d.id)).toList();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 3.2 سلع السوق المطلوبة
     try {
@@ -243,12 +242,11 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           .where('isApproved', isEqualTo: true)
           .limit(80)
           .get();
-      _buyRequests = snap.docs
-          .map((d) => BuyRequest.fromJson(d.data(), d.id))
-          .toList();
+      _buyRequests =
+          snap.docs.map((d) => BuyRequest.fromJson(d.data(), d.id)).toList();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 4. الأخبار
     try {
@@ -262,68 +260,67 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             .where('isApproved', isEqualTo: true)
             .limit(100)
             .get();
-        _news = snap.docs
-            .map((d) => NewsItem.fromJson(d.data(), d.id))
-            .toList();
+        _news =
+            snap.docs.map((d) => NewsItem.fromJson(d.data(), d.id)).toList();
       }
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 5. الأطباء والخدمات الطبية
     try {
-      _centerClinics =
-          await MedicalCenterService().getClinicsStream().first;
+      _centerClinics = await MedicalCenterService().getClinicsStream().first;
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
     try {
-      _villageClinics =
-          await VillageClinicService().getApprovedStream().first;
+      _villageClinics = await VillageClinicService().getApprovedStream().first;
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
     try {
       _pharmacies = await PharmacyService().getApprovedStream().first;
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
     try {
       _medicalLabs = await MedicalLabService().getApprovedStream().first;
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
     try {
       _opticalShops = await OpticalShopService().getApprovedStream().first;
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
     try {
       final snap = await fs
           .collection('blood_requests')
           .where('isApproved', isEqualTo: true)
           .limit(60)
           .get();
-      _bloodRequests = snap.docs
-          .map((d) => BloodRequest.fromJson(d.data(), d.id))
-          .toList();
+      _bloodRequests =
+          snap.docs.map((d) => BloodRequest.fromJson(d.data(), d.id)).toList();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 6. الحرفيون والخدمات (فنيين - زراعية - تعليمية)
     try {
       final provSvc = ServiceProviderService();
-      final techs =
-          await provSvc.getApprovedByCategory(ServiceCategory.technicians).first;
-      final agris =
-          await provSvc.getApprovedByCategory(ServiceCategory.agricultural).first;
-      final edus =
-          await provSvc.getApprovedByCategory(ServiceCategory.educational).first;
+      final techs = await provSvc
+          .getApprovedByCategory(ServiceCategory.technicians)
+          .first;
+      final agris = await provSvc
+          .getApprovedByCategory(ServiceCategory.agricultural)
+          .first;
+      final edus = await provSvc
+          .getApprovedByCategory(ServiceCategory.educational)
+          .first;
       _serviceProviders = [...techs, ...agris, ...edus];
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 7. المناسبات
     try {
@@ -332,12 +329,11 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           .where('isApproved', isEqualTo: true)
           .limit(80)
           .get();
-      _occasions = snap.docs
-          .map((d) => Occasion.fromJson(d.data(), d.id))
-          .toList();
+      _occasions =
+          snap.docs.map((d) => Occasion.fromJson(d.data(), d.id)).toList();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 8. سجل العزاء
     try {
@@ -346,19 +342,22 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           .where('isApproved', isEqualTo: true)
           .limit(80)
           .get();
-      _obituaries = snap.docs
-          .map((d) => Obituary.fromJson(d.data(), d.id))
-          .toList();
+      _obituaries =
+          snap.docs.map((d) => Obituary.fromJson(d.data(), d.id)).toList();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 9. مندرة القرية (تحميل المنشورات المعتمدة كاملة دون حجب بالليميت)
     try {
       final postsJson = await CacheService.getForumPosts();
       if (postsJson != null && postsJson.isNotEmpty) {
         _forumPosts = postsJson
-            .map((j) => ForumPost.fromJson(j, j['id'] ?? ''))
+            .map((j) => ForumPost.fromJson(
+                  j,
+                  (j['_cacheId'] ?? j['id'] ?? '').toString(),
+                ))
+            .where((post) => post.id.isNotEmpty)
             .toList();
       } else {
         final snap = await fs
@@ -366,13 +365,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             .where('isApproved', isEqualTo: true)
             .limit(120)
             .get();
-        _forumPosts = snap.docs
-            .map((d) => ForumPost.fromJson(d.data(), d.id))
-            .toList();
+        _forumPosts =
+            snap.docs.map((d) => ForumPost.fromJson(d.data(), d.id)).toList();
       }
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 10. المفقودات
     try {
@@ -381,12 +379,11 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           .where('isApproved', isEqualTo: true)
           .limit(80)
           .get();
-      _lostItems = snap.docs
-          .map((d) => LostItem.fromJson(d.data(), d.id))
-          .toList();
+      _lostItems =
+          snap.docs.map((d) => LostItem.fromJson(d.data(), d.id)).toList();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 11. إعلانات القرية
     try {
@@ -395,12 +392,11 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           .where('isApproved', isEqualTo: true)
           .limit(80)
           .get();
-      _villageAds = snap.docs
-          .map((d) => VillageAd.fromJson(d.data(), d.id))
-          .toList();
+      _villageAds =
+          snap.docs.map((d) => VillageAd.fromJson(d.data(), d.id)).toList();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 12. سجل المحامين والاستشارات
     try {
@@ -409,12 +405,10 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           .where('isApproved', isEqualTo: true)
           .limit(60)
           .get();
-      _lawyers = snap.docs
-          .map((d) => Lawyer.fromJson(d.data(), d.id))
-          .toList();
+      _lawyers = snap.docs.map((d) => Lawyer.fromJson(d.data(), d.id)).toList();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
     try {
       final snap = await fs
           .collection('legal_consultations')
@@ -425,8 +419,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           .map((d) => LegalConsultation.fromJson(d.data(), d.id))
           .toList();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     // 13. أرقام الطوارئ
     try {
@@ -435,8 +429,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           .map((d) => EmergencyContact.fromJson(d.data(), d.id))
           .toList();
     } catch (e) {
-        debugPrint('[GlobalSearch] ignored error: $e');
-      }
+      debugPrint('[GlobalSearch] ignored error: $e');
+    }
 
     if (mounted) {
       setState(() => _loading = false);
@@ -471,15 +465,27 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
   }
 
   static bool _matches(String? text, String query) {
-    if (text == null || text.trim().isEmpty || query.trim().isEmpty) return false;
+    if (text == null || text.trim().isEmpty || query.trim().isEmpty) {
+      return false;
+    }
     final cleanText = _norm(text);
     final cleanQuery = _norm(query);
     if (cleanText.contains(cleanQuery)) return true;
 
     // استبعاد الكلمات الزائدة العامة
     const stopWords = {
-      'في', 'من', 'علي', 'على', 'عن', 'مع', 'او', 'و',
-      'القريه', 'قريه', 'ابوديشيشه', 'مركز'
+      'في',
+      'من',
+      'علي',
+      'على',
+      'عن',
+      'مع',
+      'او',
+      'و',
+      'القريه',
+      'قريه',
+      'ابوديشيشه',
+      'مركز'
     };
     final tokens = cleanQuery
         .split(RegExp(r'\s+'))
@@ -510,22 +516,26 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     // خدمات ومبادرات القرية التجارية (صفقات اليوم / إشتريلي / إتسوقلي)
     if (_selectedFilter == SearchCategoryFilter.all ||
         _selectedFilter == SearchCategoryFilter.market) {
-      if (_matches('صفقة اليوم صفقات الشراء الجماعي تخفيضات جملة وتكلفة عروض', q) ||
+      if (_matches(
+              'صفقة اليوم صفقات الشراء الجماعي تخفيضات جملة وتكلفة عروض', q) ||
           _matches('شراء جماعي حجز حصص', q)) {
         list.add(const GlobalSearchResultItem(
           title: 'صفقات اليوم بسعر الجملة والتكلفة',
-          subtitle: 'مبادرة الشراء الجماعي لأهالي القرية بأسعار التكلفة ودون أرباح',
+          subtitle:
+              'مبادرة الشراء الجماعي لأهالي القرية بأسعار التكلفة ودون أرباح',
           category: 'مبادرات القرية',
           icon: Icons.local_fire_department_rounded,
           accentColor: Color(0xFFD97706),
           route: AppRoutes.groupDeals,
         ));
       }
-      if (_matches('اشتريلي إشتريلي طلب شراء مندوب توصيل سريع روشتة صيدلية', q) ||
+      if (_matches(
+              'اشتريلي إشتريلي طلب شراء مندوب توصيل سريع روشتة صيدلية', q) ||
           _matches('مندوب القرية توصيل طلبات', q)) {
         list.add(GlobalSearchResultItem(
           title: 'خدمة إشتريلي (مندوب القرية السريع)',
-          subtitle: 'شراء وتوصيل فوري لكافة احتياجاتك مع فاتورة المحل الأصلية الورقية',
+          subtitle:
+              'شراء وتوصيل فوري لكافة احتياجاتك مع فاتورة المحل الأصلية الورقية',
           category: 'خدمات التوصيل',
           icon: Icons.delivery_dining_rounded,
           accentColor: const Color(0xFF2563EB),
@@ -539,11 +549,14 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           },
         ));
       }
-      if (_matches('اتسوقلي إتسوقلي تسوق سوق الجمعة المعصرة بلقاس خضار فاكهة طلبات اسبوعية', q) ||
+      if (_matches(
+              'اتسوقلي إتسوقلي تسوق سوق الجمعة المعصرة بلقاس خضار فاكهة طلبات اسبوعية',
+              q) ||
           _matches('تسوق الأسواق اسواق', q)) {
         list.add(GlobalSearchResultItem(
           title: 'خدمة إتسوقلي (تسوق أسواق القرية والمجاورة)',
-          subtitle: 'تسوق طلبات سوق الجمعة والأسواق المجاورة بأمانة واشتراكات دورية',
+          subtitle:
+              'تسوق طلبات سوق الجمعة والأسواق المجاورة بأمانة واشتراكات دورية',
           category: 'خدمات التسوق',
           icon: Icons.shopping_basket_rounded,
           accentColor: const Color(0xFF16A34A),
@@ -557,10 +570,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           },
         ));
       }
-      if (_matches('وصلني وصّلني توك توك تكتوك سياره سيارة توصيل مشوار رحلة سائق', q)) {
+      if (_matches(
+          'وصلني وصّلني توك توك تكتوك سياره سيارة توصيل مشوار رحلة سائق', q)) {
         list.add(GlobalSearchResultItem(
           title: 'خدمة وصّلني (سيارة خاصة أو توك توك)',
-          subtitle: 'احجز توصيلة فورية أو لموعد مسبق داخل القرية وللمدن المجاورة',
+          subtitle:
+              'احجز توصيلة فورية أو لموعد مسبق داخل القرية وللمدن المجاورة',
           category: 'خدمات التوصيل',
           icon: Icons.local_taxi_rounded,
           accentColor: const Color(0xFF7C3AED),
@@ -587,7 +602,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             _matchesPhone(e.phone, q)) {
           list.add(GlobalSearchResultItem(
             title: e.name,
-            subtitle: '${e.title}${e.job != null && e.job!.isNotEmpty ? ' · ${e.job}' : ''} · ${e.phone}',
+            subtitle:
+                '${e.title}${e.job != null && e.job!.isNotEmpty ? ' · ${e.job}' : ''} · ${e.phone}',
             category: 'دليل الهاتف',
             icon: Icons.contact_phone_rounded,
             accentColor: const Color(0xFF0288D1),
@@ -627,7 +643,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             _matches(q, 'دكتور')) {
           list.add(GlobalSearchResultItem(
             title: c.name,
-            subtitle: 'المركز الطبي الخيري · ${c.specialty}${c.doctorName.isNotEmpty ? ' · د. ${c.doctorName}' : ''}',
+            subtitle:
+                'المركز الطبي الخيري · ${c.specialty}${c.doctorName.isNotEmpty ? ' · د. ${c.doctorName}' : ''}',
             category: 'المركز الطبي',
             icon: Icons.local_hospital_rounded,
             accentColor: const Color(0xFF00695C),
@@ -819,7 +836,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               : (p.imageUrls.isNotEmpty ? p.imageUrls.first : null);
           list.add(GlobalSearchResultItem(
             title: p.name,
-            subtitle: '${p.price.toStringAsFixed(0)} ج.م · ${p.category} · ${p.sellerName}',
+            subtitle:
+                '${p.price.toStringAsFixed(0)} ج.م · ${p.category} · ${p.sellerName}',
             category: 'منتج في السوق',
             icon: Icons.shopping_bag_rounded,
             accentColor: const Color(0xFF6A1B9A),
@@ -885,7 +903,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             _matchesPhone(br.contactPhone, q)) {
           list.add(GlobalSearchResultItem(
             title: br.title,
-            subtitle: 'سلعة مطلوبة · ${br.budget.isNotEmpty ? 'الميزانية: ${br.budget} ج.م · ' : ''}${br.statusLabel}',
+            subtitle:
+                'سلعة مطلوبة · ${br.budget.isNotEmpty ? 'الميزانية: ${br.budget} ج.م · ' : ''}${br.statusLabel}',
             category: 'سلع مطلوبة',
             icon: Icons.production_quantity_limits_rounded,
             accentColor: const Color(0xFF1565C0),
@@ -948,7 +967,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             _matchesPhone(va.phone, q)) {
           list.add(GlobalSearchResultItem(
             title: va.title,
-            subtitle: 'إعلان مبوب · ${va.kindLabel} · ${va.businessName.isNotEmpty ? va.businessName : va.userName}',
+            subtitle:
+                'إعلان مبوب · ${va.kindLabel} · ${va.businessName.isNotEmpty ? va.businessName : va.userName}',
             category: 'إعلانات القرية',
             icon: Icons.campaign_rounded,
             accentColor: const Color(0xFFE65100),
@@ -975,7 +995,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             _matchesPhone(law.phone, q)) {
           list.add(GlobalSearchResultItem(
             title: law.name,
-            subtitle: 'محامٍ · ${law.specializationsLine.isNotEmpty ? law.specializationsLine : law.office}',
+            subtitle:
+                'محامٍ · ${law.specializationsLine.isNotEmpty ? law.specializationsLine : law.office}',
             category: 'مستشار القرية',
             icon: Icons.gavel_rounded,
             accentColor: const Color(0xFF37474F),
@@ -995,7 +1016,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           final lcImg = lc.images.isNotEmpty ? lc.images.first : null;
           list.add(GlobalSearchResultItem(
             title: lc.question,
-            subtitle: 'استشارة قانونية · ${lc.category}${lc.hasAnswer ? ' · تم الرد' : ''}',
+            subtitle:
+                'استشارة قانونية · ${lc.category}${lc.hasAnswer ? ' · تم الرد' : ''}',
             category: 'مستشار القرية',
             icon: Icons.help_outline_rounded,
             accentColor: kLegalAdvisorColor,
@@ -1016,7 +1038,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               ? fp.imageUrl
               : (fp.userPhotoUrl.isNotEmpty ? fp.userPhotoUrl : null);
           list.add(GlobalSearchResultItem(
-            title: fp.content.length > 60 ? '${fp.content.substring(0, 60)}...' : fp.content,
+            title: fp.content.length > 60
+                ? '${fp.content.substring(0, 60)}...'
+                : fp.content,
             subtitle: 'منشور مندرة بواسطة ${fp.userName}',
             category: 'مندرة القرية',
             icon: Icons.forum_rounded,
@@ -1060,7 +1084,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             _matches(q, 'مرحومة')) {
           list.add(GlobalSearchResultItem(
             title: ob.name,
-            subtitle: 'سجل العزاء · ${ob.burialLocation.isNotEmpty ? ob.burialLocation : ob.funeralLocation}',
+            subtitle:
+                'سجل العزاء · ${ob.burialLocation.isNotEmpty ? ob.burialLocation : ob.funeralLocation}',
             category: 'سجل العزاء',
             icon: Icons.person_pin_rounded,
             accentColor: const Color(0xFF424242),
@@ -1078,7 +1103,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
 
   // ═══════════════════════ النوافذ التفاعلية للسجلات الأصلية ═══════════════════════
 
-  void _showCenterClinicSheet(BuildContext context, MedicalCenterClinic clinic) {
+  void _showCenterClinicSheet(
+      BuildContext context, MedicalCenterClinic clinic) {
     final theme = Theme.of(context);
     const accent = Color(0xFF00695C);
 
@@ -1126,13 +1152,15 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                             width: 80,
                             height: 80,
                             color: accent.withValues(alpha: 0.1),
-                            child: const Icon(Icons.local_hospital_rounded, color: accent, size: 36),
+                            child: const Icon(Icons.local_hospital_rounded,
+                                color: accent, size: 36),
                           ),
                           errorWidget: (_, __, ___) => Container(
                             width: 80,
                             height: 80,
                             color: accent.withValues(alpha: 0.1),
-                            child: const Icon(Icons.local_hospital_rounded, color: accent, size: 36),
+                            child: const Icon(Icons.local_hospital_rounded,
+                                color: accent, size: 36),
                           ),
                         ),
                       )
@@ -1144,7 +1172,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                           color: accent.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        child: const Icon(Icons.local_hospital_rounded, color: accent, size: 40),
+                        child: const Icon(Icons.local_hospital_rounded,
+                            color: accent, size: 40),
                       ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -1161,7 +1190,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                           ),
                           const SizedBox(height: 4),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 3),
                             decoration: BoxDecoration(
                               color: accent.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
@@ -1179,7 +1209,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                             const SizedBox(height: 6),
                             Text(
                               'د. ${clinic.doctorName}',
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.bold),
                             ),
                           ],
                         ],
@@ -1192,7 +1223,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    color: theme.colorScheme.surfaceContainerHighest
+                        .withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
@@ -1200,8 +1232,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                       Row(
                         children: [
                           Icon(
-                            clinic.isDoctorOnDuty ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                            color: clinic.isDoctorOnDuty ? Colors.green : Colors.grey,
+                            clinic.isDoctorOnDuty
+                                ? Icons.check_circle_rounded
+                                : Icons.info_outline_rounded,
+                            color: clinic.isDoctorOnDuty
+                                ? Colors.green
+                                : Colors.grey,
                             size: 18,
                           ),
                           const SizedBox(width: 8),
@@ -1210,7 +1246,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: clinic.isDoctorOnDuty ? Colors.green : theme.colorScheme.onSurfaceVariant,
+                              color: clinic.isDoctorOnDuty
+                                  ? Colors.green
+                                  : theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -1219,11 +1257,13 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                         const Divider(height: 18),
                         Row(
                           children: [
-                            const Icon(Icons.payments_rounded, color: Color(0xFFB8860B), size: 18),
+                            const Icon(Icons.payments_rounded,
+                                color: Color(0xFFB8860B), size: 18),
                             const SizedBox(width: 8),
                             Text(
                               'أجر رمزي: ${clinic.fees.toStringAsFixed(0)} ج.م',
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -1232,7 +1272,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                         const Divider(height: 18),
                         Row(
                           children: [
-                            const Icon(Icons.schedule_rounded, color: accent, size: 18),
+                            const Icon(Icons.schedule_rounded,
+                                color: accent, size: 18),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -1250,7 +1291,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                   const SizedBox(height: 16),
                   Text(
                     'نبذة عن العيادة والخدمات',
-                    style: GoogleFonts.tajawal(fontSize: 14, fontWeight: FontWeight.w800),
+                    style: GoogleFonts.tajawal(
+                        fontSize: 14, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -1273,7 +1315,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                   style: FilledButton.styleFrom(
                     backgroundColor: accent,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
               ],
@@ -1314,27 +1357,36 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               CircleAvatar(
                 radius: 40,
                 backgroundColor: accent.withValues(alpha: 0.12),
-                foregroundImage: entry.photoUrl != null && entry.photoUrl!.isNotEmpty
-                    ? CachedNetworkImageProvider(entry.photoUrl!)
-                    : null,
+                foregroundImage:
+                    entry.photoUrl != null && entry.photoUrl!.isNotEmpty
+                        ? CachedNetworkImageProvider(entry.photoUrl!)
+                        : null,
                 child: entry.photoUrl != null && entry.photoUrl!.isNotEmpty
                     ? null
                     : Text(
                         entry.name.isNotEmpty ? entry.name[0] : '',
-                        style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: accent),
+                        style: const TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w800,
+                            color: accent),
                       ),
               ),
               const SizedBox(height: 14),
               Text(
                 entry.name,
-                style: GoogleFonts.tajawal(fontSize: 18, fontWeight: FontWeight.w900),
+                style: GoogleFonts.tajawal(
+                    fontSize: 18, fontWeight: FontWeight.w900),
                 textAlign: TextAlign.center,
               ),
-              if (entry.title.isNotEmpty || (entry.job != null && entry.job!.isNotEmpty)) ...[
+              if (entry.title.isNotEmpty ||
+                  (entry.job != null && entry.job!.isNotEmpty)) ...[
                 const SizedBox(height: 4),
                 Text(
-                  [entry.title, entry.job].where((s) => s != null && s.isNotEmpty).join(' · '),
-                  style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
+                  [entry.title, entry.job]
+                      .where((s) => s != null && s.isNotEmpty)
+                      .join(' · '),
+                  style: TextStyle(
+                      fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -1343,7 +1395,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.location_on_outlined, size: 14, color: Colors.grey),
+                    const Icon(Icons.location_on_outlined,
+                        size: 14, color: Colors.grey),
                     const SizedBox(width: 4),
                     Text(
                       entry.address!,
@@ -1367,7 +1420,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                       style: FilledButton.styleFrom(
                         backgroundColor: Colors.green,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
                       ),
                     ),
                   ),
@@ -1384,7 +1438,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                       style: FilledButton.styleFrom(
                         backgroundColor: Colors.teal,
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
                       ),
                     ),
                   ),
@@ -1403,7 +1458,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 label: Text('نسخ الرقم (${entry.phone})'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(44),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
                 ),
               ),
             ],
@@ -1452,18 +1508,23 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               const SizedBox(height: 14),
               Text(
                 donation.title,
-                style: GoogleFonts.tajawal(fontSize: 18, fontWeight: FontWeight.w900),
+                style: GoogleFonts.tajawal(
+                    fontSize: 18, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 4),
               Text(
                 'مقدم بواسطة: ${donation.userName} · تصنيف: ${donation.category}',
-                style: TextStyle(fontSize: 12.5, color: theme.colorScheme.onSurfaceVariant),
+                style: TextStyle(
+                    fontSize: 12.5, color: theme.colorScheme.onSurfaceVariant),
               ),
               if (donation.description.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text(
                   donation.description,
-                  style: TextStyle(fontSize: 13, height: 1.5, color: theme.colorScheme.onSurface),
+                  style: TextStyle(
+                      fontSize: 13,
+                      height: 1.5,
+                      color: theme.colorScheme.onSurface),
                 ),
               ],
               const SizedBox(height: 20),
@@ -1475,7 +1536,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                         onPressed: () => launchPhoneCall(donation.contactPhone),
                         icon: const Icon(Icons.phone_rounded),
                         label: const Text('اتصال بصاحب التبرع'),
-                        style: FilledButton.styleFrom(backgroundColor: Colors.green),
+                        style: FilledButton.styleFrom(
+                            backgroundColor: Colors.green),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -1535,16 +1597,19 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               const SizedBox(height: 12),
               Text(
                 req.title,
-                style: GoogleFonts.tajawal(fontSize: 18, fontWeight: FontWeight.w900),
+                style: GoogleFonts.tajawal(
+                    fontSize: 18, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 4),
               Text(
                 'طالب السلعة: ${req.userName}${req.budget.isNotEmpty ? ' · الميزانية: ${req.budget} ج.م' : ''}',
-                style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
+                style: TextStyle(
+                    fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
               ),
               if (req.details.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text(req.details, style: const TextStyle(fontSize: 13, height: 1.5)),
+                Text(req.details,
+                    style: const TextStyle(fontSize: 13, height: 1.5)),
               ],
               const SizedBox(height: 20),
               if (req.contactPhone.isNotEmpty)
@@ -1594,12 +1659,14 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                   color: const Color(0xFFC2185B).withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.bloodtype_rounded, size: 48, color: Color(0xFFC2185B)),
+                child: const Icon(Icons.bloodtype_rounded,
+                    size: 48, color: Color(0xFFC2185B)),
               ),
               const SizedBox(height: 14),
               Text(
                 'طلب تبرع عاجل بفصيلة (${br.bloodType.label})',
-                style: GoogleFonts.tajawal(fontSize: 18, fontWeight: FontWeight.w900),
+                style: GoogleFonts.tajawal(
+                    fontSize: 18, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 6),
               Text(
@@ -1656,7 +1723,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: kLegalAdvisorColor.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
@@ -1673,14 +1741,18 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                     const Spacer(),
                     if (lc.hasAnswer)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: Colors.green.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
                           'تم الرد القانوني',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.green),
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.green),
                         ),
                       ),
                   ],
@@ -1688,11 +1760,13 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 const SizedBox(height: 14),
                 Text(
                   lc.question,
-                  style: GoogleFonts.tajawal(fontSize: 17, fontWeight: FontWeight.w900),
+                  style: GoogleFonts.tajawal(
+                      fontSize: 17, fontWeight: FontWeight.w900),
                 ),
                 if (lc.details.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text(lc.details, style: const TextStyle(fontSize: 13, height: 1.5)),
+                  Text(lc.details,
+                      style: const TextStyle(fontSize: 13, height: 1.5)),
                 ],
                 if (lc.hasAnswer) ...[
                   const SizedBox(height: 20),
@@ -1701,18 +1775,23 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                     decoration: BoxDecoration(
                       color: kLegalAdvisorColor.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: kLegalAdvisorColor.withValues(alpha: 0.2)),
+                      border: Border.all(
+                          color: kLegalAdvisorColor.withValues(alpha: 0.2)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.gavel_rounded, color: kLegalAdvisorColor, size: 18),
+                            const Icon(Icons.gavel_rounded,
+                                color: kLegalAdvisorColor, size: 18),
                             const SizedBox(width: 8),
                             Text(
                               'الرد القانوني (${lc.answeredByName.isNotEmpty ? lc.answeredByName : 'مستشار القرية'})',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: kLegalAdvisorColor),
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: kLegalAdvisorColor),
                             ),
                           ],
                         ),
@@ -1751,7 +1830,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           child: Container(
             height: 44,
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              color: theme.colorScheme.surfaceContainerHighest
+                  .withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(14),
             ),
             child: TextField(
@@ -1764,7 +1844,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 hintText: 'ابحث عن طبيب، صيدلية، سباك، منتج، خبر...',
                 hintStyle: GoogleFonts.tajawal(
                   fontSize: 13,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                  color:
+                      theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                 ),
                 prefixIcon: const Icon(Icons.search_rounded, size: 20),
                 suffixIcon: Row(
@@ -1780,14 +1861,16 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                         },
                       ),
                     IconButton(
-                      icon: Icon(Icons.mic_rounded, size: 20, color: AppColors.primary),
+                      icon: Icon(Icons.mic_rounded,
+                          size: 20, color: AppColors.primary),
                       tooltip: 'البحث الصوتي',
                       onPressed: _openVoiceSearch,
                     ),
                   ],
                 ),
                 border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
               ),
             ),
           ),
@@ -1808,7 +1891,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 final isSelected = filter == _selectedFilter;
                 return ChoiceChip(
                   avatar: Icon(filter.icon, size: 14),
-                  label: Text(filter.label, style: const TextStyle(fontSize: 12)),
+                  label:
+                      Text(filter.label, style: const TextStyle(fontSize: 12)),
                   selected: isSelected,
                   onSelected: (val) {
                     if (val) {
@@ -1863,7 +1947,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           children: _popularSuggestions.map((term) {
             return ActionChip(
               label: Text(term, style: const TextStyle(fontSize: 12.5)),
-              backgroundColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+              backgroundColor: theme.colorScheme.surfaceContainerHighest
+                  .withValues(alpha: 0.4),
               onPressed: () {
                 _searchCtrl.text = term;
                 _searchCtrl.selection = TextSelection.fromPosition(
@@ -1889,7 +1974,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               Expanded(
                 child: Text(
                   'ابحث بالاسم أو المهنة أو رقم الهاتف أو التخصص للوصول الفوري لكل خدمات القرية وسجلاتها الأصلية.',
-                  style: GoogleFonts.tajawal(fontSize: 12, color: theme.colorScheme.onSurface),
+                  style: GoogleFonts.tajawal(
+                      fontSize: 12, color: theme.colorScheme.onSurface),
                 ),
               ),
             ],
@@ -1908,7 +1994,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           const SizedBox(height: 12),
           Text(
             'لم يتم العثور على نتائج لـ "${_searchCtrl.text}"',
-            style: GoogleFonts.tajawal(fontSize: 15, fontWeight: FontWeight.bold),
+            style:
+                GoogleFonts.tajawal(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
           Text(
@@ -1945,13 +2032,16 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                     placeholder: (_, __) => ColoredBox(
                       color: item.accentColor.withValues(alpha: 0.08),
                       child: Center(
-                        child: Icon(item.icon, size: 24, color: item.accentColor.withValues(alpha: 0.6)),
+                        child: Icon(item.icon,
+                            size: 24,
+                            color: item.accentColor.withValues(alpha: 0.6)),
                       ),
                     ),
                     errorWidget: (_, __, ___) => ColoredBox(
                       color: item.accentColor.withValues(alpha: 0.1),
                       child: Center(
-                        child: Icon(item.icon, size: 24, color: item.accentColor),
+                        child:
+                            Icon(item.icon, size: 24, color: item.accentColor),
                       ),
                     ),
                   )
@@ -1991,7 +2081,10 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
+              color: Theme.of(context)
+                  .colorScheme
+                  .outlineVariant
+                  .withValues(alpha: 0.4),
             ),
           ),
           child: InkWell(
@@ -2000,7 +2093,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
               if (item.onTapCustom != null) {
                 item.onTapCustom!();
               } else if (item.route != null) {
-                Navigator.pushNamed(context, item.route!, arguments: item.routeArgs);
+                Navigator.pushNamed(context, item.route!,
+                    arguments: item.routeArgs);
               }
             },
             child: Padding(
@@ -2020,12 +2114,14 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                                 item.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800, fontSize: 14),
                               ),
                             ),
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
                                 color: item.accentColor.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(7),
@@ -2048,10 +2144,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        if (item.badgeLabel != null && item.badgeLabel!.isNotEmpty) ...[
+                        if (item.badgeLabel != null &&
+                            item.badgeLabel!.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(
                             item.badgeLabel!,
@@ -2071,7 +2169,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.phone_rounded, color: Colors.green, size: 20),
+                          icon: const Icon(Icons.phone_rounded,
+                              color: Colors.green, size: 20),
                           tooltip: 'اتصال',
                           visualDensity: VisualDensity.compact,
                           onPressed: () {
@@ -2080,7 +2179,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                           },
                         ),
                         IconButton(
-                          icon: const Icon(Icons.chat_bubble_rounded, color: Colors.teal, size: 20),
+                          icon: const Icon(Icons.chat_bubble_rounded,
+                              color: Colors.teal, size: 20),
                           tooltip: 'واتساب',
                           visualDensity: VisualDensity.compact,
                           onPressed: () {
@@ -2093,7 +2193,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                     ),
                   ] else ...[
                     const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+                    const Icon(Icons.arrow_forward_ios_rounded,
+                        size: 14, color: Colors.grey),
                   ],
                 ],
               ),

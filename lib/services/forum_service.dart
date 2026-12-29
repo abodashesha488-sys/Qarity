@@ -175,20 +175,23 @@ class ForumService {
   }) async {
     final auth = FirebaseAuth.instance;
     final user = auth.currentUser;
-    final userDoc = await _firestore.collection('users').doc(user?.uid).get();
+    if (user == null || postId.trim().isEmpty || text.trim().isEmpty) {
+      throw StateError('يجب تسجيل الدخول وإدخال تعليق صحيح');
+    }
+    final userDoc = await _firestore.collection('users').doc(user.uid).get();
     final data = userDoc.data() ?? const <String, dynamic>{};
     final pname = (data['name'] as String? ?? '').trim();
-    final gname = (user?.displayName ?? '').trim();
+    final gname = (user.displayName ?? '').trim();
     final name =
         pname.isNotEmpty ? pname : (gname.isNotEmpty ? gname : userName);
     final mPhoto = (data['photoUrl'] as String? ?? '').trim();
-    final photo = mPhoto.isNotEmpty ? mPhoto : (user?.photoURL ?? '');
+    final photo = mPhoto.isNotEmpty ? mPhoto : (user.photoURL ?? '');
     await _firestore
         .collection('forum_posts')
         .doc(postId)
         .collection('comments')
         .add({
-      'userId': auth.currentUser?.uid ?? '',
+      'userId': user.uid,
       'userName': name,
       'userPhotoUrl': photo,
       'text': text,
@@ -199,10 +202,14 @@ class ForumService {
         'replyToUser': replyToUser,
       'createdAt': Timestamp.now(),
     });
-    await _firestore
-        .collection('forum_posts')
-        .doc(postId)
-        .update({'comments': FieldValue.increment(1)});
+    // العداد حقل مساعد فقط؛ لا نجعل فشله (مثلاً بسبب وثيقة قديمة أو قاعدة
+    // منشورة أقدم) يلغي التعليق الذي كُتب بالفعل. الواجهة تقرأ العدد من الفرع.
+    try {
+      await _firestore
+          .collection('forum_posts')
+          .doc(postId)
+          .update({'comments': FieldValue.increment(1)});
+    } catch (_) {}
   }
 
   Stream<QuerySnapshot> getCommentsStream(String postId) {
